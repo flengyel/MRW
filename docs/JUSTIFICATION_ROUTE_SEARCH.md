@@ -113,9 +113,9 @@ premise from a citation or a source title.
 A `mrw.route-request`, version 1, carries the profile, exact goal, existing
 claim/admission/context records, source snapshots, resource limits and optional
 withdrawal. Claim assertions bind to SHA-256 content hashes; formulas select
-those complete atom versions. Every claim and admission names its exact source
-passage through `basis_refs` or `representation_refs`. Snapshots retain the
-qualified `reference`, reported whole-source revision, selected passage hash
+those complete atom versions. Reader-authored claims and grounds may omit a
+source basis. When a claim or admission cites a passage, its reference binds
+the exact retained passage. Snapshots retain the qualified `reference`, reported whole-source revision, selected passage hash
 and exact text separately. A stable identifier does not freeze its contents.
 
 The Lean JSON adapter decodes the mathematical input, calls the existing

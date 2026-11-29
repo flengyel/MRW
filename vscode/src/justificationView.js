@@ -1,53 +1,234 @@
 'use strict';
 (() => {
- const api=acquireVsCodeApi(),root=document.getElementById('reader');let current,source,selectionKey;const selected=new Set();
+ const api=acquireVsCodeApi(),root=document.getElementById('reader');let current,source,selectionKey,draft,capture;const selected=new Set();
  function el(tag,label,parent=root){const n=document.createElement(tag);if(label!==undefined)n.textContent=label;parent.append(n);return n;}
  function button(label,type,parent=root,fields={}){const n=el('button',label,parent);n.disabled=current.busy;n.addEventListener('click',()=>api.postMessage({type,generation:current.generation,...fields}));return n;}
+ function localButton(label,parent,action){
+  const n=el('button',label,parent);n.type='button';n.disabled=current.busy;n.addEventListener('click',action);return n;
+ }
+ function showCapture(parent,s){
+  el('h3',s.title,parent);
+  window.MRWAnnotations.render(parent,s.text,{inlineDollars:true,exact:false});
+  const exact=el('details',undefined,parent);el('summary','Exact source and reference',exact);
+  el('p',s.reference,exact);el('p','Reported source revision: '+s.source_revision,exact);
+  el('p','Retained passage SHA-256: '+s.sha256,exact);el('pre',s.text,exact);
+ }
+ function choose(label,parent,options,value,onChange){
+  const field=el('label',label,parent),input=el('select',undefined,field);
+  for(const option of options) el('option',option.title,input).value=option.id;
+  input.value=value;
+  input.disabled=current.busy;
+  input.addEventListener('change',()=>onChange(input.value));
+  return input;
+ }
+ function captures(material){
+  const box=el('section');box.className='region';
+  el('h2','Captured passages',box);
+  if(current.sourceStatus) el('p',current.sourceStatus,box).className='warning';
+  const sources=material.sources,s=sources.find(row=>row.id===capture)||sources[0];
+  if(sources.length>1) choose('Passage',box,sources,s.id,id=>{capture=id;render();});
+  showCapture(box,s);
+ }
+ function freshId(rows,kind){
+  let n=rows.length+1;
+  while(rows.some(row=>row.id===kind+'-'+n)) n++;
+  return kind+'-'+n;
+ }
+ function addClaim(title){
+  const claims=draft.review.claims;
+  const claim={id:freshId(claims,'claim'),title,text:'',sources:[]};
+  claims.push(claim);draft.created.add(claim.id);return claim.id;
+ }
+ function discardBlankClaim(id){
+  const review=draft.review,claim=review.claims.find(row=>row.id===id);
+  if(draft.created.has(id)&&!claim.text.trim()&&review.goal!==id&&
+     !review.grounds.some(g=>g.conclusion===id||g.premises.includes(id))) {
+   review.claims=review.claims.filter(row=>row.id!==id);
+   draft.created.delete(id);
+  }
+ }
+ function startWriting(groundId){
+  const material=current.material,prior=material.review;
+  const review=prior?structuredClone({claims:prior.claims,grounds:prior.grounds,goal:prior.goal}):{claims:[],grounds:[],goal:''};
+  const carriedSupport=new Map([...review.claims,...review.grounds].map(record=>[record,new Set(record.sources)]));
+  draft={review,groundId,carriedSupport,created:new Set(),reader:material.reader?.name||'local-reader',correcting:Boolean(groundId)};
+  if(!groundId){
+   const conclusion=review.goal||addClaim('Conclusion'),id=freshId(review.grounds,'ground');
+   review.grounds.push({id,reason:id,premises:[],conclusion,sources:[],scope:'',rationale:''});
+   draft.groundId=id;
+   if(!review.goal) review.goal=conclusion;
+  }
+  render();
+ }
+ function proseField(parent,label,value,set,{lines=1,limit,required=true}={}){
+  const row=el('label',label,parent),input=el(lines===1?'input':'textarea',undefined,row);
+  if(lines===1) input.type='text';
+  else input.rows=lines;
+  input.value=value;input.maxLength=limit;input.required=required;input.disabled=current.busy;
+  input.addEventListener('input',()=>set(input.value));
+  return input;
+ }
+ function reconsiderSupport(record){
+  // Unchanged evidence remains attached until the reader changes the claim or rule.
+  // An explicit checkbox choice during this edit belongs to the reader.
+  const earlier=draft.carriedSupport.get(record);
+  if(!earlier?.size) return;
+  record.sources=record.sources.filter(id=>!earlier.has(id));
+  draft.carriedSupport.delete(record);
+  for(const [id,box] of draft.evidenceInputs.get(record)||[]) box.checked=record.sources.includes(id);
+ }
+ function supportingPassages(parent,record){
+  const field=el('details',undefined,parent),boxes=new Map();el('summary','Supporting passages (optional)',field);
+  draft.evidenceInputs.set(record,boxes);
+  field.open=record.sources.length>0;
+  for(const s of current.material.sources){
+   const label=el('label',undefined,field),box=el('input',undefined,label);
+   box.type='checkbox';box.checked=record.sources.includes(s.id);box.disabled=current.busy;
+   boxes.set(s.id,box);
+   box.addEventListener('change',()=>{
+    draft.carriedSupport.get(record)?.delete(s.id);
+    record.sources=box.checked?[...record.sources,s.id]:record.sources.filter(id=>id!==s.id);
+   });
+   el('span',s.title,label);
+  }
+ }
+ function editClaim(parent,claim,kind){
+  proseField(parent,kind+' name',claim.title,value=>{claim.title=value;},{limit:240});
+  proseField(parent,kind+' text',claim.text,value=>{
+   if(value===claim.text) return;
+   claim.text=value;
+   reconsiderSupport(claim);
+   for(const ground of draft.review.grounds) {
+    if(ground.conclusion===claim.id||ground.premises.includes(claim.id)) reconsiderSupport(ground);
+   }
+  },{lines:3,limit:8192});
+  supportingPassages(parent,claim);
+ }
+ function inferenceEditor(){
+  draft.evidenceInputs=new Map();
+  const review=draft.review,ground=review.grounds.find(row=>row.id===draft.groundId);
+  const claim=id=>review.claims.find(row=>row.id===id);
+  const form=el('form');form.className='region';
+  el('h2',draft.correcting?'Correct inference':'Write an inference',form);
+  const conclusion=el('fieldset',undefined,form);el('legend','Conclusion',conclusion);
+  choose('Use claim',conclusion,review.claims,ground.conclusion,id=>{
+   const old=ground.conclusion;
+   ground.conclusion=id;
+   if(old!==id) reconsiderSupport(ground);
+   if(review.goal===old&&draft.created.has(old)&&!claim(old).text.trim()) review.goal=id;
+   discardBlankClaim(old);render();
+  });
+  localButton('Write another conclusion',conclusion,()=>{
+   const old=ground.conclusion;
+   ground.conclusion=addClaim('Conclusion '+(review.claims.length+1));
+   reconsiderSupport(ground);
+   if(review.goal===old&&draft.created.has(old)&&!claim(old).text.trim()) review.goal=ground.conclusion;
+   discardBlankClaim(old);render();
+  }).disabled=current.busy||review.claims.length>=32;
+  editClaim(conclusion,claim(ground.conclusion),'Conclusion');
+
+  const premises=el('fieldset',undefined,form);el('legend','Premises',premises);
+  ground.premises.forEach((id,index)=>{
+   const row=el('section',undefined,premises);
+   el('h3','Premise '+(index+1),row);
+   if(id===ground.conclusion) el('p',claim(id).title,row);
+   else editClaim(row,claim(id),'Premise');
+   localButton('Remove premise',row,()=>{
+    ground.premises=ground.premises.filter(item=>item!==id);
+    reconsiderSupport(ground);
+    if(review.goal===id&&draft.created.has(id)&&!claim(id).text.trim()) review.goal=ground.conclusion;
+    discardBlankClaim(id);render();
+   });
+  });
+  const choices=review.claims.filter(row=>!ground.premises.includes(row.id));
+  if(choices.length&&ground.premises.length<8) {
+   choose('Add an earlier claim as a premise',premises,[{id:'',title:'Choose a claim…'},...choices],'',id=>{
+    if(!id) return;
+    ground.premises.push(id);reconsiderSupport(ground);render();
+   });
+  }
+  localButton('Add premise',premises,()=>{
+   ground.premises.push(addClaim('Premise '+(ground.premises.length+1)));reconsiderSupport(ground);render();
+  }).disabled=current.busy||review.claims.length>=32||ground.premises.length>=8;
+
+  proseField(form,'Reason name',ground.reason,value=>{ground.reason=value;},{limit:80});
+  for(const [field,label,lines] of [['rationale','Why the inference holds',3],['scope','Where it applies',2]]){
+   proseField(form,label,ground[field],value=>{
+    if(ground[field]!==value) reconsiderSupport(ground);
+    ground[field]=value;
+   },{lines,limit:2048});
+  }
+  supportingPassages(form,ground);
+  choose('Goal',form,review.claims,review.goal,id=>{review.goal=id;});
+  proseField(form,'Reader',draft.reader,value=>{draft.reader=value;},{limit:240});
+  const save=el('button','Save inference',form);save.type='submit';save.disabled=current.busy;
+  localButton('Cancel',form,()=>{draft=null;render();});
+  form.addEventListener('submit',event=>{
+   event.preventDefault();
+   if(current.busy||save.disabled) return;
+   save.disabled=true;
+   api.postMessage({type:'write_material',generation:current.generation,reader:draft.reader.trim(),review:draft.review});
+  });
+ }
  function render(){
   if(!current)return;root.replaceChildren();
   el('h1',current.title);
   const nav=el('nav',undefined);nav.className='toolbar';
-  if(current.origin)button('← Return to document','return',nav);
+  if(current.origin)button(current.sourceChanged?'Open current note':'← Return to document','return',nav);
   if(source){
-   const back=el('button',current.material?(current.material.review?'← Back to proposal':'← Back to selected passages'):'← Back to routes',nav);back.onclick=()=>{source=null;render();};
+   const back=el('button',current.material?(current.material.review?'← Back to inference':'← Back to selected passages'):'← Back to routes',nav);back.onclick=()=>{source=null;render();};
    const s=(current.material?.sources||current.request.sources).find(s=>s.id===source);
-   if(s){el('h2',s.title);window.MRWAnnotations.render(root,s.text,{inlineDollars:true,exact:false});
-    const details=el('details');el('summary','Exact source and reference',details);el('p',s.reference,details);
-    el('p','Reported source revision: '+s.source_revision,details);el('p','Retained passage SHA-256: '+s.sha256,details);el('pre',s.text,details);}
+   if(current.sourceStatus) el('p',current.sourceStatus).className='warning';
+   if(s) showCapture(root,s);
    return;
   }
   if(current.material){
    const m=current.material,review=m.review;
-   el('p',review?'Review the proposed claims and arrows against the selected passages.':'Selected passages are saved. Copy them with the schema to Codex, then import its response here.');
+   if(draft){
+    captures(m);
+    inferenceEditor();
+    if(current.busy)el('p','Saving inference…').setAttribute('role','status');
+    if(current.error)el('p',current.error).className='warning';
+    return;
+   }
+   localButton('Write an inference',nav,()=>startWriting()).disabled=current.busy||(review?.grounds.length||0)>=32;
    button('Copy passages for Codex','copy_material',nav);
-   button('Import proposal from clipboard','import_material',nav);
+   if(!m.reader) button('Import proposal from clipboard','import_material',nav);
+   captures(m);
    if(review){
-    el('p','Supplied attribution: '+review.attribution+'. Producer identity has not been authenticated.').className='muted';
+    if(m.reader) el('p','Reader revision by '+m.reader.name+' · '+m.reader.at).className='muted';
+    else el('p','Supplied attribution: '+review.attribution).className='muted';
     el('h2','Claims');
     const names=Object.fromEntries(review.claims.map(c=>[c.id,c.title]));
     review.claims.forEach(c=>{
      const row=el('section');row.className='region';el('h3',(c.id===review.goal?'Goal: ':'')+c.title,row);
      window.MRWAnnotations.render(row,c.text,{inlineDollars:true,exact:false});
-     button('Edit summary','edit_material',row,{claim:c.id,field:'text'});
-     button('Edit title','edit_material',row,{claim:c.id,field:'title'});
-     c.sources.forEach(id=>{const source=m.sources.find(s=>s.id===id);if(source){const n=el('button',source.title,row);n.onclick=()=>{sourceId(id);};}});
+     if(!m.reader){
+      button('Edit summary','edit_material',row,{claim:c.id,field:'text'});
+      button('Edit title','edit_material',row,{claim:c.id,field:'title'});
+     }
+     c.sources.forEach(id=>{const selectedSource=m.sources.find(s=>s.id===id);
+      if(selectedSource) localButton(selectedSource.title,row,()=>sourceId(id));});
     });
-    el('h2','Proposed grounds');
-    el('p','Select grounds to admit in this context. Admission and Lean search are separate actions.');
+    el('h2',m.reader?'Reviewed grounds':'Proposed grounds');
+    el('p','Select grounds to admit. Then search under those admissions.');
     review.grounds.forEach(g=>{
      const row=el('section');row.className='region';
      const label=el('label',undefined,row),box=el('input',undefined,label);box.type='checkbox';box.checked=selected.has(g.id);box.disabled=current.busy;
      box.addEventListener('change',()=>{if(box.checked)selected.add(g.id);else selected.delete(g.id);});
      el('span',g.reason+' : '+g.premises.reduceRight((tail,id)=>names[id]+' → ('+tail+')',names[g.conclusion]),label);
      el('p',g.rationale,row);el('p','Scope: '+g.scope,row);
-     g.sources.forEach(id=>{const src=m.sources.find(s=>s.id===id);if(src){const n=el('button',src.title,row);n.onclick=()=>sourceId(id);}});
+     localButton('Correct inference',row,()=>startWriting(g.id));
+     g.sources.forEach(id=>{const selectedSource=m.sources.find(s=>s.id===id);
+      if(selectedSource) localButton(selectedSource.title,row,()=>sourceId(id));});
     });
-    const accept=el('button','Admit selected grounds');accept.disabled=current.busy;
-    accept.addEventListener('click',()=>api.postMessage({type:'accept_material',generation:current.generation,selected:[...selected]}));
-    const original=el('details');el('summary','Supplied proposal before corrections',original);el('pre',m.proposal,original);
+    localButton('Admit selected grounds',root,()=>api.postMessage({
+     type:'accept_material',generation:current.generation,selected:[...selected],
+    }));
+    if(m.proposal){
+     const original=el('details');el('summary','Supplied proposal before corrections',original);el('pre',m.proposal,original);
+    }
    }
-   const captures=el('details');el('summary','Selected passages',captures);captures.open=!review;
-   m.sources.forEach(s=>{const n=el('button',s.title,captures);n.onclick=()=>sourceId(s.id);});
    if(current.busy)el('p','Saving…').setAttribute('role','status');
    if(current.error)el('p',current.error).className='warning';
    return;
@@ -56,7 +237,10 @@
   const goal=current.request.goal,claim=goal[0]==='atom'?current.request.claims.find(c=>c.id===goal[1].id):null;
   if(claim)window.MRWAnnotations.render(root,claim.assertion,{inlineDollars:true,exact:false});
   el('p','This engine checks the stated composition of grounds; it does not check the arithmetic proofs or a paper–Lean correspondence.').className='muted';
-  if(current.proposalRevision)button('Inspect supplied and reviewed proposal','proposal_record');
+  if(current.proposalRevision){
+   button('Review inference','open_material');
+   button('Inspect inference record','proposal_record');
+  }
   if(current.pending){
    el('p',current.pendingSaved?'Unfinished context saved. Reopen it through Justification; search runs only when requested.':current.error?'Saving has not been confirmed. Keep this view open and retry.':'Search saves this context before starting Lean.').className='muted';
    button(current.request.withdrawal?'Search / retry successor':'Search under these admissions','search');
@@ -92,7 +276,7 @@
  }
  function sourceId(id){source=id;render();}
  window.addEventListener('message',event=>{if(event.data?.type!=='grounds')return;
-  const key=event.data.materialRevision||event.data.revision||event.data.request.id;if(selectionKey!==key){source=null;selected.clear();selectionKey=key;}
+  const key=event.data.materialRevision||event.data.revision||event.data.request.id;if(selectionKey!==key){source=null;capture=null;draft=null;selected.clear();selectionKey=key;}
   current=event.data;render();});
  api.postMessage({type:'ready'});
 })();

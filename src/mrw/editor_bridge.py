@@ -70,6 +70,7 @@ def _dispatch(request):
         'route_material_read': ({'store','project_root','revision'}, set()),
         'route_material_import': ({'store','project_root','revision','proposal'}, set()),
         'route_material_edit': ({'store','project_root','revision','claim','field','value'}, set()),
+        'route_material_write': ({'store','project_root','revision','reader','review'}, set()),
         'route_material_accept': ({'store','project_root','revision','selected'}, set()),
         'route_example': ({'path'}, set()),
         'route_prepare': ({'path'}, {'revision'}),

@@ -1,4 +1,4 @@
-"""Retained source selections and attributed proposals, before premise admission.
+"""Retained source selections and attributed inferences, before premise admission.
 
 These are private captures in the existing artifact store, not ordinary notes.
 No inference or model call occurs here. Only explicit acceptance creates an intent.
@@ -17,10 +17,11 @@ from .private_persistence import persist_private_new
 from .artifact_context import publication_guard
 
 KEYS={'schema','version','id','parent','project_root','sources','origin','proposal','review'}
-PROPOSAL_KEYS={'schema','version','source_set','attribution','claims','grounds','goal'}
+REVIEW_KEYS={'claims','grounds','goal'}
+PROPOSAL_KEYS=REVIEW_KEYS | {'schema','version','source_set','attribution'}
 
 
-def proposal(value, material):
+def proposal(value, material, *, reader_written=False):
     exact_keys(value,PROPOSAL_KEYS,'grounds proposal')
     if value['schema']!='mrw.grounds-proposal' or type(value['version']) is not int or value['version']!=1:
         raise ValueError('Unsupported grounds proposal')
@@ -28,8 +29,10 @@ def proposal(value, material):
     text(value['attribution'],240)
     sources={s['id'] for s in material['sources']}
     def refs(ids):
-        if not isinstance(ids,list) or not ids or any(not isinstance(i,str) for i in ids) or len(set(ids))!=len(ids) or not set(ids)<=sources:
-            raise ValueError('Use distinct selected source IDs for every claim and ground')
+        if (not isinstance(ids,list) or (not ids and not reader_written)
+                or any(not isinstance(i,str) for i in ids) or len(set(ids))!=len(ids)
+                or not set(ids)<=sources):
+            raise ValueError('Use distinct selected source IDs for each citation')
     claims=value['claims'];grounds=value['grounds']
     if not isinstance(claims,list) or not 1<=len(claims)<=32 or not isinstance(grounds,list) or not 1<=len(grounds)<=32:
         raise ValueError('Use one to 32 claims and grounds')
@@ -57,21 +60,35 @@ def proposal(value, material):
 
 
 def validate(item, project):
-    exact_keys(item,KEYS,'source preparation')
-    if item['schema']!='mrw.route-material' or type(item['version']) is not int or item['version']!=1:
+    version=item.get('version') if isinstance(item,dict) else None
+    if type(version) is not int or version not in (1,2):
         raise ValueError('Unsupported source preparation')
+    exact_keys(item,KEYS | ({'reader'} if version==2 else set()),'source preparation')
+    if item['schema']!='mrw.route-material':raise ValueError('Unsupported source preparation')
     identifier(item['id'])
     if item['project_root']!=project:raise ValueError('Source preparation belongs to another workspace')
     validate_sources(item['sources']);origin(item['origin'])
     if item['parent'] is not None and (not isinstance(item['parent'],str) or not HEX.fullmatch(item['parent'])):
         raise ValueError('Invalid earlier preparation revision')
-    if item['proposal'] is None:
+    supplied=None
+    if item['proposal'] is not None:
+        if not isinstance(item['proposal'],str) or len(item['proposal'].encode())>256*1024:
+            raise ValueError('Proposal exceeds 256 KiB')
+        supplied=strict_json(item['proposal'].encode());bounded_tree(supplied);proposal(supplied,item)
+    if version==2:
+        if item['parent'] is None:raise ValueError('A written inference needs its captured source preparation')
+        reader=item['reader']
+        exact_keys(reader,{'name','at'},'reader attribution')
+        name=text(reader['name'],240)
+        if not name.strip():raise ValueError('Enter reader attribution')
+        text(reader['at'],32)
+        reviewed=proposal(item['review'],item,reader_written=True)
+        if reviewed['attribution']!=name:raise ValueError('Review attribution differs from its reader')
+    elif supplied is None:
         if item['review'] is not None:raise ValueError('Review lacks a supplied proposal')
     else:
-        if not isinstance(item['proposal'],str) or len(item['proposal'].encode())>256*1024:raise ValueError('Proposal exceeds 256 KiB')
-        supplied=strict_json(item['proposal'].encode());bounded_tree(supplied);proposal(supplied,item);proposal(item['review'],item)
-        # Editing may change summaries and titles, but never the supplied account.
-        if item['review']['attribution']!=supplied['attribution']:raise ValueError('Supplied attribution changed')
+        proposal(item['review'],item)
+        # Older reviews may change summaries and titles only.
         restored=deepcopy(item['review'])
         for c,original in zip(restored['claims'],supplied['claims']):
             c.update(title=original['title'],text=original['text'])
@@ -108,9 +125,22 @@ def read(store, project, revision):
     while current['parent']:
         key=current['parent']
         if key in seen or len(seen)>=32:raise ValueError('Invalid or overlong source preparation lineage')
-        seen.add(key);current=_one(store,project,key)
-        if _binding(current)!=binding:raise ValueError('A preparation changed its selected sources or Return location')
+        seen.add(key);parent=_one(store,project,key)
+        if _binding(parent)!=binding:raise ValueError('A preparation changed its selected sources or Return location')
+        check_proposal_lineage(current,parent)
+        current=parent
     return dict(material=item,material_revision=revision)
+
+
+def proposal_digest(item):
+    return digest(item['proposal'].encode()) if item['proposal'] is not None else None
+
+
+def check_proposal_lineage(child, parent):
+    if child['version']==2 and child['proposal']!=parent['proposal']:
+        raise ValueError('A reader correction changed the supplied proposal')
+    if parent['version']==2 and child['version']!=2:
+        raise ValueError('A preparation discarded the written inference')
 
 
 def listing(store, project):
@@ -119,7 +149,8 @@ def listing(store, project):
     index={}
     for revision,item in records(store,project):
         title=next(c['title'] for c in item['review']['claims'] if c['id']==item['review']['goal']) if item['review'] else item['sources'][0]['title']
-        index[revision]=dict(parent=item['parent'],binding=_binding(item),title=title,proposed=bool(item['proposal']))
+        index[revision]=dict(parent=item['parent'],binding=_binding(item),title=title,
+            version=item['version'],proposal=proposal_digest(item),origin=item['origin'])
     parents={item['parent'] for item in index.values()}
     accepted={item.get('material') for _,item in intents(store,project)}
     for revision,item in index.items():
@@ -129,8 +160,11 @@ def listing(store, project):
             seen.add(key);current=index[key]
             if current['binding']!=item['binding']:raise ValueError('A preparation changed its selected sources or Return location')
             key=current['parent']
-        if revision not in parents and revision not in accepted:
-            yield dict(material_revision=revision,title=item['title'],proposed=item['proposed'])
+            if key in index:check_proposal_lineage(current,index[key])
+        written=item['version']==2
+        if revision not in parents and (written or revision not in accepted):
+            yield dict(material_revision=revision,title=item['title'],proposed=item['proposal'] is not None,
+                written=written,accepted=revision in accepted,origin=item['origin'])
 
 
 def save(store, project, item):
@@ -149,10 +183,19 @@ def save(store, project, item):
                     lineage=known[lineage]
                 parent=read(folder,project,item['parent'])['material']
                 if any(parent[k]!=item[k] for k in ('id','sources','origin')):raise ValueError('Selected sources or Return location changed')
+                check_proposal_lineage(item,parent)
             revision=digest(raw)
-            if any(key==revision for key,_ in records(folder,project)):
-                sync_directory(folder/'preparations');return dict(material=item,material_revision=revision)
-            if sum(1 for _ in records(folder,project))>=128:raise ValueError('Preparation record limit; existing work is preserved')
+            count=0
+            for key,previous in records(folder,project):
+                count+=1
+                # A retry after uncertain publication must keep the first
+                # attributed revision even when the new timestamp differs.
+                same_writing=(item['version']==2 and previous['version']==2
+                    and item==dict(previous,reader=dict(previous['reader'],at=item['reader']['at'])))
+                if key==revision or same_writing:
+                    sync_directory(folder/'preparations')
+                    return dict(material=previous,material_revision=key)
+            if count>=128:raise ValueError('Preparation record limit; existing work is preserved')
             if storage_size(folder)+len(raw)>MAX_BYTES:raise ValueError('Justification storage limit; existing work is preserved')
             private_directory(folder/'preparations')
             persist_private_new(folder/'preparations'/(revision+'.json'),raw,error_type=ValueError)
@@ -162,12 +205,14 @@ def save(store, project, item):
 def compile_request(item, selected, request_id, at):
     """Bind the reviewed text to atoms; construct only explicitly proposed arrows."""
     review=item['review']
-    if review is None:raise ValueError('Import a proposal before admitting grounds')
-    proposal(review,item)
+    if review is None:raise ValueError('Write an inference or import a proposal before admitting grounds')
+    written=item['version']==2
+    proposal(review,item,reader_written=written)
     if not isinstance(selected,list) or not selected or any(not isinstance(i,str) for i in selected) or len(set(selected))!=len(selected) or not set(selected)<={g['id'] for g in review['grounds']}:
         raise ValueError('Explicitly select distinct grounds to admit')
     refs=lambda ids:[dict(kind='SourcePassage',id=i,revision=next(s['sha256'] for s in item['sources'] if s['id']==i)) for i in ids]
-    claims=[dict(id=c['id'],display_name=c['title'],assertion=c['text'],description='Reviewed summary of selected source text.',
+    description='Claim in a reader-written inference.' if written else 'Reviewed summary of selected source text.'
+    claims=[dict(id=c['id'],display_name=c['title'],assertion=c['text'],description=description,
         content_hash=dict(algorithm='sha256',value=digest(c['text'].encode())),representation_refs=refs(c['sources'])) for c in review['claims']]
     atoms={c['id']:['atom',dict(id=c['id'],content_hash=c['content_hash'])] for c in claims}
     actor=dict(kind='person',id='local-reader');admissions=[]
@@ -180,9 +225,11 @@ def compile_request(item, selected, request_id, at):
     profile=dict(id='mrw-j0-routes-v1',system='J0',syntax_version='justification-syntax-v1',rule_version='j0-hilbert-v1',
         checker='MRW.Justification.checkCertificate',checker_version='justification-checker-v1',constant_specification=None)
     active=[a['id'] for a in admissions]
+    rationale=('Reader admitted selected grounds from a written inference for conditional composition.' if written
+        else 'Reader admitted selected proposed grounds for conditional composition.')
     return parse_request(encode(dict(schema='mrw.route-request',version=1,id=request_id,profile=profile,
         context=dict(id=request_id,profile=profile['id'],admissions=active,predecessor=None,added=active,removed=[],
-            change_kind='initial',created_at=at,created_by=actor,rationale='Reader admitted selected proposed grounds for conditional composition.'),
+            change_kind='initial',created_at=at,created_by=actor,rationale=rationale),
         claims=claims,sources=item['sources'],admissions=admissions,goal=atoms[review['goal']],limits=LIMITS.copy(),withdrawal=None)))
 
 
@@ -201,13 +248,23 @@ def action(store, project, request):
         return save(store,project,dict(schema='mrw.route-material',version=1,id=str(uuid4()),parent=None,project_root=project,
             sources=request['sources'],origin=request['origin'],proposal=None,review=None))
     prior=read(store,project,request['revision']);item=deepcopy(prior['material']);item['parent']=request['revision']
+    if method=='route_material_write':
+        review=request['review']
+        exact_keys(review,REVIEW_KEYS,'written inference')
+        bounded_tree(review)
+        reader=text(request['reader'],240)
+        written=dict(schema='mrw.grounds-proposal',version=1,source_set=item['id'],attribution=reader,**review)
+        item.update(version=2,reader=dict(name=reader,at=utc_now()),review=written)
+        return save(store,project,item)
     if method=='route_material_import':
+        if item['version']==2:raise ValueError('Use a new source capture to import another proposal')
         supplied=request['proposal']
         if not isinstance(supplied,str) or len(supplied.encode())>256*1024:raise ValueError('Proposal exceeds 256 KiB')
         value=strict_json(supplied.encode());bounded_tree(value);proposal(value,item)
         item.update(proposal=supplied,review=value)
         return save(store,project,item)
     if method=='route_material_edit':
+        if item['version']==2:raise ValueError('Use the inference editor to save a new reader correction')
         review=item['review']
         if review is None:raise ValueError('No claim summary to edit')
         claim=next((c for c in review['claims'] if c['id']==request['claim']),None)

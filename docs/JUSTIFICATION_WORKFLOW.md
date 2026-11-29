@@ -101,7 +101,7 @@ is reported rather than guessed.
 **Open an explicit context file…** accepts the existing formula/admission
 vocabulary with exact source snapshots and scoped attribution. This is a
 reviewed-input/developer route; ordinary reading never requests this file.
-For ordinary notes, use the [source-selection and proposal-review workflow](SOURCE_GROUNDS_WORKFLOW.md).
+For ordinary notes, use the [inference workflow](SOURCE_GROUNDS_WORKFLOW.md).
 Mathematical checking of the assertions remains separate. See the
 [bounded API and format](JUSTIFICATION_ROUTE_SEARCH.md).
 
@@ -151,7 +151,7 @@ questions available for examination; mathematical judgment remains necessary.
 
 | Task | Existing route and limit |
 | --- | --- |
-| Search and compare admitted grounds | Choose **Proofs → Justification…**. The bounded reader retains checked routes and exact source snapshots, supports withdrawal and reopens completed or unfinished contexts. Selected Markdown text or saved passages can supply a companion proposal for review and explicit admission. |
+| Search and compare admitted grounds | Choose **Proofs → Justification…**. The bounded reader retains checked routes and exact source snapshots, supports withdrawal and reopens completed or unfinished contexts. Write or correct an inference from selected text or saved passages, then choose its grounds for explicit admission. |
 | Inspect retained evidence in VS Code | Run **MRW: Inspect Retained Record**. Choose **Documentary warrant package** and its directory, or **Verification and matching bundle** and select both files. Inspection validates and displays existing records; it creates no admission and does not rerun Lean. |
 
 The documentary case records **that a model returned a particular passage**.
@@ -160,9 +160,10 @@ written in the passage. An independently supported mathematical argument can
 cite its own grounds even if a model suggested the question.
 
 Ordinary reading and note-taking require no claim-entry or admission form.
-Use [selected text or retained passages](SOURCE_GROUNDS_WORKFLOW.md) to prepare a
-companion proposal, correct summaries and explicitly admit grounds. The supplied
-response and exact source captures remain saved separately from admission.
+Use [selected text or retained passages](SOURCE_GROUNDS_WORKFLOW.md) to write an
+inference or correct a companion proposal. Select its grounds explicitly before
+searching. The inference, supplied proposal and exact captures are versioned
+separately from the admissions.
 
 <a id="documentary-response-commands"></a>
 

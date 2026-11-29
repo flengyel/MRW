@@ -103,7 +103,7 @@ def parse_request(raw):
     sources=value['sources'];seen=validate_sources(sources)
     for item in [*claims,*admissions]:
         refs=item.get('basis_refs',item.get('representation_refs'))
-        if not refs: raise ValueError('Every claim and admission needs an exact source reference')
+        # Explicit reader grounds may carry a rationale with no cited passage.
         for ref in refs:
             source=seen.get(ref['id'])
             if ref.get('kind')!='SourcePassage' or not source or ref.get('revision')!=source['sha256']:

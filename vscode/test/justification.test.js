@@ -1,10 +1,11 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
 const {registerJustification}=require('../src/justification');
+const {digest}=require('../src/navigation');
 function request(){return {id:'11111111-1111-4111-8111-111111111111',goal:['atom',{id:'E'}],claims:[{id:'E',display_name:'Euclid lemma'}],sources:[],context:{id:'original',admissions:['a','bridge']},admissions:[{id:'a',scope:'This claim',rationale:'Chosen source'},{id:'bridge',scope:'This implication',rationale:'Chosen argument'}],withdrawal:null};}
 function result(q,revision='a'.repeat(64)){return {revision,effective:structuredClone(q),record:{request:structuredClone(q),response:{routes:[{admission_ids:['a','bridge']}],statistics:{limits_hit:[]}},verification:{checked_at:'2026-11-15T12:00:00Z'}}};}
-function harness(store={intents:new Map(),results:new Map()}){
- const commands=new Map(),requests=[],panels=[],errors=[],clients=[],picks=[],warnings=[],origins=[],context={extensionPath:path.resolve(__dirname,'..'),storageUri:{scheme:'file',fsPath:'/tmp/mrw-unit-private'},globalStorageUri:{scheme:'file',fsPath:'/tmp/mrw-unit-global'},subscriptions:[]};
+function harness(store={intents:new Map(),results:new Map()},selectPassages){
+ const commands=new Map(),requests=[],panels=[],errors=[],clients=[],picks=[],warnings=[],origins=[],fileOnlyReturns=[],fileChecks=[],context={extensionPath:path.resolve(__dirname,'..'),storageUri:{scheme:'file',fsPath:'/tmp/mrw-unit-private'},globalStorageUri:{scheme:'file',fsPath:'/tmp/mrw-unit-global'},subscriptions:[]};
  const q=request();let location={uri:'file:///tmp/source.md',revision:'a'.repeat(64),start:0,end:0};
  const defaultService=async p=>{
   if(p.method==='route_list')return {records:[...store.results.values()].map(r=>({goal:'Euclid lemma',revision:r.revision,routes:1,checked:'now'}))};
@@ -25,16 +26,19 @@ function harness(store={intents:new Map(),results:new Map()}){
   if(p.method==='route_successor')return {request:{...structuredClone(q),id:p.request_id,withdrawal:{predecessor:p.revision}}};
   return {};
  };let service=defaultService;
- const vscode={ViewColumn:{Active:1,One:1},ProgressLocation:{Notification:1},workspace:{textDocuments:[]},window:{
+ const vscode={Uri:{parse(value){const url=new URL(value);return {scheme:'file',fsPath:url.pathname,toString:()=>value};}},ViewColumn:{Active:1,One:1},ProgressLocation:{Notification:1},workspace:{textDocuments:[]},window:{
   async showQuickPick(items){return picks.length?picks.shift()(items):items.find(x=>x.kind==='example');},async showWarningMessage(){return warnings.shift();},async showErrorMessage(e){errors.push(e);},
   async withProgress(_options,fn){return fn({}, {onCancellationRequested(){return {dispose(){}};}});},
   createWebviewPanel(){const messages=[];let listener,disposed;const panel={messages,webview:{html:'',onDidReceiveMessage(fn){listener=fn;return{dispose(){}};},async postMessage(v){messages.push(v);}},onDidDispose(fn){disposed=fn;return{dispose(){}};},onDidChangeViewState(){return{dispose(){}};},dispose(){disposed?.();},receive(v){return listener(v);}};panels.push(panel);return panel;}
  }};
  const raw=async p=>{requests.push(p);return service(p);};
- const controller=registerJustification({vscode,context,register:(id,fn)=>commands.set(id,fn),bridge:raw,rawBridge:raw,projectRoot:async()=>'/tmp/mrw-unit-project',reading:{currentLocation:()=>structuredClone(location),returnToStudy:async loc=>origins.push(loc)},show:async()=>{},artifactClients:clients});
+ const controller=registerJustification({vscode,context,register:(id,fn)=>commands.set(id,fn),bridge:raw,rawBridge:raw,projectRoot:async()=>'/tmp/mrw-unit-project',reading:{currentLocation:()=>structuredClone(location),checkFile:async uri=>{
+  fileChecks.push(uri.toString());
+  if(!vscode.workspace.textDocuments.some(doc=>doc.uri.toString()===uri.toString()))throw Error('No fixture file');
+ },returnToStudy:async(loc,fileOnly)=>{origins.push(loc);fileOnlyReturns.push(fileOnly);}},show:async()=>{},artifactClients:clients,selectPassages});
  const open=async()=>{await commands.get('mrw.openJustification')();return panels.at(-1);};
  const send=async(type,panel=panels.at(-1),fields={})=>{await panel.receive({type,generation:panel.messages.at(-1).generation,...fields});await new Promise(r=>setTimeout(r,15));};
- return {store,defaultService,setLocation(v){location=v;},commands,requests,panels,errors,clients,picks,warnings,origins,controller,vscode,context,open,send,setService(fn){service=fn;}};
+ return {store,defaultService,setLocation(v){location=v;},commands,requests,panels,errors,clients,picks,warnings,origins,fileOnlyReturns,fileChecks,controller,vscode,context,open,send,setService(fn){service=fn;}};
 }
 test('local Linux userdata storage reaches checker setup and stages the search in private workspace storage',{skip:process.platform!=='linux'},async()=>{
  const h=harness();
@@ -149,4 +153,83 @@ test('opening catalogs never overlaps calls sharing the artifact coordinator loc
   try{await new Promise(resolve=>setTimeout(resolve,5));return await h.defaultService(p);}finally{active=false;}
  });
  await h.open();assert.equal(h.errors.length,0);assert.ok(h.controller.current);
+});
+
+function selectedNote(h, text, filename='/tmp/mrw-unit-project/graph.md'){
+ const doc={uri:{scheme:'file',fsPath:filename,toString:()=> 'file://'+filename},
+  languageId:'markdown',getText:()=>text,isDirty:true,offsetAt:p=>p};
+ h.vscode.workspace.textDocuments=[doc];
+ h.vscode.window.activeTextEditor={document:doc,selection:{isEmpty:false,start:0,end:text.length}};
+ return doc;
+}
+
+test('selection and independent evidence are captured together only after the picker completes',async()=>{
+ const proof={label:'Statement in the manuscript',text:'Retained theorem',reference:'exact-manuscript',source_revision:'a'.repeat(64)};
+ let passages;
+ const h=harness(undefined,async()=>passages);
+ selectedNote(h,'Faulty inference in this dirty buffer');
+ const capture=q=>({material:{id:'capture',sources:q.sources,origin:q.origin},material_revision:'b'.repeat(64)});
+ h.setService(q=>q.method==='route_material_create'?capture(q):h.defaultService(q));
+ const choose=items=>items.find(item=>item.kind==='selection-with-passages');
+ h.picks.push(choose);await h.open();
+ assert.equal(h.requests.some(q=>q.method==='route_material_create'),false);
+ passages=[proof];h.picks.push(choose);await h.open();
+ const [origin,evidence]=h.controller.current.material.sources;
+ assert.equal(origin.id,'passage-1');assert.equal(origin.text,'Faulty inference in this dirty buffer');
+ assert.equal(evidence.id,'passage-2');assert.equal(evidence.reference,proof.reference);
+ assert.equal(h.requests.some(q=>q.method==='route_stage'||q.method==='route_run'),false);
+});
+
+test('local correction saves an immutable revision and reopens from its selected or changed note',async()=>{
+ const revisions=new Map();
+ const first='a'.repeat(64), second='b'.repeat(64);
+ const exact='Faulty inference: the ordinary matrix has full boundary rank.';
+ const setup=h=>{
+  h.setService(async q=>{
+   if(q.method==='route_material_create'){
+    const material={id:'capture',sources:q.sources,origin:q.origin,proposal:null,review:null};
+    revisions.set(first,material);
+    return {material,material_revision:first};
+   }
+   if(q.method==='route_material_list'){
+    const latest=revisions.has(second)?second:first, saved=revisions.get(latest);
+    return {materials:saved?[{title:'Full boundary rank',written:latest===second,material_revision:latest,origin:saved.origin}]:[]};
+   }
+   if(q.method==='route_material_read')return {material:revisions.get(q.revision),material_revision:q.revision};
+   if(q.method==='route_material_write'){
+    assert.equal(q.revision,first);assert.equal(q.reader,'Reader');
+    assert.deepEqual(q.review.grounds[0].premises,['H','I']);
+    const material={...revisions.get(first),parent:first,reader:{name:q.reader},review:q.review};
+    revisions.set(second,material);
+    return {material,material_revision:second};
+   }
+   return h.defaultService(q);
+  });
+ };
+ const h=harness();const doc=selectedNote(h,exact);setup(h);
+ h.picks.push(items=>items.find(i=>i.kind==='selection'));await h.open();
+ const review={goal:'C',claims:[{id:'C',title:'Full boundary rank'},{id:'H',title:'Hamiltonian path'},{id:'I',title:'Interleaved matrix'}],
+  grounds:[{id:'r',premises:['H','I'],conclusion:'C',sources:[]}]};
+ await h.send('write_material',undefined,{reader:'Reader',review});
+ assert.equal(h.controller.current.materialRevision,second);
+ assert.equal(revisions.get(first).review,null);
+ assert.ok(doc.isDirty);
+ assert.equal(h.requests.filter(q=>q.method==='route_material_write').length,1);
+ assert.equal(h.requests.some(q=>['route_material_accept','route_stage','route_run'].includes(q.method)),false);
+
+ const next=harness();const changed=selectedNote(next,exact);setup(next);
+ const resume=items=>items.find(i=>i.label==='Resume inference: Full boundary rank');
+ next.picks.push(items=>{assert.equal(resume(items).description,'This exact passage');return resume(items);});
+ const panel=await next.open();assert.equal(panel.messages.at(-1).sourceChanged,false);
+ assert.equal(next.controller.current.origin.revision,digest(exact));
+ await next.send('return');assert.deepEqual(next.fileOnlyReturns,[false]);
+ panel.dispose();
+
+ changed.getText=()=>exact+' Changed.';
+ next.picks.push(items=>{assert.equal(resume(items).description,'From this note');return resume(items);});
+ const changedPanel=await next.open();
+ assert.match(changedPanel.messages.at(-1).sourceStatus,/changed since capture/);
+ assert.equal(changedPanel.messages.at(-1).material.sources[0].text,exact);
+ await next.send('return');assert.deepEqual(next.fileOnlyReturns,[false,true]);
+ assert.equal(next.requests.some(q=>['route_material_write','route_material_accept','route_stage','route_run','route_setup'].includes(q.method)),false);
 });

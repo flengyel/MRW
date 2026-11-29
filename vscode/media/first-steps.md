@@ -341,11 +341,12 @@ entry. If saving the context fails, keep the view open and retry; Lean has not
 started.
 
 To use your own note, select Markdown text and choose **Justification… → Use
-selected Markdown text**, or choose saved passages. **Copy passages for Codex**
-includes their exact text and a response schema. Import the companion response
-from the clipboard, correct its summaries, then select and **Admit selected
-grounds**. Search is a separate action. Source selections, responses and
-corrections reopen after restart. No note save or study registration is required.
+selected Markdown text**. Choose **Write an inference** to enter a conclusion,
+premises, and a reason. Use **Correct inference** to revise a saved or imported
+step. Save the inference, select the grounds to admit, then choose **Search
+under these admissions**. **Resume inference** reopens the revision and captured
+text after restart. To cite additional evidence, start with **Use selection
+with saved passages…**.
 See the [existing-note workflow](https://github.com/flengyel/MRW/blob/main/docs/SOURCE_GROUNDS_WORKFLOW.md).
 
 This checks the admitted composition, not the two arithmetic proofs. An empty

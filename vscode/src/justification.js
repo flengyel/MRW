@@ -1,10 +1,26 @@
 'use strict';
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
-const {digest}=require('./navigation'),{outlineHtml}=require('./outlines');
+const {digest,matchesTextPosition,sourceSnapshot}=require('./navigation'),{outlineHtml}=require('./outlines');
 const locations=require('./workspacePaths');
 const materialTools=require('./groundsMaterial');
 const {hostStoragePath}=require('./hostStorage');
 const HEX=/^[a-f0-9]{64}$/;
+
+function savedPreparations(rows, selected, origin, root) {
+ const choices=rows.map(row=>{
+  const location=locations.decode(row.origin,root);
+  const inNote=!!origin && location?.uri===origin.uri;
+  const exact=inNote && !!selected && location.revision===selected.origin.revision &&
+   location.start===selected.origin.start && location.end===selected.origin.end;
+  const action=row.written?'Resume inference: ':row.proposed?'Review proposal: ':'Selected sources: ';
+  return {label:action+row.title,materialRevision:row.material_revision,
+   description:exact?'This exact passage':inNote?'From this note':'Saved source capture',
+   detail:row.accepted?'Review the inference or make a further correction':undefined,
+   relevance:exact?2:inNote?1:0};
+ });
+ return choices.sort((a,b)=>b.relevance-a.relevance);
+}
+
 function goalLabel(request){const goal=request.goal;return goal?.[0]==='atom'?request.claims.find(c=>c.id===goal[1].id)?.display_name||'Selected claim':'Selected claim';}
 function registerJustification({vscode,context,register,bridge,rawBridge,projectRoot,reading,show,artifactClients,recorder,selectPassages}){
  let current,opening=0,frozen=false;const views=new Set();
@@ -21,9 +37,26 @@ function registerJustification({vscode,context,register,bridge,rawBridge,project
  const call=(c,method,fields={},options)=>bridge({method:'route_'+method,store:c.store,project_root:c.root,...fields},options);
  const reportError=e=>void vscode.window.showErrorMessage('MRW: '+e.message);
  const requestOf=c=>c.value?.effective||c.request;
+ async function originState(origin){
+  if(!origin || !reading.checkFile)return {};
+  try{
+   const uri=vscode.Uri.parse(origin.uri);
+   await reading.checkFile(uri);
+   const open=vscode.workspace.textDocuments?.find(doc=>!doc.isClosed&&doc.uri.toString()===origin.uri);
+   const text=open?open.getText():(await sourceSnapshot(uri.fsPath)).text;
+   if(matchesTextPosition(text,origin))return {};
+   return {sourceChanged:true,sourceStatus:'The note has changed since capture. The passage here is from the captured revision.'};
+  }catch{return {sourceStatus:'The originating note is unavailable. The captured passage is available here.'};}
+ }
+ async function returnToOrigin(c){
+  if(!c.origin)throw Error('This view has no originating document.');
+  c.originState=await originState(c.origin);
+  await reading.returnToStudy(c.origin,c.originState.sourceChanged===true);
+ }
  function send(c){if(c.disposed)return;void c.panel.webview.postMessage({type:'grounds',generation:++c.generation,
   material:c.material||null,materialRevision:c.materialRevision||null,request:requestOf(c),result:c.value?.record.response||null,revision:c.value?.revision||null,
   verification:c.value?.record.verification||null,origin:!!c.origin,busy:c.busy,error:c.error||'',
+  sourceStatus:c.originState?.sourceStatus||'',sourceChanged:c.originState?.sourceChanged===true,
   proposalRevision:c.proposalRevision||c.value?.material||null,pending:!!c.request,pendingSaved:!!c.intent,title:c.material?(c.material.review?.claims.find(v=>v.id===c.material.review.goal)?.title||c.material.sources[0].title):goalLabel(requestOf(c))});}
  async function progress(title,action){
   const controller=new AbortController();
@@ -52,10 +85,7 @@ function registerJustification({vscode,context,register,bridge,rawBridge,project
   try{
    if(c.material){
     const revision=c.materialRevision;
-    if(value.type==='return'){
-     if(!c.origin)throw Error('This view has no originating document.');
-     await reading.returnToStudy(c.origin);return;
-    }
+    if(value.type==='return'){await returnToOrigin(c);return;}
     if(value.type==='copy_material'){
      const schema=JSON.parse(await fs.readFile(path.join(context.extensionPath,'media/grounds-proposal.schema.json'),'utf8'));
      await vscode.env.clipboard.writeText(materialTools.handoff(c.material,schema));
@@ -65,6 +95,8 @@ function registerJustification({vscode,context,register,bridge,rawBridge,project
     if(value.type==='import_material'){
      const proposal=materialTools.parseClipboard(await vscode.env.clipboard.readText());
      saved=await call(c,'material_import',{revision,proposal});
+    }else if(value.type==='write_material'){
+     saved=await call(c,'material_write',{revision,reader:value.reader,review:value.review});
     }else if(value.type==='edit_material'){
      const claim=c.material.review?.claims.find(v=>v.id===value.claim);
      if(!claim||!['title','text'].includes(value.field))throw Error('Choose a proposed claim summary.');
@@ -79,14 +111,18 @@ function registerJustification({vscode,context,register,bridge,rawBridge,project
     if(saved){c.material=saved.material;c.materialRevision=saved.material_revision;}return;
    }
    if(value.type==='search')await run(c);
-   else if(value.type==='proposal_record'){
+   else if(value.type==='open_material'){
+    const revision=c.proposalRevision||c.value?.material;
+    if(!revision)throw Error('This context has no saved inference.');
+    const saved=await call(c,'material_read',{revision});
+    if(!c.disposed)await display({root:c.root,store:c.store},null,null,
+     locations.decode(saved.material.origin,c.root),null,saved);
+   }else if(value.type==='proposal_record'){
     const revision=c.proposalRevision||c.value?.material;if(!revision)throw Error('No supplied proposal is attached.');
     const saved=await call(c,'material_read',{revision});await show(JSON.stringify(saved.material,null,2)+'\n','Supplied-and-reviewed-proposal');
    }else if(value.type==='build')await setup();
-   else if(value.type==='return'){
-    if(!c.origin)throw Error('This view has no originating document.');
-    await reading.returnToStudy(c.origin);
-   }else if(value.type==='record'){
+   else if(value.type==='return')await returnToOrigin(c);
+   else if(value.type==='record'){
     if(!c.value)throw Error('Search has not produced a retained result.');
     await show(JSON.stringify(c.value.record,null,2)+'\n','Retained-justification');
    }else if(value.type==='predecessor'){
@@ -113,15 +149,19 @@ function registerJustification({vscode,context,register,bridge,rawBridge,project
   finally{c.busy=false;if(c.disposed)views.delete(c);send(c);}
  }
  async function display(scope,request,result,origin,intent=null,prepared=null,proposalRevision=null){
+  const generation=opening;
+  const state=await originState(origin);
+  if(generation!==opening||frozen)return;
   const panel=vscode.window.createWebviewPanel('mrw.justification','Grounds: '+(prepared?prepared.material.sources[0].title:goalLabel(result?.effective||request)),vscode.ViewColumn.Active||vscode.ViewColumn.One,{enableScripts:true,retainContextWhenHidden:true,localResourceRoots:[]});
-  const c={...scope,panel,request,value:result,origin,intent,busy:false,generation:0,disposed:false,material:prepared?.material,materialRevision:prepared?.material_revision,proposalRevision};current=c;views.add(c);
+  const c={...scope,panel,request,value:result,origin,originState:state,intent,busy:false,generation:0,disposed:false,material:prepared?.material,materialRevision:prepared?.material_revision,proposalRevision};current=c;views.add(c);
   context.subscriptions.push(panel,panel.onDidDispose(()=>{c.disposed=true;if(!c.busy)views.delete(c);if(current===c)current=undefined;}),
-   panel.webview.onDidReceiveMessage(value=>{const action=()=>message(c,value);const known=['search','build','return','record','predecessor','withdraw','cancel_successor','copy_material','import_material','edit_material','accept_material','proposal_record'];void (recorder?.operations&&known.includes(value?.type)?recorder.operations.run('justification.'+value.type,action):action());}),panel.onDidChangeViewState(event=>{if(event.webviewPanel.visible)send(c);}));
+   panel.webview.onDidReceiveMessage(value=>{const action=()=>message(c,value);const known=['search','build','return','record','predecessor','withdraw','cancel_successor','copy_material','import_material','edit_material','write_material','accept_material','open_material','proposal_record'];void (recorder?.operations&&known.includes(value?.type)?recorder.operations.run('justification.'+value.type,action):action());}),panel.onDidChangeViewState(event=>{if(event.webviewPanel.visible)send(c);}));
   try{
    const support=[];
    for(const name of ['media/markdown-it/markdown-it.js','media/katex/katex.min.js','media/katex/auto-render.min.js','src/mathNegation.js','src/annotationView.js'])support.push(await fs.readFile(path.join(context.extensionPath,name),'utf8'));
    if(c.disposed)return;
-   panel.webview.html=outlineHtml(await fs.readFile(path.join(context.extensionPath,'src/justificationView.js'),'utf8'),support,'',{kind:'justification'});
+   const formStyle='input[type=checkbox]{width:auto;margin-inline-end:.5em}form fieldset{min-inline-size:0}';
+   panel.webview.html=outlineHtml(await fs.readFile(path.join(context.extensionPath,'src/justificationView.js'),'utf8'),support,formStyle,{kind:'justification'});
   }catch(error){panel.dispose();throw error;}
   send(c);return c;
  }
@@ -132,10 +172,13 @@ function registerJustification({vscode,context,register,bridge,rawBridge,project
   const scope=await project();
   // These calls share the artifact coordinator's nonblocking process lock.
   const listed=await call(scope,'list'),unfinished=await call(scope,'pending'),materials=await call(scope,'material_list');
+  const preparations=savedPreparations(materials.materials,selected,origin,scope.root);
   const choice=await vscode.window.showQuickPick([
-    ...(selected?[{label:'Use selected Markdown text',kind:'selection',description:'Retain this exact buffer selection; no file save or model call'}]:[]),
+    ...preparations.filter(row=>row.relevance),
+    ...(selected?[{label:'Use selected Markdown text',kind:'selection',description:'Capture the selection as it is in the editor'}]:[]),
+    ...(selected&&selectPassages?[{label:'Use selection with saved passages…',kind:'selection-with-passages',description:'Capture the selection alongside passages you choose'}]:[]),
     ...(selectPassages?[{label:'Choose saved passages…',kind:'passages',description:'Use explicitly selected retained passages'}]:[]),
-    ...materials.materials.map(r=>({label:(r.proposed?'Review proposal: ':'Selected sources: ')+r.title,materialRevision:r.material_revision,description:'Saved source captures · no admission or check'})),
+    ...preparations.filter(row=>!row.relevance),
     ...unfinished.pending.map(r=>({label:'Unfinished: '+r.goal,description:'Saved context · search requires an explicit action',intent:r.intent,requestId:r.request_id})),
     ...listed.records.slice().reverse().map(r=>({label:r.goal,description:r.checked+' · '+r.routes+' route(s)',detail:r.predecessor?'Successor context':'Initial context',revision:r.revision})),
     {label:'Explore Euclid’s lemma',kind:'example',description:'Two supplied arguments; arithmetic checking remains separate'},
@@ -146,11 +189,16 @@ function registerJustification({vscode,context,register,bridge,rawBridge,project
    const saved=await call(scope,'material_read',{revision:choice.materialRevision});
    if(generation===opening)return display(scope,null,null,locations.decode(saved.material.origin,scope.root),null,saved);return;
   }
-  if(choice.kind==='selection'||choice.kind==='passages'){
-   const sources=choice.kind==='selection'?[selected.source]:materialTools.passages(await selectPassages(scope.root)||[]);
-   if(!sources.length||generation!==opening)return;
+  if(['selection','selection-with-passages','passages'].includes(choice.kind)){
+   const fromEditor=choice.kind!=='passages';
+   if(fromEditor&&!selected)return;
+   const selectedPassages=choice.kind==='selection'?[]:await selectPassages(scope.root);
+   if(!selectedPassages||generation!==opening)return;
+   if(choice.kind!=='selection'&&!selectedPassages.length)return;
+   const start=fromEditor?[selected.source]:[];
+   const sources=[...start,...materialTools.passages(selectedPassages,start.length)];
    const notes=vscode.workspace.getConfiguration?.('mrw').get('notesFolder','')||'';
-   const saved=await call(scope,'material_create',{sources,origin:locations.encode(choice.kind==='selection'?selected.origin:origin,scope.root,notes)});
+   const saved=await call(scope,'material_create',{sources,origin:locations.encode(fromEditor?selected.origin:origin,scope.root,notes)});
    if(generation===opening)return display(scope,null,null,locations.decode(saved.material.origin,scope.root),null,saved);return;
   }
   if(choice.intent){

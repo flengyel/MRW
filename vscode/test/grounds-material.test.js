@@ -30,6 +30,6 @@ test('reader makes admission explicit, displays arrows and keeps sources and une
  v.send(m);v.button('Admit selected grounds').click();assert.deepEqual(JSON.parse(JSON.stringify(v.messages.at(-1))),{type:'accept_material',generation:7,selected:['bridge']});
  v.button('Edit summary').click();assert.equal(v.messages.at(-1).claim,'A');assert.equal(v.messages.at(-1).field,'text');
  v.button('Exact passage').click();assert.match(v.root.text(),/original-ref/);assert.match(v.root.text(),/unchanged <script>inert/);
- v.button('← Back to proposal').click();assert.equal(v.root.all().find(n=>n.type==='checkbox').checked,true);
+ v.button('← Back to inference').click();assert.equal(v.root.all().find(n=>n.type==='checkbox').checked,true);
  v.send({...m,materialRevision:'d'.repeat(64)});assert.equal(v.root.all().find(n=>n.type==='checkbox').checked,false);
 });

@@ -37,6 +37,102 @@ class SourceContexts(unittest.TestCase):
     def imported(self):
         m=self.create();return self.call('import',revision=m['material_revision'],proposal=json.dumps(self.proposed(m['material'])))
 
+    def correction(self, *, source=None):
+        claims=[
+            dict(id='H',title='Hamiltonian order',text='The order traces a Hamiltonian path.',sources=[]),
+            dict(id='I',title='Isolated vertices inserted',text='One isolated vertex is inserted between each successive pair.',sources=[]),
+            dict(id='C',title='Full rank',text='The boundary of the interleaved adjacency matrix has full rank over F₂.',sources=[]),
+        ]
+        grounds=[
+            dict(id='path-order',reason='h',premises=[],conclusion='H',sources=[],
+                scope='The three-vertex path in its path order.',rationale='Both consecutive pairs are edges.'),
+            dict(id='insertion',reason='i',premises=[],conclusion='I',sources=[],
+                scope='The three-vertex path in its path order.',rationale='Use the interleaved construction.'),
+            dict(id='full-rank-rule',reason='r',premises=['H','I'],conclusion='C',sources=[source] if source else [],
+                scope='A finite simple graph on at least two vertices.',rationale='Use the implication for the interleaved adjacency matrix.'),
+        ]
+        return dict(claims=claims,grounds=grounds,goal='C')
+
+    def test_reader_writes_a_fresh_inference_and_reopens_it_without_admission(self):
+        m=self.create()
+        review=self.correction()
+        saved=dispatch(dict(protocol=1,method='route_material_write',
+            store=str(self.store),project_root=str(self.project),
+            revision=m['material_revision'],reader='Test mathematician',review=review))
+        value=saved['material']
+        self.assertEqual(value['reader']['name'],'Test mathematician')
+        self.assertEqual(value['review']['attribution'],'Test mathematician')
+        self.assertIsNone(value['proposal'])
+        self.assertEqual(value['parent'],m['material_revision'])
+        self.assertEqual({k:value['review'][k] for k in review},review)
+        self.assertEqual(list(catalog(self.store,str(self.project))),[])
+        self.assertEqual(list(listing(self.store,str(self.project))),[dict(
+            material_revision=saved['material_revision'],title='Full rank',proposed=False,
+            written=True,accepted=False,origin=self.origin)])
+        self.note.write_text('Later edit in the ordinary note.')
+        reopened=self.call('read',revision=saved['material_revision'])
+        self.assertEqual(reopened,saved)
+        self.assertEqual(reopened['material']['sources'],self.sources)
+        self.assertEqual(self.note.read_text(),'Later edit in the ordinary note.')
+
+    def test_structural_correction_preserves_import_and_binds_fresh_admission(self):
+        theorem=self.project/'theorem.md'
+        theorem.write_text('The theorem applies to the interleaved adjacency matrix in Hamiltonian order.')
+        raw=theorem.read_bytes()
+        self.sources.append(dict(id='manuscript',title='Interleaving theorem',reference=theorem.as_uri(),
+            source_revision=digest(raw),sha256=digest(raw),text=raw.decode()))
+        m=self.imported()
+        earlier=self.call('accept',revision=m['material_revision'],selected=['argument'])
+        review=self.correction(source='manuscript')
+        corrected=self.call('write',revision=m['material_revision'],reader='Test mathematician',review=review)
+        self.assertEqual(corrected['material']['proposal'],m['material']['proposal'])
+        self.assertEqual(self.call('read',revision=m['material_revision']),m)
+        self.assertEqual(len(list(catalog(self.store,str(self.project)))),1)
+        accepted=self.call('accept',revision=corrected['material_revision'],
+            selected=['path-order','insertion','full-rank-rule'])
+        request=accepted['request']
+        self.assertIsNone(request['context']['predecessor'])
+        self.assertEqual(request['goal'][1]['id'],'C')
+        self.assertTrue(all(not c['representation_refs'] for c in request['claims']))
+        self.assertEqual(request['admissions'][1]['basis_refs'],[])
+        rule=request['admissions'][2]
+        self.assertEqual(rule['basis_refs'],[dict(kind='SourcePassage',id='manuscript',revision=digest(raw))])
+        self.assertEqual(rule['formula'][2][1][1]['id'],'H')
+        self.assertEqual(rule['formula'][2][2][1][1]['id'],'I')
+        self.assertEqual(rule['formula'][2][2][2],request['goal'])
+        self.assertEqual(resume(self.store,str(self.project),earlier['intent'])['material'],m['material_revision'])
+        self.assertEqual(resume(self.store,str(self.project),accepted['intent'])['material'],corrected['material_revision'])
+        self.assertTrue(list(listing(self.store,str(self.project)))[0]['accepted'])
+        review['grounds'][2]['premises']=['I']
+        review['goal']='I'
+        revised=self.call('write',revision=corrected['material_revision'],reader='Test mathematician',review=review)
+        self.assertEqual(revised['material']['review']['goal'],'I')
+        current=list(listing(self.store,str(self.project)))[0]
+        self.assertEqual(current['material_revision'],revised['material_revision'])
+        self.assertFalse(current['accepted'])
+        self.assertEqual(self.note.read_bytes(),self.original)
+
+    def test_reader_write_retry_preserves_attribution_and_rejects_unselected_evidence(self):
+        m=self.imported()
+        args=dict(revision=m['material_revision'],reader='Test mathematician',review=self.correction())
+        from mrw.route_materials import persist_private_new as real
+        def uncertain(*a,**kw):
+            real(*a,**kw)
+            raise OSError('sync uncertain')
+        with patch('mrw.route_materials.utc_now',return_value='2026-11-29T00:00:00Z'):
+            with patch('mrw.route_materials.persist_private_new',side_effect=uncertain):
+                with self.assertRaises(OSError):self.call('write',**args)
+        with patch('mrw.route_materials.utc_now',return_value='2026-11-29T00:00:01Z'):
+            saved=self.call('write',**args)
+        self.assertEqual(saved['material']['reader']['at'],'2026-11-29T00:00:00Z')
+        self.assertEqual(len(list(listing(self.store,str(self.project)))),1)
+        with self.assertRaisesRegex(ValueError,'new source capture'):
+            self.call('import',revision=saved['material_revision'],proposal=m['material']['proposal'])
+        malformed=self.correction(source='outside')
+        with self.assertRaisesRegex(ValueError,'selected source IDs'):
+            self.call('write',revision=saved['material_revision'],reader='Test mathematician',review=malformed)
+        self.assertEqual(self.call('read',revision=saved['material_revision']),saved)
+
     def test_capture_import_correction_restart_and_explicit_acceptance(self):
         m=self.imported();raw=m['material']['proposal'];before=deepcopy(m['material'])
         self.assertEqual(list(catalog(self.store,str(self.project))),[])
@@ -117,8 +213,15 @@ class SourceContexts(unittest.TestCase):
             with self.assertRaises(OSError):call('route_material_create',sources=self.sources,origin=self.origin)
         call('artifact_recover');self.assertEqual(call('route_material_list')['materials'],[])
         saved=call('route_material_create',sources=self.sources,origin=self.origin)
+        correction=dict(revision=saved['material_revision'],reader='Test mathematician',review=self.correction())
+        with patch('mrw.artifact_storage.save_mutable',side_effect=fail):
+            with self.assertRaises(OSError):call('route_material_write',**correction)
+        call('artifact_recover')
+        self.assertEqual(call('route_material_list')['materials'][0]['material_revision'],saved['material_revision'])
+        written=call('route_material_write',**correction)
         again=self.home/'moved-again';plan=call('artifact_plan',destination=str(again),roots=[]);call('artifact_move',destination=str(again),roots=[],manifest=plan['source_manifest'])
         self.assertEqual(call('route_material_read',revision=saved['material_revision']),saved)
+        self.assertEqual(call('route_material_read',revision=written['material_revision']),written)
         self.assertEqual(self.note.read_bytes(),self.original)
 
     @unittest.skipUnless(CACHE,'Needs the installed pinned route checker')
@@ -136,4 +239,27 @@ class SourceContexts(unittest.TestCase):
         reopened=route_action(dict(method='route_read',store=str(self.store),project_root=str(self.project),revision=withdrawn['revision']))
         self.assertEqual(reopened['material'],m['material_revision'])
         self.assertEqual(resume(self.store,str(self.project),staged['intent'])['result']['material'],m['material_revision'])
+        self.assertEqual(self.note.read_bytes(),self.original)
+
+
+    @unittest.skipUnless(CACHE,'Needs the installed pinned route checker')
+    def test_actual_lean_checks_reader_correction_and_withdrawal_under_exact_admissions(self):
+        m=self.create()
+        saved=self.call('write',revision=m['material_revision'],reader='Test mathematician',review=self.correction())
+        accepted=self.call('accept',revision=saved['material_revision'],
+            selected=['path-order','insertion','full-rank-rule'])
+        checked=run(self.store,str(self.project),accepted['request'],CACHE)
+        routes=checked['record']['response']['routes']
+        self.assertEqual(len(routes),1)
+        self.assertEqual(set(routes[0]['admission_ids']),{'path-order','insertion','full-rank-rule'})
+        child=successor(self.store,str(self.project),checked['revision'],['insertion'],str(__import__('uuid').uuid4()))
+        stage(self.store,str(self.project),child,self.origin)
+        withdrawn=run(self.store,str(self.project),child,CACHE)
+        self.assertEqual(withdrawn['record']['response']['routes'],[])
+        with patch('mrw.route_checker.check',side_effect=AssertionError('Reopening runs no checker')):
+            for result in (checked,withdrawn):
+                reopened=route_action(dict(method='route_read',store=str(self.store),project_root=str(self.project),
+                    revision=result['revision']))
+                self.assertEqual(reopened['record'],result['record'])
+                self.assertEqual(reopened['material'],saved['material_revision'])
         self.assertEqual(self.note.read_bytes(),self.original)

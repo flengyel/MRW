@@ -9,7 +9,7 @@ function capture(editor){
   reference:doc.uri.toString()+'#mrw-selection='+start+'-'+end+'&revision='+revision,source_revision:revision,sha256:digest(text),text},
   origin:{uri:doc.uri.toString(),revision,start,end}};
 }
-function passages(selected){return selected.map((p,i)=>({id:p.qualified_id?p.qualified_id+':'+(i+1):'passage-'+(i+1),
+function passages(selected,offset=0){return selected.map((p,i)=>({id:p.qualified_id?p.qualified_id+':'+(i+offset+1):'passage-'+(i+offset+1),
  title:p.label,reference:p.reference,source_revision:p.source_revision,sha256:digest(p.text),text:p.text}));}
 function handoff(material,schema){
  // JSON escaping delimits hostile source contents without interpreting them.

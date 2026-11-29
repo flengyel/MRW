@@ -27,7 +27,7 @@ MAX_FILES = 20000
 JSON_LIMIT = 32 * 1024 * 1024
 FAMILY = re.compile(r'(outlines|investigation|justification|correspondence)-[a-f0-9]{64}')
 HEX = re.compile(r'[a-f0-9]{64}')
-WRITE = {'route_material_create', 'route_material_import', 'route_material_edit', 'route_material_accept', 'route_stage', 'route_run', 'outline_trash', 'outline_restore', 'outline_continue_note', 'outline_source_import', 'outline_create', 'outline_import_note', 'outline_mutate', 'outline_attach', 'outline_update_note', 'outline_stacks_import', 'outline_kerodon_import', 'outline_render_diagram',
+WRITE = {'route_material_create', 'route_material_import', 'route_material_edit', 'route_material_write', 'route_material_accept', 'route_stage', 'route_run', 'outline_trash', 'outline_restore', 'outline_continue_note', 'outline_source_import', 'outline_create', 'outline_import_note', 'outline_mutate', 'outline_attach', 'outline_update_note', 'outline_stacks_import', 'outline_kerodon_import', 'outline_render_diagram',
          'update_investigation', 'end_investigation', 'resume_investigation', 'send_assistance'} | CORRESPONDENCE_WRITES
 
 
