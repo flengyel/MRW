@@ -19,9 +19,9 @@ book. [Chapter and PDF](https://doi.org/10.1007/978-3-031-10447-3_1)
 
 ## The list monad
 
-Write $\mathbf{Sets}$ for the category of sets and functions. To formalize
-the construction in a proof assistant, we give the types of the tuples, lists
-and maps used at each step.
+Write $\mathbf{Sets}$ for the category of sets and functions. We give the
+types of the tuples, lists and maps so that each step can be expressed in
+proof assistants.
 
 For $n\ge 0$ let $I_n=\{1,\ldots,n\}$, with $I_0=\varnothing$. For a set $X$,
 write $X^n$ for the set of functions $I_n\to X$, written as tuples
@@ -40,9 +40,15 @@ is uniquely specified by giving a function $X^n\to Y$ on each summand.
 A concrete model of this coproduct is the set of tagged pairs
 $(n,\mathbf{x})$ with $\mathbf{x}\in X^n$. The bijection from this model to
 $L(X)$ sends $(n,\mathbf{x})$ to $\iota_n^X(\mathbf{x})$. It is canonical
-once the injections are specified. In any model, the list
-$[x_1,\ldots,x_n]$ denotes $\iota_n^X((x_1,\ldots,x_n))$. In particular,
-the empty tuple $()\in X^0$ gives the empty list $[]=\iota_0^X(())\in L(X)$.
+once the injections are specified.
+
+In proof assistants based on dependent type theory, a **dependent pair**
+can represent an element of this model. Its first entry is a natural
+number $n$, and the type of its second entry is $I_n\to X$, determined by $n$.
+
+In any coproduct model, the list $[x_1,\ldots,x_n]$ denotes
+$\iota_n^X((x_1,\ldots,x_n))$. In particular, the empty tuple $()\in X^0$
+gives the empty list $[]=\iota_0^X(())\in L(X)$.
 
 For a function $f:X\to Y$, applying $f$ entrywise gives a function
 $f^n:X^n\to Y^n$ for each $n$. The functions $\iota_n^Y\circ f^n$
