@@ -19,62 +19,59 @@ book. [Chapter and PDF](https://doi.org/10.1007/978-3-031-10447-3_1)
 
 ## The list monad
 
-Write $\mathbf{Sets}$ for the category of sets and functions. We give the
-types of the tuples, lists and maps so that each step can be expressed in
-proof assistants.
+Work in the category $\mathbf{Sets}$ of sets and functions. The list monad
+forms singleton lists and flattens lists of lists by concatenation.
 
-For each nonnegative integer $n$, let $I_n=\{1,\ldots,n\}$, with
-$I_0=\varnothing$. For a set $X$, the elements of $X^n$ are the functions
-$I_n\to X$. We write such a function as a tuple $\mathbf{x}=(x_1,\ldots,x_n)$,
-where $x_i=\mathbf{x}(i)$.
-The positions in $I_n$ give the order, and entries of a tuple can repeat.
-
-Define the set of finite lists over $X$ as the coproduct
+A list over a set $X$ has a length $n$ and an ordered tuple
+$\mathbf{x}=(x_1,\ldots,x_n)$ of elements of $X$. Entries can repeat.
+Write $X^n$ for the set of these tuples. As $n$ ranges over the
+nonnegative integers, the set of finite lists over $X$ is the coproduct
 $$
 L(X)=\coprod_{n\ge0}X^n,
 \qquad \iota_n^X:X^n\to L(X).
 $$
-The map $\iota_n^X$ is the injection for the summand of length $n$. The
-**coproduct property** lets us define a map on lists by giving a map on
-tuples of each length. Given a set $Y$ and a map $h_n:X^n\to Y$ for each
-$n$, there is a unique map $h:L(X)\to Y$ such that
+The injection $\iota_n^X$ sends $(x_1,\ldots,x_n)$ to the list
+$[x_1,\ldots,x_n]$. In particular, the empty tuple $()\in X^0$ gives the
+empty list $[]=\iota_0^X(())$.
+
+The **coproduct property** lets us define a map on lists by giving a map
+on tuples of each length. Given a set $Y$ and a map $h_n:X^n\to Y$ for
+each $n$, there is a unique map $h:L(X)\to Y$ such that
 $$
 h\circ\iota_n^X=h_n \qquad (n\ge0).
 $$
+For example, take $Y$ to be the set of nonnegative integers and put
+$h_n(\mathbf{x})=n$. Then $h(\iota_n^X(\mathbf{x}))=n$ defines the length
+map in every model. In the model with $\iota_n^X(\mathbf{x})=(n,\mathbf{x})$,
+computing the length just reads the first coordinate.
 
-One concrete choice for $L(X)$ is the set of all pairs $(n,\mathbf{x})$
-with $n\ge0$ and $\mathbf{x}\in X^n$. In this model the injection tags a
-tuple with its length, so
-$$
-\iota_n^X(\mathbf{x})=(n,\mathbf{x}).
-$$
+<details>
+<summary>How tuples, length tags, and dependent pairs describe a list</summary>
+
+The positions of an $n$-tuple form the set $I_n=\{1,\ldots,n\}$, with
+$I_0=\varnothing$. An element $\mathbf{x}\in X^n$ is a function
+$I_n\to X$. Its $i$-th entry is $x_i=\mathbf{x}(i)$.
+
+An implementation of lists chooses a representation. One choice for
+$L(X)$ is the set of all pairs $(n,\mathbf{x})$ with $n\ge0$ and
+$\mathbf{x}\in X^n$. Its injection attaches the length to the tuple.
 For fixed $n$, the tagged tuples form the image
 $$
 \iota_n^X(X^n)=\{(n,\mathbf{x})\mid\mathbf{x}\in X^n\}=\{n\}\times X^n.
 $$
+A proof assistant based on dependent type theory can use a **dependent pair**
+$(n,\mathbf{x})$, in which the first entry $n$ determines the type
+$I_n\to X$ of the second entry $\mathbf{x}$.
 
 For any chosen coproduct $L(X)$, the rule
 $(n,\mathbf{x})\mapsto\iota_n^X(\mathbf{x})$ gives the unique bijection
-from the model with the length first to $L(X)$ that preserves the injections.
-When we choose that same model for $L(X)$, the bijection is the identity.
-If we put the length last, then $\iota_n^X(\mathbf{x})=(\mathbf{x},n)$
-and the bijection interchanges the two coordinates.
+from the model with the length first to $L(X)$ that preserves the
+injections. When we choose that same model, the bijection is the identity.
+If we put the length last, then $\iota_n^X(\mathbf{x})=(\mathbf{x},n)$.
+The bijection interchanges the two coordinates, and computing the length
+now reads the second coordinate.
 
-Working with the injections lets us specify a map before choosing a
-representation. For example, take $Y$ to be the set of nonnegative integers
-and put $h_n(\mathbf{x})=n$. The resulting map $h$ gives the length of a
-list in every model, since $h(\iota_n^X(\mathbf{x}))=n$.
-
-An implementation of lists chooses a representation. To compute the length,
-it reads the first coordinate of $(n,\mathbf{x})$ or the second coordinate
-of $(\mathbf{x},n)$, according to that choice. In a proof assistant based
-on dependent type theory, one choice is a **dependent pair**
-$(n,\mathbf{x})$, in which $n$ determines the type $I_n\to X$ of
-$\mathbf{x}$.
-
-In any coproduct model, the list $[x_1,\ldots,x_n]$ denotes
-$\iota_n^X((x_1,\ldots,x_n))$. In particular, the empty tuple $()\in X^0$
-gives the empty list $[]=\iota_0^X(())\in L(X)$.
+</details>
 
 For a function $f:X\to Y$, applying $f$ entrywise gives a function
 $f^n:X^n\to Y^n$ for each $n$. The functions $\iota_n^Y\circ f^n$
@@ -90,47 +87,50 @@ The function $\eta_X:X\to L(X)$ sends $x$ to the one-entry list $[x]$.
 
 ### Flattening
 
+Flattening concatenates the inner lists in order. For each outer length
+$m$, let $c_m:L(X)^m\to L(X)$ concatenate the $m$ lists in a tuple.
+The injection $\iota_m^{L(X)}$ takes that tuple to a list of lists.
+By the coproduct property, flattening is the unique map
+$\mu_X:L(L(X))\to L(X)$ satisfying
+$$
+\mu_X\circ\iota_m^{L(X)}=c_m \qquad (m\ge0).
+$$
+For example, take $X=\{u,v,w\}$. Then
+$$
+\mu_X([[u,v],[],[w]])=c_3([u,v],[],[w])=[u,v,w].
+$$
+The empty list occupies the middle slot and contributes no entries to the
+result.
+
+<details>
+<summary>How the outer length and inner positions determine the result</summary>
+
 Taking $L(X)$ as the set of possible entries gives the coproduct
 $$
 L(L(X))=\coprod_{m\ge0}L(X)^m,
 \qquad \iota_m^{L(X)}:L(X)^m\to L(L(X)).
 $$
-An input to flattening is an element of this coproduct. It determines the
-summand $L(X)^m$ by its outer length $m$. The tuple in that summand contains
-$m$ lists, each with its own length.
-
-For fixed $X$ and each $m$, define a function $c_m:L(X)^m\to L(X)$. Given
-$(\ell_1,\ldots,\ell_m)$, let $n_i$ be the length of $\ell_i$ and write
-$\ell_i=[x_{i1},\ldots,x_{in_i}]$. Put $s_0=0$ and $s_i=n_1+\cdots+n_i$.
-The value of $c_m$ is $\iota_{s_m}^X((y_1,\ldots,y_{s_m}))$, where
+The outer length $m$ selects a summand. A tuple
+$(\ell_1,\ldots,\ell_m)$ in that summand contains $m$ lists, each with
+its own length. Write $\ell_i=[x_{i1},\ldots,x_{in_i}]$, where $n_i$ is
+the length of $\ell_i$. Put $s_0=0$ and $s_i=n_1+\cdots+n_i$. The value
+of $c_m$ is $\iota_{s_m}^X((y_1,\ldots,y_{s_m}))$, where
 $$
 y_{s_{i-1}+j}=x_{ij}
 \qquad (1\le i\le m,\ 1\le j\le n_i).
 $$
-The positions from $s_{i-1}+1$ through $s_i$ belong to the $i$-th inner
-list. These blocks are disjoint and cover all $s_m$ positions. A list of
-length zero has an empty block.
+The $i$-th list fills positions $s_{i-1}+1$ through $s_i$.
+These blocks are disjoint and cover all $s_m$
+positions. A list of length zero has an empty block.
 
-The maps $c_m$ specify flattening on tuples of each outer length $m$.
-In any coproduct model they determine the unique map $\mu_X:L(L(X))\to L(X)$
-satisfying
-$$
-\mu_X\circ\iota_m^{L(X)}=c_m
-\qquad (m\ge0).
-$$
-Thus $\mu_X([\ell_1,\ldots,\ell_m])=c_m(\ell_1,\ldots,\ell_m)$.
-For $m=0$ the output has length $s_0=0$. The equation $\mu_X([])=[]$
-uses empty lists at two types. Its input is $\iota_0^{L(X)}(())$ and its
-output is $\iota_0^X(())$.
+In the example above, the triple $([u,v],[],[w])$ belongs to $L(X)^3$.
+With the length first, its image under $\iota_3^{L(X)}$ is
+$(3,([u,v],[],[w]))$. The lengths $2,0,1$ give the successive offsets
+$0,2,2,3$. When the outer list is empty, $m=0$ and the output has length
+$s_0=0$. The equation $\mu_X([])=[]$ uses the empty lists at two types.
+Its input is $\iota_0^{L(X)}(())$ and its output is $\iota_0^X(())$.
 
-For example, take $X=\{u,v,w\}$. The triple $([u,v],[],[w])$ is an element
-of $L(X)^3$. Its image under $\iota_3^{L(X)}$ is the list $[[u,v],[],[w]]$.
-With the length first, this list is $(3,([u,v],[],[w]))$. The lengths of the
-three entries are $2,0,1$, so the successive offsets are $0,2,2,3$. The
-resulting list is
-$$
-\mu_X([[u,v],[],[w]])=c_3([u,v],[],[w])=[u,v,w].
-$$
+</details>
 
 ### Monad axioms
 
@@ -213,7 +213,7 @@ position. Thus $(L,\eta,\mu)$ is a monad.
 
 ## The associative operad
 
-Use $I_n$ as the set of input labels. Let $\mathrm{Assoc}(n)$ be the set of
+Use $I_n=\{1,\ldots,n\}$ as the set of input labels. Let $\mathrm{Assoc}(n)$ be the set of
 words in $L(I_n)$ in which each label occurs exactly once. For instance,
 $\mathrm{Assoc}(2)$ contains $[1,2]$ and $[2,1]$, and $\mathrm{Assoc}(0)$
 contains just $[]$. A word tells us in which order to read the inputs.
