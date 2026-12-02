@@ -73,6 +73,49 @@ now reads the second coordinate.
 
 </details>
 
+<details>
+<summary>Typing a dependent pair in Lean and HoTT</summary>
+
+In Lean, `Fin n` is the type of natural numbers less than $n$. The
+position $j$ in `Fin n` corresponds to position $j+1$ in $I_n$ above.
+A tuple `xs : Fin n → X` gives an entry at each position. The definition
+pairs the length with the tuple.
+
+```lean
+def taggedTuple {X : Type} (n : Nat) (xs : Fin n → X) :
+    Σ k : Nat, (Fin k → X) :=
+  ⟨n, xs⟩
+```
+
+In homotopy type theory (HoTT), let $\mathcal U$ be a universe of types
+containing the natural number type $\mathbb N$. Write $\mathrm{Fin}(n)$
+for the type of $n$ positions. The same construction has the typing judgment
+$$
+X:\mathcal U,\quad n:\mathbb N,\quad \mathbf{x}:\mathrm{Fin}(n)\to X
+\;\vdash\;
+(n,\mathbf{x}):\sum_{k:\mathbb N}(\mathrm{Fin}(k)\to X).
+$$
+The declarations to the left of $\vdash$ form the context. The introduction
+rule for the dependent sum uses the first entry $n$ to determine the type
+$\mathrm{Fin}(n)\to X$ of the second.
+[Lean Language Reference, “Tuples”](https://lean-lang.org/doc/reference/latest/Basic-Types/Tuples/) ·
+[*Homotopy Type Theory*, Appendix A.2.5](https://homotopytypetheory.org/wp-content/uploads/2013/03/hott-online-611-ga1a258c.pdf#page=440)
+
+A Lean pair of type `Nat × List X` accepts any number together with any
+list. To require the list's length to agree with the tag, give the second
+entry the type of a list together with a proof of that equality.
+
+```lean
+def taggedList {X : Type} (xs : List X) :
+    Σ k : Nat, {ys : List X // ys.length = k} :=
+  ⟨xs.length, ⟨xs, rfl⟩⟩
+```
+
+The outer pair tags the list with its actual length. The inner pair contains
+the list and the reflexivity proof `rfl` that its length equals that tag.
+
+</details>
+
 For a function $f:X\to Y$, applying $f$ entrywise gives a function
 $f^n:X^n\to Y^n$ for each $n$. The functions $\iota_n^Y\circ f^n$
 determine $L(f):L(X)\to L(Y)$, with
