@@ -19,44 +19,85 @@ book. [Chapter and PDF](https://doi.org/10.1007/978-3-031-10447-3_1)
 
 ## The list monad
 
-Write $\mathbf{Sets}$ for the category of sets and functions.
-For a set $X$, let $X^n$ be the set of ordered $n$-tuples of elements of $X$.
-The disjoint union $L(X)=\coprod_{n\ge 0}X^n$ records each tuple with its
-length. Write $[x_1,\ldots,x_n]$ for $(n,(x_1,\ldots,x_n))$. Entries can
-repeat. The only tuple in $X^0$ is $()$, so $[]=(0,())$ for every $X$.
+Write $\mathbf{Sets}$ for the category of sets and functions. To formalize
+the construction in a proof assistant, we give the types of the tuples, lists
+and maps used at each step.
 
-For a function $f:X\to Y$, the function $L(f):L(X)\to L(Y)$ applies $f$ to
-each entry.
+For $n\ge 0$ let $I_n=\{1,\ldots,n\}$, with $I_0=\varnothing$. For a set $X$,
+write $X^n$ for the set of functions $I_n\to X$, written as tuples
+$(x_1,\ldots,x_n)$. The positions in $I_n$ give the order, and entries of a
+tuple can repeat.
+
+Define the set of finite lists over $X$ as the coproduct
+$$
+L(X)=\coprod_{n\ge0}X^n,
+\qquad \iota_n^X:X^n\to L(X).
+$$
+The map $\iota_n^X$ is the injection for the summand of length $n$. The
+**coproduct property** says that for any set $Y$, a function $L(X)\to Y$
+is uniquely specified by giving a function $X^n\to Y$ on each summand.
+
+A concrete model of this coproduct is the set of tagged pairs
+$(n,\mathbf{x})$ with $\mathbf{x}\in X^n$. The bijection from this model to
+$L(X)$ sends $(n,\mathbf{x})$ to $\iota_n^X(\mathbf{x})$. It is canonical
+once the injections are specified. In any model, the list
+$[x_1,\ldots,x_n]$ denotes $\iota_n^X((x_1,\ldots,x_n))$. In particular,
+the empty tuple $()\in X^0$ gives the empty list $[]=\iota_0^X(())\in L(X)$.
+
+For a function $f:X\to Y$, applying $f$ entrywise gives a function
+$f^n:X^n\to Y^n$ for each $n$. The functions $\iota_n^Y\circ f^n$
+determine $L(f):L(X)\to L(Y)$, with
 $$
 L(f)([x_1,\ldots,x_n])=[f(x_1),\ldots,f(x_n)].
 $$
-Applying an identity function leaves every entry fixed, and applying $f$ followed
-by $g$ to each entry has the effect of applying $g\circ f$. Thus $L$ is a
-functor $L:\mathbf{Sets}\to\mathbf{Sets}$.
+Applying an identity function leaves every entry fixed. For a second
+function $g:Y\to Z$, applying $f$ and then $g$ to each entry has the effect
+of applying $g\circ f$. Thus $L$ is a functor $L:\mathbf{Sets}\to\mathbf{Sets}$.
 
-The function $\eta_X:X\to L(X)$ sends $x\in X$ to the one-entry list $[x]$.
-An element of $L(L(X))=\coprod_{m\ge 0}L(X)^m$ is a list $[\ell_1,\ldots,\ell_m]$
-whose entries are themselves lists over $X$. For each $1\le i\le m$, write
-$\ell_i=[x_{i1},\ldots,x_{in_i}]$, where $n_i$ is its length. Put $s_0=0$ and
-$s_i=n_1+\cdots+n_i$. Define $\mu_X:L(L(X))\to L(X)$ by sending this input to
-the list $[y_1,\ldots,y_{s_m}]$ with entries
+The function $\eta_X:X\to L(X)$ sends $x$ to the one-entry list $[x]$.
+
+### Flattening
+
+Taking $L(X)$ as the set of possible entries gives the coproduct
+$$
+L(L(X))=\coprod_{m\ge0}L(X)^m,
+\qquad \iota_m^{L(X)}:L(X)^m\to L(L(X)).
+$$
+An input to flattening is an element of this coproduct. It determines the
+summand $L(X)^m$ by its outer length $m$. The tuple in that summand contains
+$m$ lists, each with its own length.
+
+For fixed $X$ and each $m$, define a function $c_m:L(X)^m\to L(X)$. Given
+$(\ell_1,\ldots,\ell_m)$, let $n_i$ be the length of $\ell_i$ and write
+$\ell_i=[x_{i1},\ldots,x_{in_i}]$. Put $s_0=0$ and $s_i=n_1+\cdots+n_i$.
+The value of $c_m$ is $\iota_{s_m}^X((y_1,\ldots,y_{s_m}))$, where
 $$
 y_{s_{i-1}+j}=x_{ij}
 \qquad (1\le i\le m,\ 1\le j\le n_i).
 $$
-The $i$-th inner list fills the positions from $s_{i-1}+1$ through $s_i$.
-These blocks cover each output position once. An inner list of length zero
-has an empty block.
+The positions from $s_{i-1}+1$ through $s_i$ belong to the $i$-th inner
+list. These blocks are disjoint and cover all $s_m$ positions. A list of
+length zero has an empty block.
 
-Take $u,v,w\in X$. The lists $[u,v]$, $[]$ and $[w]$ have lengths $2$, $0$
-and $1$. Their ordered triple belongs to $L(X)^3$. With its outer length tag,
-it gives the element
+The coproduct property gives a unique function $\mu_X:L(L(X))\to L(X)$
+with
 $$
-[[u,v],[],[w]]=(3,([u,v],[],[w]))\in L(L(X)).
+\mu_X\circ\iota_m^{L(X)}=c_m
+\qquad (m\ge0).
 $$
-Here the successive offsets are $0,2,2,3$. The first block supplies $u,v$,
-the second is empty, and the third supplies $w$. Thus $\mu_X([[u,v],[],[w]])=[u,v,w]$.
-When the outer list is empty, the output length is $s_0=0$, so $\mu_X([])=[]$.
+Thus $\mu_X([\ell_1,\ldots,\ell_m])=c_m(\ell_1,\ldots,\ell_m)$.
+For $m=0$ the output has length $s_0=0$. The equation $\mu_X([])=[]$
+uses empty lists at two types. Its input is $\iota_0^{L(X)}(())$ and its
+output is $\iota_0^X(())$.
+
+For example, take $X=\{u,v,w\}$. The triple $([u,v],[],[w])$ is an element
+of $L(X)^3$. Its image under $\iota_3^{L(X)}$ is the list $[[u,v],[],[w]]$.
+The tagged-pair model of $L(L(X))$ represents this list by
+$(3,([u,v],[],[w]))$. The lengths of the three entries are $2,0,1$, so the
+successive offsets are $0,2,2,3$. The resulting list is
+$$
+\mu_X([[u,v],[],[w]])=c_3([u,v],[],[w])=[u,v,w].
+$$
 
 ### Monad axioms
 
@@ -129,19 +170,20 @@ T^2X \arrow[r,"\mu_X"'] & TX
 \end{tikzcd}
 ```
 
-For lists, $L(\mu_X)$ flattens each entry of the outer list. The map $\mu_{LX}$
-first joins the outer list of blocks, giving a list of lists of elements of
-$X$. In both paths the final list reads the original entries in order by
-outer, middle and inner position. Thus $(L,\eta,\mu)$ is a monad.
+An element of $L^3(X)$ is a list of blocks, each of which is a list of
+lists over $X$. The map $L(\mu_X)$ concatenates the lists within each block.
+The map $\mu_{LX}$ concatenates the blocks with the lists over $X$ as
+entries. Both maps give elements of $L(L(X))$. On either path, the final
+application of $\mu_X$ reads the entries in order by outer, middle and inner
+position. Thus $(L,\eta,\mu)$ is a monad.
 [Leinster, *General Operads and Multicategories*, Example 1.4(ii)](https://arxiv.org/pdf/math/9810053#page=5)
 
 ## The associative operad
 
-For $n\ge 0$, let $I_n=\{1,\ldots,n\}$ be the set of input labels. Start with
-$L(I_n)$ and take the words in which each label occurs exactly once. Call this
-set $\mathrm{Assoc}(n)$. For instance, $\mathrm{Assoc}(2)$ contains $[1,2]$ and
-$[2,1]$, and $\mathrm{Assoc}(0)$ contains just $[]$. A word tells us in which
-order to read the inputs.
+Use $I_n$ as the set of input labels. Let $\mathrm{Assoc}(n)$ be the set of
+words in $L(I_n)$ in which each label occurs exactly once. For instance,
+$\mathrm{Assoc}(2)$ contains $[1,2]$ and $[2,1]$, and $\mathrm{Assoc}(0)$
+contains just $[]$. A word tells us in which order to read the inputs.
 
 To substitute into a word $w\in\mathrm{Assoc}(n)$, choose a word
 $v_i\in\mathrm{Assoc}(k_i)$ for each input label $i$. Put $N=k_1+\cdots+k_n$.
@@ -151,10 +193,10 @@ block $i$. Define $f:I_n\to L(I_N)$ by $f(i)=b_i$. The composite is
 $$
 \mu_{I_N}\bigl(L(f)(w)\bigr).
 $$
-The map $L(f)$ replaces each label in $w$ by its assigned word. Then $\mu_{I_N}$
-flattens those words. For $w=[2,1]$, with $b_1=[1,2]$ and $b_2=[3]$, the
-composite is $[3,1,2]$. Every final label occurs once because each block occurs
-once and the blocks partition $I_N$.
+The map $L(f):L(I_n)\to L(L(I_N))$ replaces each label in $w$ by its assigned
+word. For $w=[2,1]$, with $b_1=[1,2]$ and $b_2=[3]$, the intermediate list is
+$L(f)(w)=[[3],[1,2]]$. Applying $\mu_{I_N}$ gives $[3,1,2]$. Every final label
+occurs once because each block occurs once and the blocks partition $I_N$.
 
 The identity operation is $[1]$. When substituting at three levels, number the
 final slots by their successive positions in the three levels. Either order
