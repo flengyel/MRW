@@ -52,24 +52,35 @@ The positions of an $n$-tuple form the set $I_n=\{1,\ldots,n\}$, with
 $I_0=\varnothing$. An element $\mathbf{x}\in X^n$ is a function
 $I_n\to X$. Its $i$-th entry is $x_i=\mathbf{x}(i)$.
 
-An implementation of lists chooses a representation. One choice for
-$L(X)$ is the set of all pairs $(n,\mathbf{x})$ with $n\ge0$ and
-$\mathbf{x}\in X^n$. Its injection attaches the length to the tuple.
-For fixed $n$, the tagged tuples form the image
-$$
-\iota_n^X(X^n)=\{(n,\mathbf{x})\mid\mathbf{x}\in X^n\}=\{n\}\times X^n.
-$$
-A proof assistant based on dependent type theory can use a **dependent pair**
-$(n,\mathbf{x})$, in which the first entry $n$ determines the type
-$I_n\to X$ of the second entry $\mathbf{x}$.
+For a map $f:A\to B$ and a subset $S\subseteq A$, write $f[S]$ for the
+**direct image** $\{f(s)\mid s\in S\}$. An expression $f(s)$ denotes one
+value in $B$. The expression $f[S]$ denotes a subset of $B$.
 
-For any chosen coproduct $L(X)$, the rule
-$(n,\mathbf{x})\mapsto\iota_n^X(\mathbf{x})$ gives the unique bijection
-from the model with the length first to $L(X)$ that preserves the
-injections. When we choose that same model, the bijection is the identity.
-If we put the length last, then $\iota_n^X(\mathbf{x})=(\mathbf{x},n)$.
-The bijection interchanges the two coordinates, and computing the length
-now reads the second coordinate.
+One model of $L(X)$ uses pairs $(n,\mathbf{x})$ with $n\ge0$ and
+$\mathbf{x}\in X^n$. Write $a_n$ for its injection of $X^n$. Its value at
+a tuple and its image of the whole summand are
+$$
+a_n(\mathbf{x})=(n,\mathbf{x}),
+\qquad a_n[X^n]=\{n\}\times X^n.
+$$
+A proof assistant based on dependent type theory can represent
+$(n,\mathbf{x})$ as a **dependent pair**. The first entry $n$ determines
+the type $I_n\to X$ of the second entry $\mathbf{x}$.
+
+Another model puts the length last. With $b_n$ denoting its injection
+of $X^n$, the corresponding value and image are
+$$
+b_n(\mathbf{x})=(\mathbf{x},n),
+\qquad b_n[X^n]=X^n\times\{n\}.
+$$
+The bijection between the two models exchanges the coordinates. Length
+is the first coordinate in one model and the second in the other.
+
+For any chosen coproduct $L(X)$, there is a unique bijection from the
+length-first model to $L(X)$ that preserves the injections. It sends each
+$(n,\mathbf{x})$ to $\iota_n^X(\mathbf{x})$ and sends the set $a_n[X^n]$
+onto $\iota_n^X[X^n]$. If $L(X)$ is itself the length-first model, this
+bijection is the identity.
 
 </details>
 
