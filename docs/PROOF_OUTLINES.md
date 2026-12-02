@@ -202,6 +202,9 @@ Supplied declaration statements are distinct from manually associated recorded
 tactic goals. Context means available assumptions, not necessary or jointly
 used premises. Manual dependency descriptions remain reader annotations.
 Changed or absent sources never remap selections; retained text remains accessible.
+In a saved LaTeX document, follow a rendered reference to an explicitly
+tagged equation to open the equation in the retained text. Close the text
+tab to return to the reader.
 
 Bibliographic fields, source authorship and artifact references preserve unknowns.
 Saved text formats are supported; PDF regions, OCR, notebook cells, binary and

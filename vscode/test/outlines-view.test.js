@@ -717,6 +717,16 @@ Let $\theta$ be a proof congruence on $\B$ satisfying \eqref{eq:context}. Then $
   assert.equal(rendered.dataset.format, 'latex');
   assert.match(rendered.innerHTML, /<msub><mi>K<\/mi><mi>A<\/mi><\/msub>/);
   assert.doesNotMatch(rendered.innerHTML, /\[eq:context\]/);
+  assert.match(rendered.innerHTML, /<a [^>]*data-equation="eq:context"/);
+  let intercepted = false;
+  const equationLink = { dataset: { equation: 'eq:context' } };
+  rendered.listeners.click({
+    target: { closest: selector => selector === 'a[data-equation]' ? equationLink : null },
+    preventDefault() { intercepted = true; },
+  });
+  assert.equal(intercepted, true);
+  assert.equal(JSON.stringify(h.messages.at(-1)), JSON.stringify({ type: 'open_equation', label: 'eq:context' }));
+  h.send({ type: 'idle' });
   const retained = passage.children.find(n => n.className === 'source-exact');
   assert.equal(retained.open, false);
   assert.equal(retained.children[1].textContent, exact);

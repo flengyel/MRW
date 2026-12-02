@@ -95,8 +95,8 @@ function textAccent(text, start, combining) {
   return { value: ((base[2] || base[3]) + combining).normalize('NFC'), end: start + base[0].length };
 }
 
-function literalEquationTags(text) {
-  const tags = new Map(), seen = new Set(), ambiguous = new Set();
+function literalEquations(text) {
+  const equations = new Map(), seen = new Set(), ambiguous = new Set();
   let equation, braceDepth = 0;
   // Consume comments, literal examples and escaped control symbols before
   // looking for the label and tag of a single, complete equation.
@@ -112,10 +112,12 @@ function literalEquationTags(text) {
     } else if (braceDepth) {
       continue;
     } else if (environment === 'equation' || environment === 'equation*') {
-      if (boundary === 'begin') equation = { environment, labels: [], tags: [] };
+      if (boundary === 'begin') equation = { environment, start: match.index, labels: [], tags: [] };
       else {
         if (equation?.environment === environment && equation.labels.length === 1 && equation.tags.length === 1) {
-          tags.set(equation.labels[0], equation.tags[0]);
+          equations.set(equation.labels[0], {
+            tag: equation.tags[0], start: equation.start, end: commands.lastIndex,
+          });
         }
         equation = undefined;
       }
@@ -133,19 +135,23 @@ function literalEquationTags(text) {
       }
     }
   }
-  for (const label of ambiguous) tags.delete(label);
-  return tags;
+  for (const label of ambiguous) equations.delete(label);
+  return equations;
 }
 
 function renderedReference(label, name, context) {
   const target = context.references?.get(label);
   if (!target?.number) {
-    const tag = context.equationTags?.get(label);
+    const tag = context.equations?.get(label)?.tag;
     if (tag && tag.length <= 128 && ['ref', 'eqref'].includes(name)) {
       try {
         const rendered = renderTex(tag, true, 0, { macros: context.macros });
         if (rendered && !rendered.includes('atlas-raw-math')) {
           const value = name === 'eqref' ? '(' + rendered + ')' : rendered;
+          if (context.followEquation) {
+            return '<a class="atlas-inline-reference" href="#" data-equation="' + escape(label) +
+              '" title="Open the retained equation">' + value + '</a>';
+          }
           return '<span class="atlas-inline-reference">' + value + '</span>';
         }
       } catch { /* Leave the source label visible for unsupported tags. */ }
@@ -180,8 +186,7 @@ function texPreviewContext(text) {
       // Only complete literal declarations can affect the preview.
     }
   }
-  const body = documentStart ? prefix.slice(documentStart.index + documentStart[0].length) : prefix;
-  return { macros, environments, equationTags: literalEquationTags(body) };
+  return { macros, environments, equations: literalEquations(prefix) };
 }
 
 function renderTex(text, inlineOnly = false, depth = 0, context = {}) {
@@ -352,7 +357,7 @@ function texPassageTitle(title) {
   return label ? heading + ' · ' + label : heading;
 }
 
-const api = { escape, excerpt, preview, texPreviewContext, texPassageTitle };
+const api = { escape, excerpt, literalEquations, preview, texPreviewContext, texPassageTitle };
 if (typeof module === 'object' && module?.exports) module.exports = api;
 else window.MRWPassagePreview = api;
 })(typeof module === 'object' && module?.exports ? require('../media/katex/katex.min.js') : window.katex,

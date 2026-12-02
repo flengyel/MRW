@@ -10,6 +10,11 @@ const { hostStoragePath } = require('./hostStorage');
 
 const normalize = text => text.replace(/^\uFEFF/u, '').replace(/\r\n|\r/g, '\n');
 const point = p => [p.line, p.character];
+
+function retainedPoint(text, offset) {
+  const lines = text.slice(0, offset).replace(/^\uFEFF/u, '').split(/\r\n|\r|\n/g);
+  return [lines.length - 1, lines.at(-1).length];
+}
 const sameSpan = (a, b) => !!a && !!b &&
   ['source_revision', 'start_line', 'start_col', 'end_line', 'end_col'].every(key => a[key] === b[key]);
 
@@ -155,6 +160,7 @@ textarea{display:block;width:100%;min-height:90px;resize:vertical}input{width:10
 .region>h2,.passage-tools>summary{white-space:normal}
 .retained-prose{line-height:1.6;overflow-x:auto}
 .retained-prose[data-format="latex"]{font-size:1.2em;line-height:1.7}
+.retained-prose a{color:var(--vscode-textLink-foreground)}.retained-prose a:focus-visible{outline:2px solid var(--vscode-focusBorder);outline-offset:2px}
 .retained-prose[data-format="latex"] math{font-size:1.08em}.retained-prose .atlas-math-display{display:block}.retained-prose .atlas-math-display,.retained-prose table{max-width:100%;overflow-x:auto}.retained-prose table{display:block}
 .source-exact>summary,.passage-more>summary{cursor:pointer}.passage-more>summary{padding:6px 9px;margin:3px}.passage-actions>.passage-more[open]{flex-basis:100%}
 ${diagramStyle}
@@ -300,10 +306,10 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
     if (c.result.revision !== revision) throw new Error('The saved source changed while confirming deletion; refresh and choose the note again.');
     return mutate(c, { kind: 'remove_annotation', region: value.region, id: note.id });
   }
-  async function openDocument(c, artifact = null, pinned) {
+  async function openDocument(c, artifact = null, pinned, viewColumn = vscode.ViewColumn.One) {
     const result = pinned || await bridge(request(c, 'outline_document', { artifact }));
     const uri = await show(artifact ? result.text : result.text.replace(/^\uFEFF/u, ''), artifact ? 'Retained artifact' : retainedTextTitle(c.result.outline), undefined,
-      { viewColumn: vscode.ViewColumn.One });
+      { viewColumn });
     if (!artifact) retainedViews.set(uri.toString(), { id: c.result.outline.id, revision: result.source_revision,
       textRevision: digest(normalize(result.text)) });
     if (pinned) {
@@ -428,6 +434,18 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
           await vscode.commands.executeCommand('mrw.generateAtlas', {retained});
         }
         else if (value.type === 'navigate') await navigate(c, { region: value.region, statement: !!value.statement });
+        else if (value.type === 'open_equation') {
+          const outline = c.result.outline;
+          if (outline.published || !/\.tex$/i.test(outline.source.path) || typeof value.label !== 'string') return;
+          const result = await bridge(request(c, 'outline_document', { artifact: null }));
+          if (result.source_revision !== outline.source.revision || digest(result.text) !== outline.source.revision) {
+            throw new Error('The equation does not match the retained source revision.');
+          }
+          const equation = require('./atlasPreview').literalEquations(result.text).get(value.label);
+          if (!equation) throw new Error('The equation label has no unique target in the retained source.');
+          await openDocument(c, null, { ...result, start: retainedPoint(result.text, equation.start),
+            end: retainedPoint(result.text, equation.end) }, c.panel.viewColumn);
+        }
         else if (value.type === 'navigate_context') await navigate(c, { context: value.context });
         else if (value.type === 'stacks_reference') {
           const result = await bridge(request(c, 'outline_source_reference', { tag: value.tag }));

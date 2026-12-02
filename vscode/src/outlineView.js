@@ -74,6 +74,12 @@ function retainedText(parent, text, format, context, kind, id) {
     const prose = el('div', undefined, parent, 'retained-prose');
     prose.dataset.format = format;
     prose.innerHTML = window.MRWPassagePreview.preview(text, format, 16 * 1024, context);
+    if (context?.followEquation) prose.addEventListener('click', event => {
+      const link = event.target.closest('a[data-equation]');
+      if (!link) return;
+      event.preventDefault();
+      if (!busy && !storageFrozen && !deletingDraft) post({ type: 'open_equation', label: link.dataset.equation });
+    });
     exact = el('details', undefined, parent, 'source-exact');
     const key = `exact:${kind}:${id}`;
     keepOpen(exact, key);
@@ -408,6 +414,7 @@ function render(destinationFocus) {
   const format = /\.tex$/i.test(sourcePath) ? 'latex' : /\.(?:md|markdown)$/i.test(sourcePath) ? 'markdown' : undefined;
   const context = format === 'latex' && o.tex_preview_source
     ? window.MRWPassagePreview?.texPreviewContext(o.tex_preview_source) : undefined;
+  if (context) context.followEquation = !o.published;
   const compareInPassage = format === 'latex' && !o.published;
   const focused = document.activeElement;
   const focusKey = destinationFocus || focused?.dataset?.readerFocus;

@@ -40,6 +40,7 @@ function readerNoteProbe() {
 }
 async function run(context){
  const scope=await assertFixture(vscode,context,context.extensionPath),root=scope.marker.root;
+ if(scope.config.equationNavigation)return equationNavigationTrial(context,scope);
  if(scope.config.continuity)return continuityTrial(context);
  if(scope.config.investigation)return investigationTrial(context);
  const stateFile=path.join(root,'return-state.json'),reportFile=path.join(root,'native-result.json');
@@ -211,6 +212,105 @@ async function continuityTrial(context){
   report.complete=true;await save();await guard.clearOwnedState(context);
  }catch(error){report.failure=error.stack;await save();}
  finally{vscode.commands.executeCommand=original.execute;vscode.window.showQuickPick=original.pick;vscode.window.showErrorMessage=original.error;if(!reloading){await save();if(!vscode.workspace.textDocuments.some(d=>d.isDirty))void original.execute('workbench.action.closeWindow');}}
+}
+
+function equationLinkProbe() {
+ const api = acquireVsCodeApi();
+ window.acquireVsCodeApi = () => api;
+ window.addEventListener('message', ({ data }) => {
+  if (data?.type !== 'fixture_follow_equation') return;
+  const links = [...document.querySelectorAll('.retained-prose a[data-equation]')];
+  const link = links.find(anchor => anchor.dataset.equation === data.label);
+  if (!link?.querySelector('math')) {
+   api.postMessage({ type: 'fixture_equation_result', error: 'The rendered equation tag has no link.' });
+   return;
+  }
+  link.focus();
+  const focused = document.activeElement === link;
+  link.click();
+  api.postMessage({ type: 'fixture_equation_result', focused });
+ });
+}
+
+async function equationNavigationTrial(context, { marker, config }) {
+ const report = { host: vscode.version, remote: vscode.env.remoteName, checks: [], errors: [], complete: false };
+ const reportPath = path.join(marker.root, 'native-result.json');
+ const save = () => fs.writeFile(reportPath, JSON.stringify(report, null, 2) + '\n');
+ const original = { panel: vscode.window.createWebviewPanel, error: vscode.window.showErrorMessage };
+ let panel, message, probe;
+ async function wait(check, description) {
+  const end = Date.now() + 30000;
+  while (!check()) {
+   if (Date.now() >= end) throw Error('Timed out: ' + description);
+   await pause(50);
+  }
+ }
+ try {
+  vscode.window.showErrorMessage = async error => { report.errors.push(error); };
+  vscode.window.createWebviewPanel = (...args) => {
+   const created = original.panel(...args);
+   if (args[0] !== 'mrw.sourceOutline') return created;
+   panel = created;
+   let owner = panel.webview, descriptor;
+   while (owner && !(descriptor = Object.getOwnPropertyDescriptor(owner, 'html'))) owner = Object.getPrototypeOf(owner);
+   Object.defineProperty(panel.webview, 'html', { configurable: true, get: () => descriptor.get.call(panel.webview), set(value) {
+    const nonce = /script nonce="([^"]+)"/.exec(value)[1];
+    descriptor.set.call(panel.webview, value.replace('<script nonce=', `<script nonce="${nonce}">(${equationLinkProbe.toString()})()</script><script nonce=`));
+   } });
+   const listen = panel.webview.onDidReceiveMessage.bind(panel.webview);
+   panel.webview.onDidReceiveMessage = (fn, receiver, disposables) => listen(value => {
+    if (value.type === 'fixture_equation_result') { probe = value; return; }
+    if (value.type === 'open_equation') message = value;
+    return fn.call(receiver, value);
+   }, undefined, disposables);
+   return panel;
+  };
+  require('../../src/extension').activate(context);
+  const file = path.join(config.project, 'source.tex');
+  const source = await fs.readFile(file, 'utf8');
+  const lemma = source.match(/\\begin\{lemma\}\s*\\label\{lem:collapse\}[\s\S]*?\\end\{lemma\}/u);
+  assert.ok(lemma, 'Seed source.tex with the manuscript containing lem:collapse');
+  const label = 'eq:context';
+  const expected = Array.from(source.matchAll(/\\begin\{equation\}[\s\S]*?\\end\{equation\}/gu),
+   match => match[0]).find(equation => equation.includes('\\label{' + label + '}'));
+  assert.ok(expected, 'The seed must contain the retained contextual equation');
+  const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+  const editor = await vscode.window.showTextDocument(doc, { preview: false });
+  await wait(() => vscode.window.activeTextEditor === editor, 'source editor');
+  editor.selection = new vscode.Selection(doc.positionAt(lemma.index), doc.positionAt(lemma.index + lemma[0].length));
+  const saved = await vscode.commands.executeCommand('mrw.createOutline');
+  assert.equal(saved?.outline.regions[0].argument_text, lemma[0]);
+  assert.ok(panel);
+  const changed = source.replace(expected, '% The original contextual equation was removed from this copy.');
+  await fs.writeFile(file, changed);
+  panel.reveal(panel.viewColumn);
+  await wait(() => panel.active, 'saved source reader');
+  await panel.webview.postMessage({ type: 'fixture_follow_equation', label });
+  await wait(() => probe, 'equation link');
+  assert.equal(probe.error, undefined);
+  assert.equal(probe.focused, true);
+  assert.deepEqual(message, { type: 'open_equation', label });
+  const selected = () => vscode.window.activeTextEditor;
+  await wait(() => report.errors.length || (selected()?.document.uri.scheme === 'mrw-record' &&
+   selected().document.getText(selected().selection) === expected), 'exact retained equation selection');
+  assert.deepEqual(report.errors, []);
+  assert.equal(selected().viewColumn, panel.viewColumn);
+  assert.equal(selected().document.getText(), source);
+  assert.equal(await fs.readFile(file, 'utf8'), changed);
+  report.checks.push('The rendered equation link selected the exact equation in the retained revision after the original changed.');
+  await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+  await wait(() => panel.active, 'return to saved source after closing the equation');
+  report.checks.push('Closing the retained equation returned to the original saved source reader.');
+  await clearOwnedState(context);
+  report.complete = true;
+ } catch (error) {
+  report.failure = error.stack;
+ } finally {
+  vscode.window.createWebviewPanel = original.panel;
+  vscode.window.showErrorMessage = original.error;
+  await save();
+  if (!vscode.workspace.textDocuments.some(doc => doc.isDirty)) void vscode.commands.executeCommand('workbench.action.closeWindow');
+ }
 }
 
 // Longer ordinary-note workflow. Dialog choices are scripted; editors, saved

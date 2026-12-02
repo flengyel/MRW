@@ -9,7 +9,7 @@ const { extractAtlasText } = require('../src/atlasText');
 const { createAtlas, evidenceSpan } = require('../src/atlasModel');
 const { atlasDiagram } = require('../src/atlasDiagram');
 const { atlasHtml } = require('../src/atlasView');
-const { excerpt, preview, texPreviewContext } = require('../src/atlasPreview');
+const { excerpt, literalEquations, preview, texPreviewContext } = require('../src/atlasPreview');
 
 test('the Stacks atlas renders the 08ZE list and the 08ZH proof with exact source actions', async () => {
   const text = await fs.readFile(path.resolve(__dirname, '../../tests/fixtures/stacks/topology.tex'), 'utf8');
@@ -207,6 +207,18 @@ test('literal equation tags resolve in retained TeX without guessing missing or 
   for (const label of ['eq:outside', 'eq:duplicate', 'eq:truncated']) {
     assert.ok(rendered.includes('[' + label + ']'));
   }
+
+
+  const equation = literalEquations(source).get('eq:context');
+  assert.equal(source.slice(equation.start, equation.end), String.raw`\begin{equation}
+ x=y \tag{$K_A$}\label{eq:context}
+\end{equation}`);
+  assert.match(preview(quote, 'latex', 4096, { ...context, followEquation: true }),
+    /<a class="atlas-inline-reference" href="#" data-equation="eq:context"[^>]*>\(/);
+
+  const lateDuplicate = source.slice(0, source.indexOf('\\begin{equation}x=w\\tag{D}')) +
+    ' '.repeat(65536) + String.raw`\label{eq:context}`;
+  assert.equal(literalEquations(lateDuplicate).has('eq:context'), false);
 
   const numbered = { ...context, references: new Map([
     ['eq:context', { number: '3.4', kind: 'equation', entry: 'target' }],
