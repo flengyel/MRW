@@ -20,10 +20,13 @@ book. [Chapter and PDF](https://doi.org/10.1007/978-3-031-10447-3_1)
 ## The list monad
 
 Write $\mathbf{Sets}$ for the category of sets and functions.
-For a set $X$, let $L(X)=\coprod_{n\ge 0}X^n$ be the set of finite ordered lists
-of elements of $X$. An entry can occur more than once. The summand $X^0$ consists
-of the single empty list $[]$. For a function $f:X\to Y$, the function
-$L(f):L(X)\to L(Y)$ applies $f$ to each entry:
+For a set $X$, let $X^n$ be the set of ordered $n$-tuples of elements of $X$.
+The disjoint union $L(X)=\coprod_{n\ge 0}X^n$ records each tuple with its
+length. Write $[x_1,\ldots,x_n]$ for $(n,(x_1,\ldots,x_n))$. Entries can
+repeat. The only tuple in $X^0$ is $()$, so $[]=(0,())$ for every $X$.
+
+For a function $f:X\to Y$, the function $L(f):L(X)\to L(Y)$ applies $f$ to
+each entry.
 $$
 L(f)([x_1,\ldots,x_n])=[f(x_1),\ldots,f(x_n)].
 $$
@@ -31,13 +34,29 @@ Applying an identity function leaves every entry fixed, and applying $f$ followe
 by $g$ to each entry has the effect of applying $g\circ f$. Thus $L$ is a
 functor $L:\mathbf{Sets}\to\mathbf{Sets}$.
 
-The function $\eta_X:X\to L(X)$ puts an element into a singleton list,
-$\eta_X(x)=[x]$. The function $\mu_X:L(L(X))\to L(X)$ concatenates the inner
-lists in order. For example,
+The function $\eta_X:X\to L(X)$ sends $x\in X$ to the one-entry list $[x]$.
+An element of $L(L(X))=\coprod_{m\ge 0}L(X)^m$ is a list $[\ell_1,\ldots,\ell_m]$
+whose entries are themselves lists over $X$. For each $1\le i\le m$, write
+$\ell_i=[x_{i1},\ldots,x_{in_i}]$, where $n_i$ is its length. Put $s_0=0$ and
+$s_i=n_1+\cdots+n_i$. Define $\mu_X:L(L(X))\to L(X)$ by sending this input to
+the list $[y_1,\ldots,y_{s_m}]$ with entries
 $$
-\mu_X([[u,v],[],[w]])=[u,v,w].
+y_{s_{i-1}+j}=x_{ij}
+\qquad (1\le i\le m,\ 1\le j\le n_i).
 $$
-An empty inner list contributes no entries, and $\mu_X([])=[]$.
+The $i$-th inner list fills the positions from $s_{i-1}+1$ through $s_i$.
+These blocks cover each output position once. An inner list of length zero
+has an empty block.
+
+Take $u,v,w\in X$. The lists $[u,v]$, $[]$ and $[w]$ have lengths $2$, $0$
+and $1$. Their ordered triple belongs to $L(X)^3$. With its outer length tag,
+it gives the element
+$$
+[[u,v],[],[w]]=(3,([u,v],[],[w]))\in L(L(X)).
+$$
+Here the successive offsets are $0,2,2,3$. The first block supplies $u,v$,
+the second is empty, and the third supplies $w$. Thus $\mu_X([[u,v],[],[w]])=[u,v,w]$.
+When the outer list is empty, the output length is $s_0=0$, so $\mu_X([])=[]$.
 
 ### Monad axioms
 
