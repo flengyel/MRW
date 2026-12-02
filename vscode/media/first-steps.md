@@ -500,6 +500,10 @@ name. **Read Lean declaration** requires an installed pinned toolchain, a curren
 Lake build and Bubblewrap on the Linux workspace host. It displays the type,
 implicit hypotheses and axiom dependencies beside the printed statement.
 
+Use **Ask about this comparison…** to write a question about the displayed
+passage and declaration. Inspect the exact companion preview, then choose
+**Copy for companion** and paste it into your chosen companion.
+
 Record which parts match and explain any difference. **Proofs… → Correspondence
 review…** reopens saved judgments and lets a second reader write a reconstruction
 before revealing the Lean evidence or the first review. **Earlier saved work →

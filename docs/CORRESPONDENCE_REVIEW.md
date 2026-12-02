@@ -103,7 +103,11 @@ that dependency, MRW applies these rules.
 | Lean strengthens at least one aspect and weakens none, with comparable objects | `strengthens` |
 | An aspect is incomparable | Open discrepancy without a correspondence verdict |
 
-The first version accepts reviewer judgments and supplies no model proposals.
+Choose **Ask about this comparison…** to enter a question and preview the
+selected manuscript passage with the retained Lean type and declaration.
+**Copy for companion** copies the shown text, including the source revisions.
+Paste it into your chosen companion. The comparison still records the
+reviewer's judgment.
 
 On reopening, compare the saved revisions with the current files. Mark a
 changed manuscript passage stale. If the Lean file or commit changes, offer

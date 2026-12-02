@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { digest } = require('../src/navigation');
+const { escape } = require('../src/atlasPreview');
 const { registerCorrespondence, reportScope, sourcePacket } = require('../src/correspondence');
 const { aspects, renderCorrespondence, correspondenceShell } = require('../src/correspondenceView');
 
@@ -35,7 +36,7 @@ const fields = Object.assign({ reviewer: 'Review author' }, ...Object.keys(aspec
   .map(aspect => ({ [aspect + '-verdict']: 'matches', [aspect + '-reason']: 'Reviewed exact text' })));
 
 function harness() {
-  const panels = [], requests = [], picks = [], questions = [], shown = [], artifactClients = [], commands = new Map();
+  const panels = [], requests = [], picks = [], questions = [], shown = [], copied = [], artifactClients = [], commands = new Map();
   let saved = review, resolveCollected = () => facts, warnings = [];
   const scope = { source_uri: source.uri, source_revision: source.revision, lean_project: facts.project,
     lean_commit: facts.derived_from.commit };
@@ -81,7 +82,7 @@ function harness() {
   const disposable = { dispose() {} };
   const file = fsPath => ({ scheme: 'file', fsPath, toString: () => 'file://' + fsPath });
   const vscode = { ViewColumn: { Active: 1, One: 1 }, ProgressLocation: { Notification: 1 }, Uri: { file },
-    workspace: { textDocuments: [] }, window: {
+    workspace: { textDocuments: [] }, env: { clipboard: { async writeText(text) { copied.push(text); } } }, window: {
       async showOpenDialog() { return [file(facts.project)]; },
       async showSaveDialog() { return file('/tmp/ordinary-report.md'); },
       async showWarningMessage(_prompt, options, button) {
@@ -120,7 +121,7 @@ function harness() {
   const context = { subscriptions: [], storageUri: file('/tmp/mrw-correspondence-tests') };
   const controller = registerCorrespondence({ vscode, context, register: (id, fn) => commands.set(id, fn),
     bridge: call, rawBridge: call, projectRoot: async () => '/tmp/mrw-project', artifactClients, show: text => shown.push(text) });
-  return { controller, panels, requests, picks, questions, commands, vscode, warnings, artifactClients, shown,
+  return { controller, panels, requests, picks, questions, commands, vscode, warnings, artifactClients, shown, copied,
     methods: () => requests.map(request => request.method),
     view: () => panels.at(-1), collect(action) { resolveCollected = action; } };
 }
@@ -168,6 +169,61 @@ test('opening offline reports source drift and explicit reread leaves the older 
   assert.match(h.view().messages.at(-1).html, /First review reason/);
 });
 
+test('comparison previews exact selected evidence and copies it only on request', async () => {
+  const h = harness();
+  const question = 'Where does the proof use the weaker premise?';
+  const selected = '𝑨\r\n<script>quoted text</script>\r\n' + '\x60'.repeat(5) + '\r\n';
+  const text = 'Earlier context\r\n' + selected + 'later context';
+  const leaf = 'theorem lemma : True := by\r\n  trivial';
+  const location = { path: '/private/lean/Example.lean', revision: 'e'.repeat(64), text: leaf,
+    start: { line: 8, column: 0 }, end: { line: 9, column: 9 } };
+  let input;
+  h.vscode.window.showInputBox = async options => { input = options; return question; };
+  h.collect(() => ({ ...facts, source_location: location }));
+  await h.controller.begin({ root: '/tmp/mrw-project', source: { ...source,
+    text, start: text.indexOf(selected), end: text.indexOf(selected) + selected.length, revision: digest(text) } });
+  const panel = h.view();
+  assert.doesNotMatch(panel.messages.at(-1).html, /Ask about this comparison/);
+  await panel.act('copy-comparison');
+  assert.equal(h.copied.length, 0);
+  await panel.act('choose-project', { fields: selection });
+  await panel.act('read', { fields: selection });
+  await panel.act('comparison-question');
+  assert.equal(input.value, '');
+  assert.deepEqual(h.methods(), ['correspondence_collect']);
+  assert.equal(h.copied.length, 0);
+  const preview = panel.messages.at(-1).html;
+  assert.match(preview, /Exact companion preview/);
+  assert.doesNotMatch(preview, /<script>quoted text/);
+  await panel.act('copy-comparison');
+  assert.equal(h.copied.length, 1);
+  const [handoff] = h.copied;
+  assert.ok(preview.includes('<pre>' + escape(handoff) + '</pre>'));
+  assert.ok(handoff.includes(question));
+  assert.ok(handoff.includes('\x60'.repeat(6) + '\nSample manuscript · Theorem 1'));
+  assert.ok(handoff.includes('\n' + selected + '\n' + '\x60'.repeat(6)));
+  assert.ok(handoff.includes(leaf));
+  assert.ok(handoff.includes(facts.declaration_type.default));
+  assert.ok(handoff.includes(digest(text)));
+  assert.ok(handoff.includes(location.revision));
+  assert.doesNotMatch(handoff, /Earlier context|later context|\/private\/lean|file:\/\/\/tmp|Review author/);
+  assert.deepEqual(h.methods(), ['correspondence_collect']);
+
+  h.vscode.window.showInputBox = async options => { input = options; return undefined; };
+  await panel.act('comparison-question');
+  assert.equal(input.value, question);
+  assert.ok(panel.messages.at(-1).html.includes('<pre>' + escape(handoff) + '</pre>'));
+  await panel.act('choose-project', { fields: selection });
+  assert.doesNotMatch(panel.messages.at(-1).html, /Exact companion preview/);
+  h.vscode.window.showInputBox = async () => question;
+  await panel.act('comparison-question');
+  h.collect(() => facts);
+  await panel.act('read', { fields: selection });
+  assert.doesNotMatch(panel.messages.at(-1).html, /Exact companion preview/);
+  await panel.act('copy-comparison');
+  assert.equal(h.copied.length, 1);
+});
+
 test('blind panel contains no Lean facts or first judgment until staged reveal', async () => {
   const h = harness();
   h.picks.push(items => items[0], () => 'Second reading');
@@ -176,6 +232,10 @@ test('blind panel contains no Lean facts or first judgment until staged reveal',
   assert.match(panel.messages.at(-1).html, /Save reconstruction/);
   assert.doesNotMatch(panel.messages.at(-1).html, /Sample\.theoremOne|First review reason|Another statement|Reveal Lean evidence/);
   await panel.act('reveal');
+  await panel.act('comparison-question');
+  await panel.act('copy-comparison');
+  assert.equal(h.copied.length, 0);
+  assert.doesNotMatch(panel.messages.at(-1).html, /Ask about this comparison/);
   assert.equal(h.methods().includes('correspondence_reconstruction_reveal'), false);
   await panel.act('save-reconstruction', { fields: { reviewer: 'Separate reader',
     ...Object.fromEntries(Object.keys(aspects).map(key => [key, 'Manuscript reconstruction'])) } });

@@ -152,6 +152,11 @@ function comparison(state) {
     '<ul class="warnings">' + status.map(([side, message]) => '<li><strong>' + side + '</strong> · ' + escape(message) + '</li>').join('') + '</ul>' : '') +
     controls + (state.observation ? discrepancyList([state.observation]) : '') +
     '<div class="two-columns">' + printed(state.source) + leanEvidence(state.facts) + '</div>' +
+    (state.facts && !state.facts.missing ? button('Ask about this comparison…', 'comparison-question') : '') +
+    (state.comparisonPreview ? '<section class="companion-preview"><h2>Exact companion preview</h2>' + pre(state.comparisonPreview.text) +
+      button('Copy for companion', 'copy-comparison') +
+      (state.comparisonPreview.copied ? '<p role="status">Copied. Paste into your companion to ask the question.</p>' : '') +
+      '</section>' : '') +
     (review ? '<div class="toolbar">' + button('Second reading…', 'second-reading', review.revision) +
       button('Report for this pair', 'build-report', review.revision) +
       (review.prior ? button('Previous review', 'open-review', review.prior) : '') +
@@ -259,6 +264,7 @@ const styles = [
   '.source-title{font-weight:600;overflow-wrap:anywhere}.path,.hash{overflow-wrap:anywhere}.hash{font-family:var(--vscode-editor-font-family);font-size:.88em}',
   '.atlas-reading{overflow-wrap:anywhere;font-size:1.2em;line-height:1.7}.atlas-reading math{font-size:1.08em}.atlas-math-display{display:block;max-width:100%;overflow:auto}',
   'pre{white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;margin:.5em 0;font-family:var(--vscode-editor-font-family);background:var(--vscode-textCodeBlock-background);padding:.5rem}',
+  '.companion-preview pre{max-height:24rem;overflow:auto}',
   'details{margin:.65em 0}summary{cursor:pointer;font-weight:500}dl{display:grid;grid-template-columns:minmax(6em,auto) minmax(0,1fr);gap:.4em 1em;margin:.6em 0}dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}.reason{white-space:pre-wrap;overflow-wrap:anywhere}',
   'form{max-width:60em}label{display:grid;gap:.25em;margin:.4em 0}input,select,textarea,button{font:inherit;color:inherit}input,select,textarea{background:var(--vscode-input-background);border:1px solid var(--vscode-input-border,var(--vscode-panel-border));padding:.35em .5em;min-width:0;max-width:100%}textarea{resize:vertical}',
   'button{color:var(--vscode-button-foreground);background:var(--vscode-button-background);border:0;padding:.35em .7em;margin:.2em .35em .2em 0;cursor:pointer}button:hover{background:var(--vscode-button-hoverBackground)}button:disabled{opacity:.6;cursor:default}',

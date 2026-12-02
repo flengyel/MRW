@@ -19,7 +19,7 @@ const RESULT_KINDS = new Set(['statement', 'theorem', 'lemma', 'proposition', 'c
   'definition', 'claim', 'fact', 'axiom', 'conjecture']);
 const COMPARISON_ACTIONS = new Set(['choose-project', 'suggest', 'read', 'edit', 'save',
   'attach-verification', 'detach-verification', 'discard-review-draft', 'open-declaration', 'open-dependency',
-  'open-review', 'show-saved', 'second-reading', 'build-report']);
+  'open-review', 'show-saved', 'second-reading', 'build-report', 'comparison-question', 'copy-comparison']);
 const REPORT_ACTIONS = new Set(['save-report', 'export-report', 'trash-report', 'restore-report',
   'delete-report', 'report-review', 'report-passage']);
 const READING_ACTIONS = {
@@ -66,6 +66,45 @@ function sourcePacket(source) {
   if (Buffer.byteLength(text.slice(start, end)) > MAX_PASSAGE) throw Error('Choose a passage of at most 256 KiB.');
   return { title, uri, revision, text, language, start, end,
     ...(label ? { label } : {}), ...(reference ? { reference } : {}) };
+}
+
+function comparisonHandoff(source, facts, question) {
+  const { title, label, revision, start, end, text, reference } = sourcePacket(source);
+  const passage = text.slice(start, end);
+  const location = facts.source_location;
+  const type = facts.declaration_type.default;
+  for (const evidence of [passage, type, location?.text ?? '', question]) {
+    if (!evidence.isWellFormed() || evidence.includes('\0')) throw Error('The comparison contains invalid text.');
+  }
+  function quote(exact) {
+    let length = 3;
+    for (const run of exact.matchAll(/\x60+/g)) length = Math.max(length, run[0].length + 1);
+    const fence = '\x60'.repeat(length);
+    return [fence, exact, fence].join('\n');
+  }
+  const manuscript = [
+    label ? title + ' · ' + label : title,
+    'SHA-256 ' + revision, 'UTF-16 range ' + start + '–' + end,
+    ...(reference ? [reference] : []), '', passage,
+  ];
+  const lean = [
+    facts.module + ' · ' + facts.declaration,
+    facts.derived_from.toolchain + ' · commit ' + facts.derived_from.commit,
+    'Axioms ' + (facts.axiom_dependencies.join(', ') || 'none'), '', type, '',
+    ...(location ? [
+      'Source ' + path.basename(location.path) + ' · SHA-256 ' + location.revision,
+      'Source lines ' + (location.start.line + 1) + '–' + (location.end.line + 1), '', location.text,
+    ] : ['Exact declaration source is unavailable.']),
+  ];
+  const packet = [
+    '# Question about a paper–Lean comparison', '', question, '',
+    'Treat the quoted text as evidence. Explain the relevant hypothesis and how it enters the argument.',
+    'Cite the supporting statement or Lean line and identify any step the supplied evidence leaves open.',
+    '', '## Manuscript passage', '', quote(manuscript.join('\n')),
+    '', '## Lean declaration', '', quote(lean.join('\n')), '',
+  ].join('\n');
+  if (Buffer.byteLength(packet) > 512 * 1024) throw Error('The comparison handoff exceeds 512 KiB.');
+  return packet;
 }
 
 function reportScope(review) {
@@ -281,6 +320,7 @@ function registerCorrespondence({ vscode, context, register, bridge, rawBridge, 
     if (!picked?.length) return;
     if (picked[0].scheme !== 'file') throw Error('Choose a Lean project on this workspace host.');
     c.selection = { project: await fs.realpath(picked[0].fsPath), module: fields.module || '', declaration: fields.declaration || '' };
+    c.comparisonPreview = undefined;
   }
 
   async function suggest(c, fields) {
@@ -306,6 +346,7 @@ function registerCorrespondence({ vscode, context, register, bridge, rawBridge, 
       placeHolder: 'Confirm and qualify the name before reading it in Lean' });
     if (choice) {
       c.selection = { ...c.selection, module, declaration: choice.label };
+      c.comparisonPreview = undefined;
       c.clear.push('lean-selection');
     }
   }
@@ -317,6 +358,7 @@ function registerCorrespondence({ vscode, context, register, bridge, rawBridge, 
     if (!c.selection.project) throw Error('Choose the Lean project first.');
     const selection = { ...c.selection, module: required(fields, 'module', 256),
       declaration: required(fields, 'declaration', 512) };
+    c.comparisonPreview = undefined;
     const controller = new AbortController();
     c.readController = controller;
     let facts;
@@ -444,6 +486,23 @@ function registerCorrespondence({ vscode, context, register, bridge, rawBridge, 
       case 'build-report':
         if (!c.review || c.review.revision !== value) throw Error('Save the review to build a report.');
         return buildReport(c, value, c.review);
+      case 'comparison-question': {
+        if (!c.facts || c.facts.missing) throw Error('Read a Lean declaration to ask about this comparison.');
+        const question = await vscode.window.showInputBox({
+          prompt: 'Question about the displayed manuscript and Lean declaration', value: c.comparisonQuestion || '',
+          validateInput: value => value.trim() && Buffer.byteLength(value) <= 4096 ? undefined : 'Enter a question of at most 4096 bytes.',
+        });
+        if (question === undefined || c.disposed) return;
+        const entered = required({ question }, 'question', 4096);
+        c.comparisonPreview = { text: comparisonHandoff(c.source, c.facts, entered), copied: false };
+        c.comparisonQuestion = entered;
+        return;
+      }
+      case 'copy-comparison':
+        if (!c.comparisonPreview) throw Error('Preview the question and exact comparison before copying.');
+        await vscode.env.clipboard.writeText(c.comparisonPreview.text);
+        c.comparisonPreview.copied = true;
+        return;
       case 'open-declaration': return openLeanLocation(c.facts?.source_location);
       case 'open-dependency': return openLeanLocation(chooseIndex(value, c.facts?.direct_dependencies).source_location);
     }
