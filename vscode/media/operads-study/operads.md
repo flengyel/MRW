@@ -23,10 +23,11 @@ Write $\mathbf{Sets}$ for the category of sets and functions. We give the
 types of the tuples, lists and maps so that each step can be expressed in
 proof assistants.
 
-For $n\ge 0$ let $I_n=\{1,\ldots,n\}$, with $I_0=\varnothing$. For a set $X$,
-write $X^n$ for the set of functions $I_n\to X$, written as tuples
-$(x_1,\ldots,x_n)$. The positions in $I_n$ give the order, and entries of a
-tuple can repeat.
+For each nonnegative integer $n$, let $I_n=\{1,\ldots,n\}$, with
+$I_0=\varnothing$. For a set $X$, the elements of $X^n$ are the functions
+$I_n\to X$. We write such a function as a tuple $\mathbf{x}=(x_1,\ldots,x_n)$,
+where $x_i=\mathbf{x}(i)$.
+The positions in $I_n$ give the order, and entries of a tuple can repeat.
 
 Define the set of finite lists over $X$ as the coproduct
 $$
@@ -34,17 +35,42 @@ L(X)=\coprod_{n\ge0}X^n,
 \qquad \iota_n^X:X^n\to L(X).
 $$
 The map $\iota_n^X$ is the injection for the summand of length $n$. The
-**coproduct property** says that for any set $Y$, a function $L(X)\to Y$
-is uniquely specified by giving a function $X^n\to Y$ on each summand.
+**coproduct property** lets us define a map on lists by giving a map on
+tuples of each length. Given a set $Y$ and a map $h_n:X^n\to Y$ for each
+$n$, there is a unique map $h:L(X)\to Y$ such that
+$$
+h\circ\iota_n^X=h_n \qquad (n\ge0).
+$$
 
-A concrete model of this coproduct is the set of tagged pairs
-$(n,\mathbf{x})$ with $\mathbf{x}\in X^n$. The bijection from this model to
-$L(X)$ sends $(n,\mathbf{x})$ to $\iota_n^X(\mathbf{x})$. It is canonical
-once the injections are specified.
+One concrete choice for $L(X)$ is the set of all pairs $(n,\mathbf{x})$
+with $n\ge0$ and $\mathbf{x}\in X^n$. In this model the injection tags a
+tuple with its length, so
+$$
+\iota_n^X(\mathbf{x})=(n,\mathbf{x}).
+$$
+For fixed $n$, the tagged tuples form the image
+$$
+\iota_n^X(X^n)=\{(n,\mathbf{x})\mid\mathbf{x}\in X^n\}=\{n\}\times X^n.
+$$
 
-In proof assistants based on dependent type theory, a **dependent pair**
-can represent an element of this model. Its first entry is a natural
-number $n$, and the type of its second entry is $I_n\to X$, determined by $n$.
+For any chosen coproduct $L(X)$, the rule
+$(n,\mathbf{x})\mapsto\iota_n^X(\mathbf{x})$ gives the unique bijection
+from the model with the length first to $L(X)$ that preserves the injections.
+When we choose that same model for $L(X)$, the bijection is the identity.
+If we put the length last, then $\iota_n^X(\mathbf{x})=(\mathbf{x},n)$
+and the bijection interchanges the two coordinates.
+
+Working with the injections lets us specify a map before choosing a
+representation. For example, take $Y$ to be the set of nonnegative integers
+and put $h_n(\mathbf{x})=n$. The resulting map $h$ gives the length of a
+list in every model, since $h(\iota_n^X(\mathbf{x}))=n$.
+
+An implementation of lists chooses a representation. To compute the length,
+it reads the first coordinate of $(n,\mathbf{x})$ or the second coordinate
+of $(\mathbf{x},n)$, according to that choice. In a proof assistant based
+on dependent type theory, one choice is a **dependent pair**
+$(n,\mathbf{x})$, in which $n$ determines the type $I_n\to X$ of
+$\mathbf{x}$.
 
 In any coproduct model, the list $[x_1,\ldots,x_n]$ denotes
 $\iota_n^X((x_1,\ldots,x_n))$. In particular, the empty tuple $()\in X^0$
@@ -85,8 +111,9 @@ The positions from $s_{i-1}+1$ through $s_i$ belong to the $i$-th inner
 list. These blocks are disjoint and cover all $s_m$ positions. A list of
 length zero has an empty block.
 
-The coproduct property gives a unique function $\mu_X:L(L(X))\to L(X)$
-with
+The maps $c_m$ specify flattening on tuples of each outer length $m$.
+In any coproduct model they determine the unique map $\mu_X:L(L(X))\to L(X)$
+satisfying
 $$
 \mu_X\circ\iota_m^{L(X)}=c_m
 \qquad (m\ge0).
@@ -98,9 +125,9 @@ output is $\iota_0^X(())$.
 
 For example, take $X=\{u,v,w\}$. The triple $([u,v],[],[w])$ is an element
 of $L(X)^3$. Its image under $\iota_3^{L(X)}$ is the list $[[u,v],[],[w]]$.
-The tagged-pair model of $L(L(X))$ represents this list by
-$(3,([u,v],[],[w]))$. The lengths of the three entries are $2,0,1$, so the
-successive offsets are $0,2,2,3$. The resulting list is
+With the length first, this list is $(3,([u,v],[],[w]))$. The lengths of the
+three entries are $2,0,1$, so the successive offsets are $0,2,2,3$. The
+resulting list is
 $$
 \mu_X([[u,v],[],[w]])=c_3([u,v],[],[w])=[u,v,w].
 $$
