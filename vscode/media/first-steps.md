@@ -364,9 +364,11 @@ Open **Examples…** in **Commands**.
   draw a TikZ square or triangle. To comment, choose **Annotate saved copy…**
   above the preview and then **Add a note** in the saved-source reader. The
   current workspace keeps the exact copy and its reader notes.
-- **Counting fibers in simplicial tensors** shows how a species of pairs detects
-  an order-two cycle in an integral Lie complex. In **Contents**, choose
-  **An order-two cycle in an integral Lie complex** for the boundary calculation.
+- **Counting fibers in simplicial tensors** starts with finite ordered sets
+  and the standard simplex. **One signed coefficient** works through the
+  Magnus expansion of a group word. Expand the examples for the calculation
+  behind each step. In **Contents**, choose **An order-two class in integral
+  Lie homology** for the boundary calculation.
   Use **Annotate saved copy…** to add a reader note.
 - **Sums of odd integers** opens the induction example and its two practice
   questions. Reopen a saved attempt through **Resume Study**.
