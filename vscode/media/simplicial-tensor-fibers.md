@@ -18,10 +18,19 @@ elements are called $q$-simplices. Each nondecreasing map
 $\theta:[p]\to[q]$ induces a restriction map $\theta^*:K_q\to K_p$.
 The identity induces the identity. Given also $\psi:[m]\to[p]$,
 one has $(\theta\circ\psi)^*=\psi^*\circ\theta^*$. In the
-**standard $r$-simplex** $\Delta[r]$, a $q$-simplex is any nondecreasing map $f:[q]\to[r]$.
-Its restriction along $\theta$ is $f\circ\theta$. For example,
-the injection $[1]\to[2]$ with value list $(0,2)$ is the edge from
-vertex $0$ to vertex $2$ in $\Delta[2]$. [Kerodon, Simplicial Sets](https://kerodon.net/tag/0004)
+**standard $r$-simplex** $\Delta[r]$, a $q$-simplex is any
+nondecreasing map $f:[q]\to[r]$. Its restriction along $\theta$
+is $f\circ\theta$.
+
+The **value list** of $f:[q]\to[r]$ is $(f(0),\ldots,f(q))$.
+It has $q+1$ entries, indexed from $0$ to $q$. When the map is
+nondecreasing, the entries satisfy $f(0)\le\cdots\le f(q)$.
+Conversely, a list $(a_0,\ldots,a_q)$ with $a_0\le\cdots\le a_q$
+in $[r]$ defines the nondecreasing map $f:[q]\to[r]$ given by
+$f(k)=a_k$ for $k\in[q]$. For example, the list $(0,2)$ specifies
+the injection $[1]\to[2]$ that sends $0$ to $0$ and $1$ to $2$.
+This is the edge from vertex $0$ to vertex $2$ in $\Delta[2]$.
+[Kerodon, Simplicial Sets](https://kerodon.net/tag/0004)
 
 For $r\ge 1$, the **boundary** $\partial\Delta[r]$ contains the simplices
 whose maps miss at least one value in $[r]$. Each injection
@@ -44,8 +53,11 @@ For $q=0$ or $q=1$ there are too few inputs to take all three values,
 so each of those degrees contains just its basepoint. All three vertices
 and all three edges of the triangle have collapsed, including the
 edge $(0,2)$. In degree two the identity $(0,1,2)$ is the sole
-non-basepoint simplex. In degree three the non-basepoint simplices are
-$(0,0,1,2)$, $(0,1,1,2)$, and $(0,1,2,2)$.
+non-basepoint simplex. In degree three, $q=3$ and $r=2$. A
+nondecreasing surjection $[3]\to[2]$ takes the three values $0,1,2$
+in four entries, so exactly one value is repeated. The three
+non-basepoint simplices have value lists $(0,0,1,2)$, $(0,1,1,2)$,
+and $(0,1,2,2)$.
 
 Geometric realization glues ordinary topological simplices along
 the maps of a simplicial set. It realizes $\Delta[2]$ as a closed
@@ -67,13 +79,48 @@ For $0\le i\le q$ all other values are visited once in order.
 In the spherical quotient a face that loses a value in $[r]$ gives
 the basepoint.
 
-A **cut** of a nondecreasing surjection $f:[q]\to[r]$ is a position
-$j$ with $1\le j\le q$ and $f(j-1)<f(j)$. The map starts at $0$
-and each strict increase is by one, since a jump by two would skip a
-value. The value $f(k)$ is the number of cuts at positions at most $k$.
-Conversely any $r$-element subset of $\{1,\ldots,q\}$ gives such a map
-by this formula. The lists $(0,0,1,2)$, $(0,1,1,2)$, and $(0,1,2,2)$
-in $S^2$ have cut sets $\{2,3\}$, $\{1,3\}$, and $\{1,2\}$.
+For a nondecreasing surjection $f:[q]\to[r]$, its **cut set** is
+
+$$
+C(f)=\{j\in\{1,\ldots,q\}\mid f(j-1)<f(j)\}.
+$$
+
+Each **cut** is the index of the entry where the value increases.
+The list begins at $f(0)=0$ and ends at $f(q)=r$. Every increase
+is by one, since a larger jump would skip a value of $[r]$.
+Going from $0$ to $r$ takes $r$ such increases, so $C(f)$ has
+exactly $r$ elements.
+
+To recover the map from the cut positions, choose a subset
+$J\subseteq \{1,\ldots,q\}$ of size $r$. Define
+$f_J:[q]\to[r]$ by
+
+$$
+f_J(k)=\bigl|\{j\in J\mid j\le k\}\bigr|\qquad(k\in[q]).
+$$
+
+The value $f_J(k)$ counts the chosen positions up through index $k$.
+The list starts at $0$, ends at $r$, and increases by one precisely
+at the positions in $J$. It therefore takes every value in $[r]$,
+and $C(f_J)=J$. For a nondecreasing surjection $f$, counting the
+increases in $C(f)$ up through index $k$ gives $f(k)$, so
+$f_{C(f)}=f$.
+
+For the degree-three simplices of $S^2$, **$q=3$ and $r=2$**.
+Here $q$ is the degree of the simplex and $r$ is the dimension
+of the sphere. Each list in the table represents a nondecreasing
+surjection $f:[3]\to[2]$. Its four entries give $f(0),f(1),f(2),f(3)$
+in order, and each of $0,1,2$ occurs. Each cut set has two elements
+because the values increase twice, from $0$ to $1$ and from $1$ to $2$.
+For example, $J=\{2,3\}$ gives $f_J(0)=f_J(1)=0$, $f_J(2)=1$,
+and $f_J(3)=2$. Reading those values back, the increases occur
+at indices $2$ and $3$.
+
+| Cut set $J$ | Value list of $f_J:[3]\to[2]$ |
+| --- | --- |
+| $\{2,3\}$ | $(0,0,1,2)$ |
+| $\{1,3\}$ | $(0,1,1,2)$ |
+| $\{1,2\}$ | $(0,1,2,2)$ |
 
 <details>
 <summary>Delete and repeat a vertex in degree three</summary>
