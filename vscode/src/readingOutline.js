@@ -308,7 +308,12 @@ function registerReadingOutline({ vscode, context, register, followReference, re
   updateReturnCommand();
   void refreshNoteActions();
   const operads = vscode.Uri.file(path.join(context.extensionPath, 'media', 'operads-study', 'operads.md'));
-  const isBundledNote = uri => uri?.toString() === operads.toString();
+  const simplicialFibers = vscode.Uri.file(path.join(context.extensionPath, 'media', 'simplicial-tensor-fibers.md'));
+  const bundledNotes = new Map([
+    [operads.toString(), { id: 'mrw:operads-from-finite-lists', title: 'Operads from finite lists' }],
+    [simplicialFibers.toString(), { id: 'mrw:counting-fibers-in-simplicial-tensors', title: 'Counting fibers in simplicial tensors' }],
+  ]);
+  const isBundledNote = uri => bundledNotes.has(uri?.toString());
   const wikiLinks = registerWikiLinks({ vscode, context, register, documents, compile, isBundledNote,
     noteActions: uri => noteActions.get(uri.toString()) || {} });
   register('mrw.openReadingOutline', value => openReadingOutline(false, false, false, value?.scheme === 'file' ? value : undefined));
@@ -328,10 +333,12 @@ function registerReadingOutline({ vscode, context, register, followReference, re
   registerTutorial({ vscode, context, register });
   register('mrw.openOperadsNotes', () => documents.openLinkedDocument(operads));
   register('mrw.annotateBundledNote', async (uri, revision) => {
-    if (!isBundledNote(uri)) throw new Error('This action requires the bundled notes.');
-    const note = vscode.workspace.textDocuments?.find(doc => isBundledNote(doc.uri) && !doc.isClosed);
+    const key = uri?.toString();
+    const bundle = bundledNotes.get(key);
+    if (!bundle) throw new Error('This action requires the bundled notes.');
+    const note = vscode.workspace.textDocuments?.find(doc => doc.uri.toString() === key && !doc.isClosed);
     if (!note || note.isDirty || digest(note.getText()) !== revision) throw new Error('Reopen the bundled notes before annotating their saved text.');
-    return openBundledNote(note, revision, { id: 'mrw:operads-from-finite-lists', title: 'Operads from finite lists' });
+    return openBundledNote(note, revision, bundle);
   });
   register('mrw.refreshReadingOutline', () => { refresh(); return model; });
   async function followRetainedReference(reference, editor, location, attempt, reading = false) {
@@ -429,6 +436,7 @@ function registerReadingOutline({ vscode, context, register, followReference, re
     const doc = await vscode.workspace.openTextDocument(vscode.Uri.parse(origin.uri));
     await checkDocument(doc); selected = undefined; await selectOverview(doc, ++generation, true); await showReadingView(doc, documentColumn(doc));
   }
-  return { currentLocation:()=>structuredClone(selected || (document && {uri:document.uri.toString(),revision:digest(document.getText()),start:0,end:0})), provider, refresh, checkFile, returnDestination, returnToStudy, openLinkedDocument:documents.openLinkedDocument, extendMarkdownIt: wikiLinks.extendMarkdownIt, handleDocumentUri: wikiLinks.handleUri };
+  return { currentLocation:()=>structuredClone(selected || (document && {uri:document.uri.toString(),revision:digest(document.getText()),start:0,end:0})), provider, refresh, checkFile, returnDestination, returnToStudy, openLinkedDocument:documents.openLinkedDocument,
+    openSimplicialFibers: () => documents.openLinkedDocument(simplicialFibers), extendMarkdownIt: wikiLinks.extendMarkdownIt, handleDocumentUri: wikiLinks.handleUri };
 }
 module.exports = { registerReadingOutline, trackLocation };

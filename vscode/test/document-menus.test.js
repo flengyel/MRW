@@ -80,7 +80,7 @@ test('Proofs exposes both existing mathematical atlas commands', () => {
     ['Generate Mathematical Atlas…', 'generateAtlas'], ['Open Mathematical Atlas…', 'openAtlas'],
   ]);
 });
-test('Examples is the visible entry for the three sample routes', () => {
+test('Examples is the visible entry for the bundled materials', () => {
   const command = c.commands.find(item => item.command === 'mrw.openLearningMaterials');
   assert.equal(command.title, 'Examples…');
   assert.equal(c.menus.commandPalette.some(item => item.command === command.command && item.when === 'false'), false);
@@ -102,6 +102,7 @@ test('the Examples picker opens only the chosen material and permits cancelling'
   const opened = [];
   const routes = new Map([
     ['Operads from finite lists', 'mrw.openOperadsNotes'],
+    ['Counting fibers in simplicial tensors', 'simplicial-fibers'],
     ['Sums of odd integers', 'mrw.openStudyExample'],
     ['Lean 4 lessons', 'mrw.studyLean4'],
   ]);
@@ -120,7 +121,12 @@ test('the Examples picker opens only the chosen material and permits cancelling'
       return command;
     } },
   };
-  registerCompanionTools({vscode, register: (id, handler) => handlers.set(id, handler)});
+  registerCompanionTools({vscode, register: (id, handler) => handlers.set(id, handler),
+    openSimplicialFibers() {
+      opened.push('simplicial-fibers');
+      return 'simplicial-fibers';
+    },
+  });
   const pick = handlers.get('mrw.openLearningMaterials');
   assert.equal(await pick(), undefined);
   assert.deepEqual(opened, []);

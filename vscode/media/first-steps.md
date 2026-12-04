@@ -364,6 +364,9 @@ Open **Examples…** in **Commands**.
   draw a TikZ square or triangle. To comment, choose **Annotate saved copy…**
   above the preview and then **Add a note** in the saved-source reader. The
   current workspace keeps the exact copy and its reader notes.
+- **Counting fibers in simplicial tensors** opens results on the ordered
+  coefficients of sphere boundaries, with runnable Python blocks and an
+  **Annotate saved copy…** action.
 - **Sums of odd integers** opens the induction example and its two practice
   questions. Reopen a saved attempt through **Resume Study**.
 - **Lean 4 lessons** lists the bundled lessons and any enabled lesson packs.

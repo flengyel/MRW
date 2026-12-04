@@ -317,7 +317,7 @@ function activate(nativeContext) {
     compile: rawBridge, sourcePlugins, openBundledNote: outlineRows.openBundledNote, followNotebookResult: uri => notebooks.handleUri(uri, {showActions:false}),
     returnFromAtlas: () => atlasController?.returnFromCapture(),
     savedDocuments: outlineRows.savedDocuments, resolveReferences: outlineRows.resolveReferenceIdentities, onReturnChanged: outlineRows.updateReturnDestinations, onDocumentChange: event => studyController.documentChanged(event) });
-  require('./companionTools').registerCompanionTools({vscode,context,register});
+  require('./companionTools').registerCompanionTools({ vscode, register, openSimplicialFibers: readingController.openSimplicialFibers });
   require('./justification').registerJustification({vscode,context,register,bridge,rawBridge,projectRoot,reading:readingController,show,artifactClients,recorder,selectPassages:root=>outlineRows.selectStudyPrerequisites(root,[])});
   const notebooks = require('./notebookResults').registerNotebookResults({vscode,context,register,bridge:rawBridge,show,recorder});
   const zotero = require('./zotero').registerZotero({vscode,context,register,reading:readingController,show,onCancel:()=>recorder.operations.cancel()});

@@ -1371,6 +1371,43 @@ test('bundled operads notes open as an ordinary Markdown document, with the asso
   assert.deepEqual(await fs.readdir(root), []);
 });
 
+test('the fiber example opens offline and annotates its own saved text with operads also open', async t => {
+  const root = await temporary(t), h = await harness(root);
+  await h.commands.get('mrw.openOperadsNotes')();
+  const operads = h.shown.at(-1);
+  h.api.window.showQuickPick = async (items, options) => {
+    assert.equal(options.title, 'Examples');
+    return items.find(item => item.label === 'Counting fibers in simplicial tensors');
+  };
+  assert.equal(await h.commands.get('mrw.openLearningMaterials')(), true, h.errors.join('\n'));
+  const note = h.shown.at(-1);
+  const file = path.resolve(__dirname, '../media/simplicial-tensor-fibers.md');
+  assert.equal(note.uri.fsPath, file);
+  const previewCall = h.commandCalls.findLast(call => call.name === 'markdown.showPreview');
+  assert.equal(previewCall.args[0].fsPath, file);
+  assert.match(note.getText(), /9,152 ordered terms/);
+  assert.equal(h.requests.length + h.workspaceEdits.length + h.saves.length, 0);
+
+  h.api.workspace.textDocuments = [operads, note];
+  const MarkdownIt = require('../media/markdown-it/markdown-it');
+  const preview = h.extendMarkdownIt(new MarkdownIt('commonmark'))
+    .render(note.getText(), { currentDocument: note.uri });
+  const href = preview.match(/href="([^"]+)">Annotate saved copy…<\/a>/)?.[1];
+  assert.ok(href);
+  operads.isDirty = true;
+  await h.api.uriHandler.handleUri({ scheme: 'vscode', authority: 'flengyel.mrw',
+    path: '/document-action', toString: () => href });
+  assert.deepEqual(h.errors, []);
+  const retained = h.panels[0].webview.messages.findLast(m => m.type === 'outline').model.outline;
+  assert.equal(retained.source.bibliography.title, 'Counting fibers in simplicial tensors');
+  assert.equal(retained.regions[0].argument_text, await fs.readFile(file, 'utf8'));
+  await h.panels[0].receive({type:'edit',change:{kind:'annotation',region:retained.regions[0].id,
+    id:null,purpose:'question',origin:'human_work',author:null,text:'Why are the face supports disjoint?'}});
+  const updated = h.panels[0].webview.messages.findLast(m => m.type === 'outline').model.outline;
+  assert.equal(updated.regions[0].annotations[0].text, 'Why are the face supports disjoint?');
+  assert.deepEqual(await fs.readdir(root), []);
+});
+
 test('bundled notes retain reader comments only after the annotation action, and reopen with them', async t => {
   const root = await temporary(t);
   const h = await harness(root);

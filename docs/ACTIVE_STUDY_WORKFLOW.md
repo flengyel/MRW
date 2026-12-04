@@ -38,6 +38,10 @@ in the saved-source reader. **Open Saved Source…** also finds retained
 revisions and their comments. Reopening identical bundled text reuses the
 saved copy in this workspace, including after an extension update.
 
+**Examples… → Counting fibers in simplicial tensors** opens the sphere
+boundary calculations. Run the Python blocks explicitly in a terminal. Use
+**Annotate saved copy…** to keep a comment with the displayed revision.
+
 ## Attempts and continuation
 
 Choose **Begin short block** or **Attempt** on a question. Type the work, or select

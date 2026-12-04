@@ -66,7 +66,7 @@ function companionStatus(vscode){
   {label:'SageQueue / Wolfram / The Archive',description:'No MRW adapter delivered',guide:'INTEGRATION_BOUNDARIES.md'}
  ];
 }
-function registerCompanionTools({vscode,register}){
+function registerCompanionTools({vscode,register,openSimplicialFibers}){
  const names = {readingTools:'Reading and notes',sourceTools:'Sources and references',
   calculationTools:'Calculation',proofTools:'Proofs',companionTools:'Tools and setup',earlierWork:'Earlier saved work'};
  async function choose(rows, title, commands) {
@@ -102,10 +102,12 @@ function registerCompanionTools({vscode,register}){
  register('mrw.openLearningMaterials', async () => {
   const selected = await vscode.window.showQuickPick([
    {label:'Operads from finite lists', description:'Notes · list monad and operad substitution', command:'mrw.openOperadsNotes'},
+   {label:'Counting fibers in simplicial tensors', description:'Ordered coefficients and sphere boundaries', open:openSimplicialFibers},
    {label:'Sums of odd integers', description:'Induction and two questions', command:'mrw.openStudyExample'},
    {label:'Lean 4 lessons', description:'Built-in and registered lesson packs', command:'mrw.studyLean4'},
   ], {title:'Examples', placeHolder:'Choose an example or lesson', matchOnDescription:true});
-  if (selected) return vscode.commands.executeCommand(selected.command);
+  if (selected?.open) return selected.open();
+  if (selected?.command) return vscode.commands.executeCommand(selected.command);
  });
  register('mrw.openNotebook',async()=>{
   const selected=await vscode.window.showOpenDialog({title:'Open notebook in the native notebook editor',canSelectMany:false,filters:{Notebook:['ipynb']}});
