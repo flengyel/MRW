@@ -52,7 +52,7 @@ function registerTutorial({ vscode, context, register }) {
     // A closed/reopened or already visible virtual document is refreshed even
     // when VS Code keeps its text model. A new activation has a fresh URI too.
     changed.fire(uri);
-    return vscode.commands.executeCommand('markdown.showPreview', uri);
+    return vscode.commands.executeCommand('markdown.showPreview', uri, undefined, { locked: true });
   });
   return { identity: Object.freeze(identity), uri, provider };
 }

@@ -1392,6 +1392,8 @@ test('the fiber example opens offline and annotates its own saved text with oper
   const MarkdownIt = require('../media/markdown-it/markdown-it');
   const preview = h.extendMarkdownIt(new MarkdownIt('commonmark'))
     .render(note.getText(), { currentDocument: note.uri });
+  assert.match(preview, /<img src="simplicial-naturality\.svg"/);
+  assert.ok((await fs.stat(path.join(path.dirname(file), 'simplicial-naturality.svg'))).isFile());
   const href = preview.match(/href="([^"]+)">Annotate saved copy…<\/a>/)?.[1];
   assert.ok(href);
   operads.isDirty = true;

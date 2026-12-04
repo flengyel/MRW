@@ -149,7 +149,10 @@ test('the working note offers the selected lesson and Return with no second less
   return actions.find(item => item.kind === 'lesson');
  });
  await h.commands.get('mrw.leanStudyActions')();
- assert.equal(h.api.window.activeTextEditor.document.uri.fsPath, lesson.fsPath);
+ const preview = h.calls.findLast(call => call.name === 'vscode.openWith');
+ assert.equal(preview.args[0].fsPath, lesson.fsPath);
+ assert.equal(preview.args[1], 'vscode.markdown.preview.editor');
+ assert.equal(h.api.window.activeTextEditor, notesEditor);
  assert.equal(h.state.get('mrw.leanStudy.v1').lessonId, 'implication');
 
  h.picks.push(actions => actions.find(item => item.kind === 'return'));

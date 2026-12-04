@@ -149,12 +149,12 @@ test('recent documents include PDFs and preserve the originating PDF when openin
   const f=await fixture(t),state=new Map(),h=harness(f,state,{preview:true,notesFolder:f.notes});
   await h.open('2b.md');const note=await h.doc('2b.md');h.change(note,note.text.length,0,'unsaved calculation');
   await h.open('paper.pdf');h.setPickHook(choices=>choices.find(c=>c.entry?.uri.endsWith('/2b.md')));await h.commands.get('mrw.recentNotes')();
-  assert.equal(h.shown.at(-1).doc,note);assert.equal(note.isDirty,true);
+  assert.equal(h.hostCalls.at(-1).args[0],note.uri);assert.equal(note.isDirty,true);
   assert.match(h.picks.at(-1).choices.find(c=>c.entry?.uri.endsWith('/2b.md')).label,/Second.*2b.md/);
   assert.ok(h.picks.at(-1).choices.some(c=>c.label==='paper.pdf'));
   assert.equal(await h.documents.returnToDocument(),true);assert.equal(h.hostCalls.at(-1).args[0].fsPath,f.file('paper.pdf'));
   const restarted=harness(f,state,{preview:true,notesFolder:f.notes});restarted.setPickHook(choices=>choices.find(c=>c.entry?.uri.endsWith('/2b.md')));await restarted.commands.get('mrw.recentNotes')();
-  assert.equal(restarted.shown.at(-1).doc.uri.fsPath,f.file('2b.md'));
+  assert.equal(restarted.hostCalls.at(-1).args[0].fsPath,f.file('2b.md'));
   assert.equal(await fs.readFile(f.file('2b.md'),'utf8'),f.contents['2b.md']);
 });
 
@@ -717,6 +717,24 @@ test('a new note opens in the invoking preview group instead of an unrelated sta
   await h.follow(a, '3c.md');
   assert.equal(h.shown.findLast(value => value.doc.uri.fsPath === f.file('3c.md')).settings.viewColumn, 2,
     'the active native preview group owns a new destination when the text-editor acknowledgement lags');
+});
+
+test('reading a Markdown file reuses its in-place preview without focusing a text editor', async t => {
+  const f = await fixture(t), h = harness(f, new Map(), { preview: true });
+  const doc = await h.doc('3c.md'), draft = await h.doc('1a.md');
+  const editor = await h.focus(draft);
+  editor.viewColumn = 1;
+  h.change(draft, draft.text.length, 0, 'unsaved work');
+  const preview = { input: { uri: doc.uri, viewType: 'vscode.markdown.preview.editor' } };
+  h.api.window.tabGroups = { activeTabGroup: { viewColumn: 1 }, all: [
+    { viewColumn: 1, tabs: [{ input: { uri: draft.uri } }] },
+    { viewColumn: 2, tabs: [preview] },
+  ] };
+  await h.documents.openLinkedDocument(doc.uri);
+  assert.deepEqual(h.hostCalls, [{ name: 'vscode.openWith', args: [doc.uri, preview.input.viewType, { viewColumn: 2, preview: false }] }]);
+  assert.equal(h.shown.length, 1, 'only the reader’s original draft acquired a text editor');
+  assert.equal(draft.isDirty, true);
+  assert.equal(await fs.readFile(draft.uri.fsPath, 'utf8'), f.contents['1a.md']);
 });
 
 

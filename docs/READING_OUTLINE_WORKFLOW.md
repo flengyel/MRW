@@ -34,6 +34,10 @@ not import it again, replace its revision or move its annotations.
 4. Use **Edit Document Source** to edit the Markdown. VS Code owns Save, Undo
    and unsaved-buffer recovery.
 
+MRW opens Markdown in the file tab when VS Code supports in-place preview.
+**Markdown: Open Preview to the Side** adds a separate VS Code preview. If one
+is already open and shows the same file, close the **Preview …** tab.
+
 The picker lists the current folder without descending into subfolders. Choose
 one folder at a time, use **Parent folder**, or request a wider search with
 **Search subfolders…**. Search matches title, filename or path. Titles from

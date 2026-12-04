@@ -2,7 +2,7 @@
 const fs=require('node:fs/promises'),path=require('node:path');
 const {loadPack,workingCopy,read}=require('./lessonPacks');
 const {digest}=require('./navigation');
-const {showMarkdownPreview}=require('./documentPresentation');
+const {hasNativeMarkdownPreview, openNativeMarkdownPreview, showMarkdownPreview}=require('./documentPresentation');
 const PACKS='mrw.leanLessonPacks.v1',STATE='mrw.leanStudy.v1';
 const SETUP='https://lean-lang.org/install/';
 function registerLeanStudy({vscode,context,register,trackLocation,returnToDocument,readingLocation}){
@@ -70,7 +70,10 @@ function registerLeanStudy({vscode,context,register,trackLocation,returnToDocume
  }
  async function openFile(file,{preview=false,beside=false,selection}={}){
   await read(state.root,file);const uri=vscode.Uri.file(path.join(state.root,file));
-  const doc=await vscode.workspace.openTextDocument(uri);const ed=await vscode.window.showTextDocument(doc,{preview:false,viewColumn:column(uri.fsPath)||(beside?vscode.ViewColumn.Beside:undefined)});
+  const doc=await vscode.workspace.openTextDocument(uri);
+  const viewColumn=column(uri.fsPath)||(beside?vscode.ViewColumn.Beside:undefined);
+  if(preview&&!selection&&await hasNativeMarkdownPreview(vscode,doc))return openNativeMarkdownPreview(vscode,doc,viewColumn);
+  const ed=await vscode.window.showTextDocument(doc,{preview:false,viewColumn});
   if(selection&&selection.revision===digest(doc.getText())){const r=new vscode.Range(doc.positionAt(selection.start),doc.positionAt(selection.end));ed.selection=new vscode.Selection(r.start,r.end);ed.revealRange(r,vscode.TextEditorRevealType.InCenterIfOutsideViewport);}
   if(preview)await showMarkdownPreview(vscode,doc,ed.viewColumn);return ed;
  }

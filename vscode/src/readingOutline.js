@@ -7,7 +7,7 @@ const { referenceAt } = require('./outlineReferences');
 const { createDocuments } = require('./documents');
 const { registerWikiLinks } = require('./wikiLinks');
 const { noteIdentity } = require('./noteIdentity');
-const { showMarkdownPreview, documentColumn: readingDocumentColumn } = require('./documentPresentation');
+const { hasNativeMarkdownPreview, showMarkdownPreview, documentColumn: readingDocumentColumn } = require('./documentPresentation');
 const { registerTutorial } = require('./tutorial');
 const KEY = 'mrw.readingOutline.v1';
 
@@ -231,8 +231,9 @@ function registerReadingOutline({ vscode, context, register, followReference, re
   }
   async function selectOverview(doc, attempt, fromReader = false) {
     await checkDocument(doc);
+    const nativePreview = await hasNativeMarkdownPreview(vscode, doc);
     if (attempt !== generation) return;
-    await vscode.window.showTextDocument(doc, { preview: false, viewColumn: documentColumn(doc) });
+    if (!nativePreview) await vscode.window.showTextDocument(doc, { preview: false, viewColumn: documentColumn(doc) });
     if (attempt !== generation) return;
     const previous = document?.uri.toString() || overviewUri;
     if (previous && previous !== doc.uri.toString()) { collapsed = new Set(); selected = undefined; }
@@ -255,9 +256,9 @@ function registerReadingOutline({ vscode, context, register, followReference, re
       void publishContext('mrw.canReturnToDocument', available);
     }
   }
-  function refreshNoteActions(force = false) {
+  function refreshNoteActions(force = false, resource) {
     const active = vscode.window.tabGroups?.activeTabGroup?.activeTab;
-    const uri = active ? active.input?.uri : vscode.window.activeTextEditor?.document?.uri;
+    const uri = resource ?? (active ? active.input?.uri : vscode.window.activeTextEditor?.document?.uri);
     const key = documents.isNote(uri) ? uri.toString() : undefined;
     if (!force && noteActionUri === key && noteActionJob) return noteActionJob;
     noteActionUri = key;
@@ -289,7 +290,7 @@ function registerReadingOutline({ vscode, context, register, followReference, re
       document = doc; refresh();
       tree.description = `${noteIdentity(doc).label}${doc.isDirty ? ' •' : ''}`;
       await persist();
-      await refreshNoteActions();
+      await refreshNoteActions(false, doc.uri);
     } });
   function changedTab() {
     const uri = vscode.window.tabGroups?.activeTabGroup?.activeTab?.input?.uri;

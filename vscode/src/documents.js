@@ -8,7 +8,7 @@ const { digest, validTextPosition, matchesTextPosition } = require('./navigation
 const { qualifiedIdentifier, canonicalCitation } = require('./sourceIdentifiers');
 const { parseReadingMarkdown, zettelLinkParts, wikiTarget } = require('./readingMarkdown');
 const { buildNoteIndex, resolveNoteLink, backlinks, within, markdown } = require('./documentLinks');
-const { showMarkdownPreview, documentColumn } = require('./documentPresentation');
+const { documentColumn, hasNativeMarkdownPreview, openNativeMarkdownPreview, showMarkdownPreview } = require('./documentPresentation');
 const { windowsNoteFiles } = require('./noteFiles');
 const { createNoteRefresh } = require('./noteRefresh');
 const { DEFAULT_LIMITS } = require('./documentLinks');
@@ -160,7 +160,13 @@ function createDocuments({ vscode, context, register, trackLocation, onMarkdown 
         location = undefined; positionUnavailable = true;
       }
       const version = doc.version;
-      const editor = await vscode.window.showTextDocument(doc, { preview: false, viewColumn: documentColumn(vscode, doc) });
+      const previewDirectly = !location && await hasNativeMarkdownPreview(vscode, doc);
+      if (attempt !== generation) return false;
+      const column = documentColumn(vscode, doc);
+      // Focusing a text editor makes any unlocked side preview follow it.
+      // Open a reading tab directly unless we need to reveal an exact selection.
+      const editor = previewDirectly ? vscode.window.visibleTextEditors?.find(item => item.document === doc) :
+        await vscode.window.showTextDocument(doc, { preview: false, viewColumn: column });
       if (attempt !== generation) return repairSupersededDisplay();
       if (version !== doc.version || doc.isClosed) throw new Error('The document changed while opening. Follow its current link again.');
       if (location) {
@@ -168,10 +174,13 @@ function createDocuments({ vscode, context, register, trackLocation, onMarkdown 
         editor.selection = new vscode.Selection(range.start, range.end);
         editor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
       }
-      shownLocation = snapshot(doc, doc.offsetAt(editor.selection.start), doc.offsetAt(editor.selection.end));
+      if (editor) shownLocation = snapshot(doc, doc.offsetAt(editor.selection.start), doc.offsetAt(editor.selection.end));
+      else if (lastLocation?.uri === uri.toString() && matchesTextPosition(doc.getText(), lastLocation)) shownLocation = lastLocation;
+      else shownLocation = snapshot(doc, 0, 0);
       await onMarkdown(doc);
       if (attempt !== generation) return repairSupersededDisplay();
-      await showMarkdownPreview(vscode, doc, editor.viewColumn);
+      if (previewDirectly) await openNativeMarkdownPreview(vscode, doc, column);
+      else await showMarkdownPreview(vscode, doc, editor.viewColumn);
       noteRefresh.start();
       if (version !== doc.version || doc.isClosed) throw new Error('The document changed while opening. Follow its current link again.');
     } else if (/\.pdf$/i.test(uri.fsPath)) {

@@ -46,7 +46,7 @@ test('tutorial reports activation metadata and keeps that build after an on-disk
   assert.match(active.provider.provideTextDocumentContent(), /Active package instructions/);
   assert.doesNotMatch(active.provider.provideTextDocumentContent(), /Newly installed|0\.20\.1/);
   assert.equal(h.changes.length, 2, 'each reopen invalidates any cached virtual text');
-  assert.ok(h.previews.every(([command, uri]) => command === 'markdown.showPreview' && uri === active.uri));
+  assert.deepEqual(h.previews, [1, 2].map(() => ['markdown.showPreview', active.uri, undefined, { locked: true }]));
 
   h.context.extension.packageJSON.version = '0.20.1';
   const adopted = registerTutorial(h);

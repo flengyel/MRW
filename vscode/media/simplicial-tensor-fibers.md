@@ -16,48 +16,92 @@ has the finite ordinals $[n]$ as objects and the nondecreasing
 maps as morphisms, with ordinary function composition. Write
 $\Delta([q],[r])$ for the set of its maps $[q]\to[r]$.
 
-A **simplicial set** has a set $K_q$ in each degree $q\ge 0$. Its
-elements are called $q$-simplices. The $0$-simplices are vertices
-and the $1$-simplices are edges. Each nondecreasing map
-$\theta:[p]\to[q]$ induces a restriction map $\theta^*:K_q\to K_p$.
-The identity induces the identity. Given also $\psi:[m]\to[p]$,
-one has $(\theta\circ\psi)^*=\psi^*\circ\theta^*$. The set of
-$q$-simplices of the **standard $r$-simplex** $\Delta[r]$ is
+### Simplicial sets and maps
+
+A **simplicial set** is a functor $K:\Delta^{\mathrm{op}}\to\mathbf{Set}$,
+where $\Delta^{\mathrm{op}}$ has the same objects as $\Delta$ and
+reverses its arrows, and $\mathbf{Set}$ is the category of sets and
+functions. For $q\ge0$, write $K_q=K([q])$ for the set of simplices
+in degree $q$. Its elements are called $q$-simplices. Those in
+degree zero are vertices, and those in degree one are edges.
+
+For $\theta:[p]\to[q]$ in $\Delta$, write $\theta^{\mathrm{op}}$
+for the corresponding arrow $[q]\to[p]$ in $\Delta^{\mathrm{op}}$.
+The function $K(\theta^{\mathrm{op}}):K_q\to K_p$ is called
+restriction along $\theta$. When $K$ is understood, write $\theta^*$
+for this function.
+
+<details>
+<summary>How restrictions compose</summary>
+
+The identity on $[q]$ induces the identity on $K_q$. For
+$\psi:[m]\to[p]$, restricting a $q$-simplex along $\theta$ and then
+along $\psi$ gives the same $m$-simplex as restricting along
+$\theta\circ\psi$. This is the functor law
+$(\theta\circ\psi)^*=\psi^*\circ\theta^*$.
+
+</details>
+
+A **map of simplicial sets** $\alpha:K\to L$ is a natural transformation
+between the functors. Its component in degree $q$ is a function
+$\alpha_q:K_q\to L_q$. For every $\theta:[p]\to[q]$ in $\Delta$,
+the two paths in the square agree as functions $K_q\to L_p$.
+
+![The naturality square. From K_q to L_p, either apply the degree-q component and restrict in L, or restrict in K and apply the degree-p component.](simplicial-naturality.svg)
+
+<details>
+<summary>Read the square at an edge</summary>
+
+Take $q=1$ and $p=0$. The map $\theta:[0]\to[1]$ sending $0$ to
+$1$ selects vertex $1$. For an edge $x\in K_1$, the square says
+that vertex $1$ of the edge $\alpha_1(x)$ is the image under
+$\alpha_0$ of vertex $1$ of $x$.
+
+</details>
+
+<details>
+<summary>TikZ source for the naturality square</summary>
+
+~~~latex
+\Large
+\begin{tikzcd}[column sep=4em, row sep=2.5em]
+K_q \arrow[r,"\alpha_q"] \arrow[d,"K(\theta^{\mathrm{op}})"'] &
+L_q \arrow[d,"L(\theta^{\mathrm{op}})"] \\
+K_p \arrow[r,"\alpha_p"'] & L_p
+\end{tikzcd}
+~~~
+
+</details>
+
+### The standard simplex
+
+For $r\ge0$, the **standard $r$-simplex** $\Delta[r]$ is the simplicial
+set with
 
 $$
 \Delta[r]_q=\Delta([q],[r]).
 $$
 
 The restriction of $f\in\Delta[r]_q$ along $\theta$ is $f\circ\theta$.
-A map $K\to L$ of simplicial sets is a family of functions
-$K_q\to L_q$ that commute with restrictions.
 
 The **value list** of $f:[q]\to[r]$ is $(f(0),\ldots,f(q))$.
 It has $q+1$ entries, indexed from $0$ to $q$. When the map is
 nondecreasing, the entries satisfy $f(0)\le\cdots\le f(q)$.
 Conversely, a list $(a_0,\ldots,a_q)$ with $a_0\le\cdots\le a_q$
 in $[r]$ defines the nondecreasing map $f:[q]\to[r]$ given by
-$f(k)=a_k$ for $k\in[q]$. For example, the list $(0,2)$ specifies
-the injection $[1]\to[2]$ that sends $0$ to $0$ and $1$ to $2$.
-This is the edge from vertex $0$ to vertex $2$ in $\Delta[2]$.
+$f(k)=a_k$ for $k\in[q]$.
 [Kerodon, Simplicial Sets](https://kerodon.net/tag/0004)
 
 ### Identify the boundary simplices
 
 Here $r\ge1$. A nondecreasing injection $[r-1]\to[r]$ has $r$
 elements in its image, so it omits exactly one value $i\in[r]$.
-The injection is determined by $i$ because it lists the remaining
-values in increasing order. Write $\delta^i$ for this **coface map**.
-For $k\in[r-1]$, it sends $k$ to $k$ if $k<i$ and to $k+1$ if $k\ge i$.
+Write $\delta^i$ for the **coface map** that omits $i$. Its value list
+consists of the remaining values in increasing order.
 
 A map $f:[q]\to[r]$ **factors through** $\delta^i$ if there is a
 nondecreasing map $g:[q]\to[r-1]$ with $f=\delta^i\circ g$.
-For each input $k\in[q]$, first compute $g(k)$ in $[r-1]$ and
-then apply $\delta^i$ to get $f(k)$ in $[r]$. The composite has
-values in the image of $\delta^i$, so $f$ omits $i$. Conversely, if
-$f$ omits $i$, then each $f(k)$ has a unique preimage $g(k)$ under
-$\delta^i$. These preimages are nondecreasing because $\delta^i$
-lists its image in increasing order.
+This is equivalent to $f$ omitting $i$.
 
 In degree $q$, the **face opposite vertex $i$** consists of all
 $f\in\Delta[r]_q$ that factor through $\delta^i$. For the fixed $r$,
@@ -75,10 +119,18 @@ simplicial set with degree-$q$ set $B_q$ and those restrictions.
 [Kerodon, Boundary of a Standard Simplex](https://kerodon.net/tag/000R)
 
 <details>
-<summary>Factor a map through the edge that omits vertex 1</summary>
+<summary>Factor through a coface</summary>
+
+For $k\in[r-1]$, the value $\delta^i(k)$ is $k$ when $k<i$ and
+$k+1$ when $k\ge i$. Every value of $\delta^i\circ g$ lies
+in the image of $\delta^i$, so this composite omits $i$. Conversely,
+if $f$ omits $i$, define $g(k)$ as the unique preimage of $f(k)$
+under $\delta^i$ for each $k\in[q]$. These preimages are
+nondecreasing because $\delta^i$ lists its image in increasing order.
 
 For $r=2$ and $i=1$, the injection $\delta^1:[1]\to[2]$ has
-value list $(0,2)$. The map $f:[2]\to[2]$ with list $(0,0,2)$
+value list $(0,2)$. It represents the edge from vertex $0$ to vertex
+$2$ in $\Delta[2]$. The map $f:[2]\to[2]$ with list $(0,0,2)$
 factors as $\delta^1\circ g$, where $g:[2]\to[1]$ has list
 $(0,0,1)$. Applying $\delta^1$ to the three entries of $g$
 gives $(0,0,2)$.
@@ -91,13 +143,10 @@ $\delta^1$ and $\delta^2$.
 
 ### The quotient and its basepoint
 
-In the geometric picture, the simplex represented by a map
-missing vertex $i$ has its image in the boundary face opposite
-$i$. The geometric model of
-the $r$-sphere is a closed $r$-simplex with its boundary
-collapsed to one point. For $r=2$, this collapses the perimeter
-of a closed triangle. The simplicial construction does the same
-in each degree by identifying all the maps in $B_q$.
+A map missing vertex $i$ represents a simplex in the boundary face
+opposite $i$. Identifying the boundary of a closed geometric
+$r$-simplex to one point gives a space homeomorphic to the $r$-sphere.
+The simplicial quotient identifies all the maps in $B_q$ in each degree.
 [Kerodon, Geometric Realization](https://kerodon.net/tag/001X)
 
 To construct $S^r$ for $r\ge1$, put the following relation on
@@ -129,17 +178,23 @@ $$
 \overline f\longmapsto\overline{f\circ\theta}.
 $$
 
+These restrictions make $S^r$ a simplicial set and send $*_q$ to
+$*_p$. Write $S^r=\Delta[r]/\partial\Delta[r]$ for this **simplicial
+$r$-sphere**.
+
+<details>
+<summary>Why restriction passes to the quotient</summary>
+
 If $f=g$, their restrictions agree. If $f,g\in B_q$, both
 restrictions belong to $B_p$ and give the same class there.
 Thus the restriction depends only on the class of $f$.
-The maps satisfy the restriction laws by composition, so the
-sets $S^r_q$ form a simplicial set. Since $c_q\circ\theta=c_p$,
-restriction sends $*_q$ to $*_p$. In particular, the basepoint
-simplices all arise from restricting the vertex $*_0$ along
-the unique maps $[q]\to[0]$.
+Restriction along an identity fixes every class. Restricting
+$\overline f$ along $\theta$ and then along $\psi$ gives
+$\overline{f\circ\theta\circ\psi}$, the restriction along
+$\theta\circ\psi$. Finally, $c_q\circ\theta=c_p$ gives the formula
+for restriction on the basepoint.
 
-This simplicial set is the **simplicial $r$-sphere**
-$S^r=\Delta[r]/\partial\Delta[r]$.
+</details>
 
 ### The map selecting the basepoint
 
@@ -151,11 +206,8 @@ $$
 
 where $u_q:[q]\to[0]$ is the unique nondecreasing map to $[0]=\{0\}$.
 Restricting $u_q$ along any nondecreasing map $[p]\to[q]$ gives
-$u_p$. The bijections $u_q\mapsto 0$ identify $\Delta[0]$ with
-the constant simplicial set having $[0]$ in every degree and
-identity restrictions. It is **terminal** because any simplicial
-set has exactly one map to it. The function to a singleton is
-unique in each degree, and these functions commute with restrictions.
+$u_p$. Since each degree has one simplex, $\Delta[0]$ is
+**terminal**. Every simplicial set has exactly one map to it.
 
 To select the basepoint of the sphere, use the map of simplicial
 sets $b:\Delta[0]\to S^r$. Its function in degree $q$ is
@@ -165,17 +217,30 @@ b_q:\Delta[0]_q\to S^r_q,\qquad b_q(u_q)=*_q=\overline{c_q}=B_q.
 $$
 
 These functions commute with restrictions because $u_q$ restricts
-to $u_p$ and $*_q$ restricts to $*_p$. Any map from $\Delta[0]$
-is determined by the image of $u_0$, since $u_q$ is the restriction
-of $u_0$ along $u_q:[q]\to[0]$. Every map $[0]\to[r]$ with $r\ge1$
-omits a value, so $*_0$ is the only vertex of $S^r$. Thus $b$ is the unique
-basepoint map from $\Delta[0]$ to $S^r$.
+to $u_p$ and $*_q$ restricts to $*_p$.
 
 A **non-basepoint $q$-simplex** is any class of $S^r_q$ other than
 $*_q$. Each such class is a singleton $\{f\}$, where
 $f:[q]\to[r]$ is a nondecreasing surjection, meaning that $f$ takes
 every value of $[r]$. We label the class by $f$ and often write
 its value list.
+
+<details>
+<summary>Maps to and from the terminal simplex</summary>
+
+A map $K\to\Delta[0]$ has only one possible component $K_q\to\{u_q\}$
+in each degree. Both paths in the naturality square send each
+simplex in $K_q$ to $u_p$.
+
+To specify a map $\Delta[0]\to K$, choose a vertex in $K_0$.
+The simplex $u_q$ is the restriction of $u_0$ along $u_q:[q]\to[0]$,
+so the image of $u_q$ must be the restriction of the chosen vertex
+along that arrow. These choices commute with restrictions by
+the functor law. Every map $[0]\to[r]$ with $r\ge1$ omits a value.
+Thus $*_0$ is the only vertex of $S^r$, and $b$ is the unique map
+$\Delta[0]\to S^r$.
+
+</details>
 
 <details>
 <summary>The map from the boundary to the terminal simplex</summary>
