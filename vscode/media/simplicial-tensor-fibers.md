@@ -14,13 +14,16 @@ A map $f:[p]\to[q]$ is **nondecreasing** if $f(i)\le f(j)$
 whenever $i\le j$ in $[p]$.
 
 A **simplicial set** has a set $K_q$ in each degree $q\ge 0$. Its
-elements are called $q$-simplices. Each nondecreasing map
+elements are called $q$-simplices. The $0$-simplices are vertices
+and the $1$-simplices are edges. Each nondecreasing map
 $\theta:[p]\to[q]$ induces a restriction map $\theta^*:K_q\to K_p$.
 The identity induces the identity. Given also $\psi:[m]\to[p]$,
 one has $(\theta\circ\psi)^*=\psi^*\circ\theta^*$. In the
-**standard $r$-simplex** $\Delta[r]$, a $q$-simplex is any
-nondecreasing map $f:[q]\to[r]$. Its restriction along $\theta$
-is $f\circ\theta$.
+**standard $r$-simplex** $\Delta[r]$, write $\Delta[r]_q$ for
+the set of nondecreasing maps $f:[q]\to[r]$. These maps are its
+$q$-simplices. The restriction of $f$ along $\theta$ is $f\circ\theta$.
+A map $K\to L$ of simplicial sets is a family of functions
+$K_q\to L_q$ that commute with restrictions.
 
 The **value list** of $f:[q]\to[r]$ is $(f(0),\ldots,f(q))$.
 It has $q+1$ entries, indexed from $0$ to $q$. When the map is
@@ -32,28 +35,147 @@ the injection $[1]\to[2]$ that sends $0$ to $0$ and $1$ to $2$.
 This is the edge from vertex $0$ to vertex $2$ in $\Delta[2]$.
 [Kerodon, Simplicial Sets](https://kerodon.net/tag/0004)
 
-For $r\ge 1$, the **boundary** $\partial\Delta[r]$ contains the simplices
-whose maps miss at least one value in $[r]$. Each injection
-$[r-1]\to[r]$ omitting one vertex defines a **face** of $\Delta[r]$,
-consisting of the simplices whose maps factor through that injection.
-The boundary is the union of these faces. Precomposition cannot add
-a value to the image of a map, so restrictions preserve the boundary.
-Collapsing the boundary to a point gives the **simplicial $r$-sphere**
-$S^r=\Delta[r]/\partial\Delta[r]$. In each degree $q$, the maps in the
-boundary become one simplex, the basepoint $*_q$. A nondecreasing
-surjection $[q]\to[r]$ takes every value of $[r]$ and gives a
-distinct non-basepoint simplex. [Kerodon, Boundary of a Standard Simplex](https://kerodon.net/tag/000R)
+### Identify the boundary simplices
+
+Here $r\ge1$. A nondecreasing injection $[r-1]\to[r]$ has $r$
+elements in its image, so it omits exactly one value $i\in[r]$.
+The injection is determined by $i$ because it lists the remaining
+values in increasing order. Write $\delta^i$ for this **coface map**.
+For $k\in[r-1]$, it sends $k$ to $k$ if $k<i$ and to $k+1$ if $k\ge i$.
+
+A map $f:[q]\to[r]$ **factors through** $\delta^i$ if there is a
+nondecreasing map $g:[q]\to[r-1]$ with $f=\delta^i\circ g$.
+For each input $k\in[q]$, first compute $g(k)$ in $[r-1]$ and
+then apply $\delta^i$ to get $f(k)$ in $[r]$. The composite has
+values in the image of $\delta^i$, so $f$ omits $i$. Conversely, if
+$f$ omits $i$, then each $f(k)$ has a unique preimage $g(k)$ under
+$\delta^i$. These preimages are nondecreasing because $\delta^i$
+lists its image in increasing order.
+
+In degree $q$, the **face opposite vertex $i$** consists of all
+$f\in\Delta[r]_q$ that factor through $\delta^i$. The union of the
+faces in that degree is the set $B_q$ of nondecreasing maps
+$[q]\to[r]$ that omit at least one value. Composing $f$ on the right
+with $\theta:[p]\to[q]$ can only reduce its set of values, so a
+restriction sends $B_q$ into $B_p$. These sets with their restrictions
+form the **boundary** $\partial\Delta[r]$. [Kerodon, Boundary of a Standard Simplex](https://kerodon.net/tag/000R)
+
+<details>
+<summary>Factor a map through the edge that omits vertex 1</summary>
+
+For $r=2$ and $i=1$, the injection $\delta^1:[1]\to[2]$ has
+value list $(0,2)$. The map $f:[2]\to[2]$ with list $(0,0,2)$
+factors as $\delta^1\circ g$, where $g:[2]\to[1]$ has list
+$(0,0,1)$. Applying $\delta^1$ to the three entries of $g$
+gives $(0,0,2)$.
+
+A given coface map omits one value. The constant map with list
+$(0,0,0)$ omits both $1$ and $2$, so it factors through both
+$\delta^1$ and $\delta^2$.
+
+</details>
+
+### The quotient and its basepoint
+
+To construct $S^r$ for $r\ge1$, identify the boundary maps with one
+another in each degree. For $f,g\in\Delta[r]_q$, put
+
+$$
+f\sim_q g\quad\Longleftrightarrow\quad f=g\ \text{or}\ f,g\in B_q.
+$$
+
+Write $\overline f$ for the equivalence class of $f$. The set
+$S^r_q=\Delta[r]_q/{\sim_q}$ consists of these classes. In
+particular, a nondecreasing surjection $f$ gives the class $\{f\}$.
+
+Let $c_q:[q]\to[r]$ be the constant map $c_q(k)=0$ for all $k\in[q]$.
+It omits $1$ because $r\ge1$, so $c_q\in B_q$. Its equivalence
+class is the set of all boundary maps in degree $q$. Denote
+this class by $*_q$.
+
+$$
+*_q=\overline{c_q}=B_q.
+$$
+
+A **basepoint** of a set is a chosen element. We choose $*_q$
+as the basepoint of $S^r_q$. A non-basepoint simplex is any
+other element of $S^r_q$, so each is the class of a unique
+nondecreasing surjection.
+
+For a nondecreasing map $\theta:[p]\to[q]$, define the
+restriction $S^r_q\to S^r_p$ by
+
+$$
+\overline f\longmapsto\overline{f\circ\theta}.
+$$
+
+If $f=g$, their restrictions agree. If $f,g\in B_q$, both
+restrictions belong to $B_p$ and give the same class there.
+Thus the restriction depends only on the class of $f$.
+The maps satisfy the restriction laws by composition, so the
+sets $S^r_q$ form a simplicial set. Since $c_q\circ\theta=c_p$,
+restriction sends $*_q$ to $*_p$. In particular, the basepoint
+simplices all arise from restricting the vertex $*_0$ along
+the unique maps $[q]\to[0]$.
+
+This simplicial set is the **simplicial $r$-sphere**
+$S^r=\Delta[r]/\partial\Delta[r]$. We label each non-basepoint
+simplex by its unique representative $f$ and often write the
+value list of $f$.
+
+<details>
+<summary>The terminal simplicial set and the map selecting the basepoint</summary>
+
+The standard $0$-simplex $\Delta[0]$ has one simplex $u_q$ in
+each degree $q$, the unique nondecreasing map $u_q:[q]\to[0]$.
+Restricting $u_q$ along any nondecreasing map $[p]\to[q]$ gives
+$u_p$. Thus we may equally use the constant simplicial set with
+the singleton $[0]=\{0\}$ in each degree and the identity on this
+singleton for each restriction. The simplicial set $\Delta[0]$ is
+**terminal** because every simplicial set $K$ has exactly one map
+$K\to\Delta[0]$. The functions $K_q\to\{u_q\}$ are unique and
+automatically commute with restrictions.
+
+A map $b:\Delta[0]\to K$ chooses a vertex $b_0(u_0)$ of $K$ and
+its restrictions $b_q(u_q)$ in every degree. Conversely a chosen
+vertex determines such a map, since the restriction of $u_0$
+along $u_q:[q]\to[0]$ is $u_q$. This is the map that selects
+a basepoint in $K$.
+
+For the sphere, the map $b:\Delta[0]\to S^r$ selecting the
+basepoint sends $u_q$ to $*_q=B_q$. The unique map
+$\partial\Delta[r]\to\Delta[0]$ sends every $f\in B_q$ to $u_q$.
+Its composite with $b$ therefore sends every boundary $q$-simplex
+to the class $*_q$, just as the quotient map $\Delta[r]\to S^r$
+does on the boundary.
+
+</details>
+
+<details>
+<summary>What maps can pass through the quotient?</summary>
+
+Let $K$ be a simplicial set with chosen basepoint vertex $v\in K_0$. Its restriction along $[q]\to[0]$ is
+the basepoint simplex $v_q\in K_q$. Suppose a simplicial map
+$h:\Delta[r]\to K$ has functions $h_q:\Delta[r]_q\to K_q$ that
+send every element of $B_q$ to $v_q$. Then $h_q$ has one value on
+each class, so the rule $\overline f\mapsto h_q(f)$ defines a map
+$S^r\to K$ in each degree and sends $*_q$ to $v_q$. These rules
+commute with restrictions since $h$ does. This map is unique
+because every class has a representative.
+
+</details>
 
 <details>
 <summary>Build the simplicial 2-sphere from a triangle</summary>
 
-The degree-$q$ simplices of $S^2$ are the basepoint $*_q$ and the
-nondecreasing maps $[q]\to[2]$ that take all three values $0,1,2$.
-For $q=0$ or $q=1$ there are too few inputs to take all three values,
-so each of those degrees contains just its basepoint. All three vertices
-and all three edges of the triangle have collapsed, including the
-edge $(0,2)$. In degree two the identity $(0,1,2)$ is the sole
-non-basepoint simplex. In degree three, $q=3$ and $r=2$. A
+For $r=2$ and $q=1$, the six maps in $\Delta[2]_1$ have lists
+$(0,0)$, $(0,1)$, $(0,2)$, $(1,1)$, $(1,2)$, and $(2,2)$.
+Each misses a value in $[2]$, so these six maps form the
+single class $*_1$. In degree zero the three maps with lists
+$(0)$, $(1)$, and $(2)$ form the class $*_0$.
+In degree two, the identity map $[2]\to[2]$ with list $(0,1,2)$
+gives the only singleton class. Its faces give $*_1$, since deleting
+any entry leaves only two values. In degree three, $q=3$ and $r=2$. A
 nondecreasing surjection $[3]\to[2]$ takes the three values $0,1,2$
 in four entries, so exactly one value is repeated. The three
 non-basepoint simplices have value lists $(0,0,1,2)$, $(0,1,1,2)$,
@@ -62,22 +184,31 @@ and $(0,1,2,2)$.
 Geometric realization glues ordinary topological simplices along
 the maps of a simplicial set. It realizes $\Delta[2]$ as a closed
 triangle and the quotient as that triangle with its entire boundary
-identified to one point. The interior is an open disk, so adding
-the one point left by the boundary gives the topological sphere $S^2$.
+identified to one point. This point is the topological basepoint.
+Its open neighborhoods are the complements of compact subsets of the
+open disk. The resulting space is the one-point compactification
+of the open disk, which is homeomorphic to the topological sphere
+$S^2$.
 [Kerodon, Geometric Realization](https://kerodon.net/tag/001X)
 
 </details>
 
 ### Faces, degeneracies, and cuts
 
-On the value list of a simplex $f:[q]\to[r]$, the **face** $d_i$
-deletes entry $i$, where $q\ge 1$ and $0\le i\le q$. This is
-restriction along the injection $[q-1]\to[q]$ that skips $i$.
-The **degeneracy** $s_i$ repeats entry $i$. This is restriction along the
-surjection $[q+1]\to[q]$ that sends both $i$ and $i+1$ to $i$.
-For $0\le i\le q$ all other values are visited once in order.
-In the spherical quotient a face that loses a value in $[r]$ gives
-the basepoint.
+For $q\ge1$ and $i\in[q]$, the coface map $\delta^i:[q-1]\to[q]$
+induces a **face operator** $d_i:K_q\to K_{q-1}$ on a simplicial
+set $K$. It restricts a simplex in degree $q$ along $\delta^i$.
+For $f:[q]\to[r]$ in the standard simplex, $d_i(f)=f\circ\delta^i$.
+The value list of $d_i(f)$ is therefore obtained by deleting entry
+$i$ from the value list of $f$. For example, applying $d_i$ to the
+identity $[q]\to[q]$ gives the simplex represented by $\delta^i$.
+
+For $q\ge0$ and $i\in[q]$, the **degeneracy operator**
+$s_i:K_q\to K_{q+1}$ restricts along the nondecreasing surjection
+$[q+1]\to[q]$ which sends both $i$ and $i+1$ to $i$ and takes
+each other value once. On a value list this repeats entry $i$.
+In the sphere, if deleting entry $i$ leaves a list that misses
+a value in $[r]$, then the face of $\overline f$ is $*_{q-1}$.
 
 For a nondecreasing surjection $f:[q]\to[r]$, its **cut set** is
 
