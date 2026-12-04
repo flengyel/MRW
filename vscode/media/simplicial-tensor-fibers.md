@@ -11,17 +11,24 @@ begin with maps of finite ordered sets.
 
 For $n\ge 0$, write $[n]=\lbrace 0,\ldots,n\rbrace$ with its usual order.
 A map $f:[p]\to[q]$ is **nondecreasing** if $f(i)\le f(j)$
-whenever $i\le j$ in $[p]$.
+whenever $i\le j$ in $[p]$. The **simplex category** $\Delta$
+has the finite ordinals $[n]$ as objects and the nondecreasing
+maps as morphisms, with ordinary function composition. Write
+$\Delta([q],[r])$ for the set of its maps $[q]\to[r]$.
 
 A **simplicial set** has a set $K_q$ in each degree $q\ge 0$. Its
 elements are called $q$-simplices. The $0$-simplices are vertices
 and the $1$-simplices are edges. Each nondecreasing map
 $\theta:[p]\to[q]$ induces a restriction map $\theta^*:K_q\to K_p$.
 The identity induces the identity. Given also $\psi:[m]\to[p]$,
-one has $(\theta\circ\psi)^*=\psi^*\circ\theta^*$. In the
-**standard $r$-simplex** $\Delta[r]$, write $\Delta[r]_q$ for
-the set of nondecreasing maps $f:[q]\to[r]$. These maps are its
-$q$-simplices. The restriction of $f$ along $\theta$ is $f\circ\theta$.
+one has $(\theta\circ\psi)^*=\psi^*\circ\theta^*$. The set of
+$q$-simplices of the **standard $r$-simplex** $\Delta[r]$ is
+
+$$
+\Delta[r]_q=\Delta([q],[r]).
+$$
+
+The restriction of $f\in\Delta[r]_q$ along $\theta$ is $f\circ\theta$.
 A map $K\to L$ of simplicial sets is a family of functions
 $K_q\to L_q$ that commute with restrictions.
 
@@ -53,12 +60,19 @@ $\delta^i$. These preimages are nondecreasing because $\delta^i$
 lists its image in increasing order.
 
 In degree $q$, the **face opposite vertex $i$** consists of all
-$f\in\Delta[r]_q$ that factor through $\delta^i$. The union of the
-faces in that degree is the set $B_q$ of nondecreasing maps
-$[q]\to[r]$ that omit at least one value. Composing $f$ on the right
-with $\theta:[p]\to[q]$ can only reduce its set of values, so a
-restriction sends $B_q$ into $B_p$. These sets with their restrictions
-form the **boundary** $\partial\Delta[r]$. [Kerodon, Boundary of a Standard Simplex](https://kerodon.net/tag/000R)
+$f\in\Delta[r]_q$ that factor through $\delta^i$. For the fixed $r$,
+let $B_q$ be the union of the faces in degree $q$. By the
+factorization criterion,
+
+$$
+B_q=\{f\in\Delta[r]_q\mid f\text{ omits at least one value of }[r]\}.
+$$
+
+For a nondecreasing map $\theta:[p]\to[q]$, the values of
+$f\circ\theta$ all occur among the values of $f$. Thus a restriction
+sends $B_q$ into $B_p$. The **boundary** $\partial\Delta[r]$ is the
+simplicial set with degree-$q$ set $B_q$ and those restrictions.
+[Kerodon, Boundary of a Standard Simplex](https://kerodon.net/tag/000R)
 
 <details>
 <summary>Factor a map through the edge that omits vertex 1</summary>
@@ -77,16 +91,24 @@ $\delta^1$ and $\delta^2$.
 
 ### The quotient and its basepoint
 
-To construct $S^r$ for $r\ge1$, identify the boundary maps with one
-another in each degree. For $f,g\in\Delta[r]_q$, put
+In the geometric picture, the simplex represented by a map
+missing vertex $i$ has its image in the boundary face opposite
+$i$. The geometric model of
+the $r$-sphere is a closed $r$-simplex with its boundary
+collapsed to one point. For $r=2$, this collapses the perimeter
+of a closed triangle. The simplicial construction does the same
+in each degree by identifying all the maps in $B_q$.
+[Kerodon, Geometric Realization](https://kerodon.net/tag/001X)
+
+To construct $S^r$ for $r\ge1$, put the following relation on
+the maps $f,g\in\Delta[r]_q$ in each degree.
 
 $$
 f\sim_q g\quad\Longleftrightarrow\quad f=g\ \text{or}\ f,g\in B_q.
 $$
 
 Write $\overline f$ for the equivalence class of $f$. The set
-$S^r_q=\Delta[r]_q/{\sim_q}$ consists of these classes. In
-particular, a nondecreasing surjection $f$ gives the class $\{f\}$.
+$S^r_q=\Delta[r]_q/{\sim_q}$ consists of these classes.
 
 Let $c_q:[q]\to[r]$ be the constant map $c_q(k)=0$ for all $k\in[q]$.
 It omits $1$ because $r\ge1$, so $c_q\in B_q$. Its equivalence
@@ -98,9 +120,7 @@ $$
 $$
 
 A **basepoint** of a set is a chosen element. We choose $*_q$
-as the basepoint of $S^r_q$. A non-basepoint simplex is any
-other element of $S^r_q$, so each is the class of a unique
-nondecreasing surjection.
+as the basepoint of $S^r_q$.
 
 For a nondecreasing map $\theta:[p]\to[q]$, define the
 restriction $S^r_q\to S^r_p$ by
@@ -119,35 +139,52 @@ simplices all arise from restricting the vertex $*_0$ along
 the unique maps $[q]\to[0]$.
 
 This simplicial set is the **simplicial $r$-sphere**
-$S^r=\Delta[r]/\partial\Delta[r]$. We label each non-basepoint
-simplex by its unique representative $f$ and often write the
-value list of $f$.
+$S^r=\Delta[r]/\partial\Delta[r]$.
+
+### The map selecting the basepoint
+
+For the standard $0$-simplex, the formula gives
+
+$$
+\Delta[0]_q=\Delta([q],[0])=\{u_q\},
+$$
+
+where $u_q:[q]\to[0]$ is the unique nondecreasing map to $[0]=\{0\}$.
+Restricting $u_q$ along any nondecreasing map $[p]\to[q]$ gives
+$u_p$. The bijections $u_q\mapsto 0$ identify $\Delta[0]$ with
+the constant simplicial set having $[0]$ in every degree and
+identity restrictions. It is **terminal** because any simplicial
+set has exactly one map to it. The function to a singleton is
+unique in each degree, and these functions commute with restrictions.
+
+To select the basepoint of the sphere, use the map of simplicial
+sets $b:\Delta[0]\to S^r$. Its function in degree $q$ is
+
+$$
+b_q:\Delta[0]_q\to S^r_q,\qquad b_q(u_q)=*_q=\overline{c_q}=B_q.
+$$
+
+These functions commute with restrictions because $u_q$ restricts
+to $u_p$ and $*_q$ restricts to $*_p$. Any map from $\Delta[0]$
+is determined by the image of $u_0$, since $u_q$ is the restriction
+of $u_0$ along $u_q:[q]\to[0]$. Every map $[0]\to[r]$ with $r\ge1$
+omits a value, so $*_0$ is the only vertex of $S^r$. Thus $b$ is the unique
+basepoint map from $\Delta[0]$ to $S^r$.
+
+A **non-basepoint $q$-simplex** is any class of $S^r_q$ other than
+$*_q$. Each such class is a singleton $\{f\}$, where
+$f:[q]\to[r]$ is a nondecreasing surjection, meaning that $f$ takes
+every value of $[r]$. We label the class by $f$ and often write
+its value list.
 
 <details>
-<summary>The terminal simplicial set and the map selecting the basepoint</summary>
+<summary>The map from the boundary to the terminal simplex</summary>
 
-The standard $0$-simplex $\Delta[0]$ has one simplex $u_q$ in
-each degree $q$, the unique nondecreasing map $u_q:[q]\to[0]$.
-Restricting $u_q$ along any nondecreasing map $[p]\to[q]$ gives
-$u_p$. Thus we may equally use the constant simplicial set with
-the singleton $[0]=\{0\}$ in each degree and the identity on this
-singleton for each restriction. The simplicial set $\Delta[0]$ is
-**terminal** because every simplicial set $K$ has exactly one map
-$K\to\Delta[0]$. The functions $K_q\to\{u_q\}$ are unique and
-automatically commute with restrictions.
-
-A map $b:\Delta[0]\to K$ chooses a vertex $b_0(u_0)$ of $K$ and
-its restrictions $b_q(u_q)$ in every degree. Conversely a chosen
-vertex determines such a map, since the restriction of $u_0$
-along $u_q:[q]\to[0]$ is $u_q$. This is the map that selects
-a basepoint in $K$.
-
-For the sphere, the map $b:\Delta[0]\to S^r$ selecting the
-basepoint sends $u_q$ to $*_q=B_q$. The unique map
+In the construction of $S^r$, the unique map
 $\partial\Delta[r]\to\Delta[0]$ sends every $f\in B_q$ to $u_q$.
-Its composite with $b$ therefore sends every boundary $q$-simplex
-to the class $*_q$, just as the quotient map $\Delta[r]\to S^r$
-does on the boundary.
+Following it by $b$ sends every boundary $q$-simplex to $*_q$,
+which is also the value of the quotient map $\Delta[r]\to S^r$
+on the boundary.
 
 </details>
 
