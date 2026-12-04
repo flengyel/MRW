@@ -101,12 +101,16 @@ function createRecentNotes({vscode, context, folderRoot, authorize, open, eligib
       await publish();
     });
   }
-  function rememberPosition(location) {
-    const position = savedPosition(location);
-    if (!position || disposed) return Promise.resolve();
+  function rememberPosition(uri, readLocation, {verifyEntry = false} = {}) {
     return enqueue(async () => {
-      const index = entries.findIndex(entry => entry.uri === location.uri);
-      if (index < 0 || samePosition(entries[index].position, position) && !failedSave) return;
+      const index = entries.findIndex(entry => entry.uri === uri);
+      if (index < 0) return;
+      if (verifyEntry) {
+        // A native selection can come from an old tab whose file moved out of scope.
+        try { await checkEntry(entries[index]); } catch (_) { return; }
+      }
+      const position = savedPosition(readLocation());
+      if (!position || disposed || samePosition(entries[index].position, position) && !failedSave) return;
       entries = entries.map((entry, i) => i === index ? {...entry, position} : entry);
       await publish();
     });

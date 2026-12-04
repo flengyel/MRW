@@ -795,6 +795,76 @@ test('Recent Documents restores an earlier Markdown selection after restart and 
   assert.match(changed.statuses.at(-1), /previous position no longer matches/);
 });
 
+test('Recent Documents restores a native tab selection while Reopen and Return keep their own destinations', async t => {
+  const f = await fixture(t), state = new Map(), h = harness(f, state, {notesFolder: f.notes});
+  const note = await h.open('2b.md'), origin = await h.open('1a.md');
+  await h.follow(origin, 'paper.pdf');
+  const pins = structuredClone(state.get('mrw.documents.v1'));
+  const passage = 'Proof text.', start = note.text.indexOf(passage);
+  await h.focus(note);
+  h.selection(start, start + passage.length);
+  h.setPickHook(() => undefined);
+  await h.commands.get('mrw.recentNotes')();
+  assert.deepEqual(state.get('mrw.documents.v1'), pins);
+  assert.ok(!JSON.stringify(state.get('mrw.recentNotes.v1')).includes(passage));
+
+  const restarted = harness(f, state, {notesFolder: f.notes});
+  await restarted.commands.get('mrw.reopenDocument')();
+  assert.equal(restarted.hostCalls.at(-1).args[0].fsPath, f.file('paper.pdf'));
+  assert.equal(await restarted.documents.returnToDocument(), true);
+  assert.equal(restarted.selected(), '[Paper](paper.pdf)');
+  restarted.setPickHook(choices => choices.find(row => row.entry?.uri === note.uri.toString()));
+  await restarted.commands.get('mrw.recentNotes')();
+  assert.equal(restarted.selected(), passage);
+  assert.ok(restarted.picks.at(-1).choices.find(row => row.entry?.uri === note.uri.toString()).detail.includes(passage));
+});
+
+test('a native tab selection uses the unsaved revision and omits the cue after the draft is discarded', async t => {
+  const f = await fixture(t), state = new Map(), h = harness(f, state, {notesFolder: f.notes});
+  const note = await h.open('2b.md');
+  await h.open('paper.pdf');
+  await h.focus(note);
+  const passage = 'The second hypothesis is still open.', start = note.text.length;
+  h.change(note, start, 0, passage);
+  h.selection(start, start + passage.length);
+  const row = choices => choices.find(item => item.entry?.uri === note.uri.toString());
+  h.setPickHook(() => undefined);
+  await h.commands.get('mrw.recentNotes')();
+  assert.ok(row(h.picks.at(-1).choices).detail.includes(passage));
+  assert.equal(await fs.readFile(note.uri.fsPath, 'utf8'), f.contents['2b.md']);
+  assert.ok(!JSON.stringify(state.get('mrw.recentNotes.v1')).includes(passage));
+
+  const restarted = harness(f, state, {notesFolder: f.notes});
+  restarted.setPickHook(row);
+  await restarted.commands.get('mrw.recentNotes')();
+  assert.equal(row(restarted.picks.at(-1).choices).detail, note.uri.fsPath);
+  assert.equal(restarted.selected(), '');
+  assert.match(restarted.statuses.at(-1), /previous position no longer matches/);
+});
+
+test('native selections in redirected or unlisted tabs cannot update recent positions', async t => {
+  const f = await fixture(t), state = new Map(), h = harness(f, state, {notesFolder: f.notes});
+  const note = await h.open('2b.md');
+  await h.open('paper.pdf');
+  const before = structuredClone(state.get('mrw.recentNotes.v1'));
+  const outsideFile = path.join(f.outside, 'private.md');
+  await fs.writeFile(outsideFile, '# Private note');
+  await fs.unlink(f.file('2b.md'));
+  await fs.symlink(outsideFile, f.file('2b.md'));
+  const outside = await h.api.workspace.openTextDocument(uri(outsideFile));
+  let reads = 0;
+  for (const doc of [outside, note]) {
+    await h.focus(doc);
+    doc.getText = () => { reads++; return doc.text; };
+    h.selection(2, 6);
+  }
+  h.api.window.activeTextEditor = undefined;
+  h.setPickHook(() => undefined);
+  await h.commands.get('mrw.recentNotes')();
+  assert.equal(reads, 0);
+  assert.deepEqual(state.get('mrw.recentNotes.v1'), before);
+});
+
 test('only successful non-Markdown opens publish their displayed identity', async t => {
   const f = await fixture(t), h = harness(f); await h.folder(); const a = await h.open('1a.md');
   await h.follow(a, 'paper.pdf'); assert.equal(h.displayed.at(-1), f.file('paper.pdf'));

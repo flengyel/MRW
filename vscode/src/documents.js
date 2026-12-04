@@ -619,13 +619,25 @@ function createDocuments({ vscode, context, register, trackLocation, onMarkdown 
   register('mrw.chooseNotesFolder', chooseFolder);
   register('mrw.followDocumentLink', followAtCursor);
   register('mrw.showBacklinks', showBacklinks);
-  function rememberRecentPosition() {
-    void notes.rememberPosition(lastLocation).catch(error => vscode.window.showErrorMessage(`MRW: ${error.message}`));
+  function rememberRecentPosition(location = lastLocation) {
+    if (location) void notes.rememberPosition(location.uri, () => location)
+      .catch(error => vscode.window.showErrorMessage(`MRW: ${error.message}`));
   }
   const selectionChanged = vscode.window.onDidChangeTextEditorSelection?.(event => {
     const doc = event.textEditor?.document, range = event.selections?.[0];
-    if (!range || doc?.isClosed || doc?.uri.toString() !== last || !markdown(doc.uri.fsPath)) return;
-    lastLocation = snapshot(doc, doc.offsetAt(range.start), doc.offsetAt(range.end));
+    if (!range || !doc || doc.isClosed || doc.uri.scheme !== 'file' || !markdown(doc.uri.fsPath)) return;
+    const uri = doc.uri.toString();
+    const version = doc.version;
+    const readSelection = () => doc.isClosed || doc.version !== version ? undefined :
+      snapshot(doc, doc.offsetAt(range.start), doc.offsetAt(range.end));
+    if (uri !== last) {
+      if (event.textEditor === vscode.window.activeTextEditor) {
+        void notes.rememberPosition(uri, readSelection, {verifyEntry: true})
+          .catch(error => vscode.window.showErrorMessage(`MRW: ${error.message}`));
+      }
+      return;
+    }
+    lastLocation = readSelection();
     if (latestDisplay?.uri.toString() === last) latestDisplay.location = lastLocation;
     rememberRecentPosition();
     void persist().catch(error => vscode.window.showErrorMessage(`MRW: ${error.message}`));

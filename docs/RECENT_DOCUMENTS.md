@@ -4,8 +4,9 @@ Choose **Recent Documents…** beside Open Document. It reopens a recently read
 note or PDF without browsing its directory again. The list also appears in
 Reading and notes, the MRW Document menu and the Command Palette.
 
-1. Open a Markdown note through MRW. In **Edit Document Source**, select the
-   sentence where you left off, then open a related note or paper.
+1. Select the sentence where you left off in a Markdown editor. A note already
+   in Recent Documents keeps this selection when you switch back to its tab,
+   even after opening a different document through MRW.
 2. Choose **Recent Documents…**. Find the earlier note by its title, filename
    or the excerpt from your selection.
 3. Reopen it. MRW restores a matching selection in the Markdown editor.
