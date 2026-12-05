@@ -9,6 +9,8 @@ const SETUP = {
  ]},
  companions: {title: 'Companion settings', rows: [
   ['Obsidian note settings',null,null,'mrw.obsidian'], ['Citation processor settings',null,null,'mrw.citation'],
+  ['Book Sampler…','bookSampler'], ['Book Sampler setting',null,null,'mrw.bookSampler.enabled'],
+  ['Mathematics News…','mathematicsNews'], ['Mathematics News setting',null,null,'mrw.mathematicsNews.enabled'],
   ['Connect Zotero…','connectZotero'], ['Add source plugin…','addSourcePlugin'],
   ['Manage source plugins…','manageSourcePlugins'], ['Add Lean lesson pack…','addLeanLessonPack'],
   ['Manage Lean lesson packs…','manageLeanLessonPacks'], ['Build local justification checker','setupJustificationChecker'],
@@ -25,7 +27,7 @@ const SETUP = {
  ]},
 };
 const GROUPS={
- readingTools:[['Open document…','openDocument'],['New note in your authoring application…','newZettel'],['Recent documents…','recentNotes'],['Reopen document','reopenDocument'],['Examples…','openLearningMaterials'],['Show Contents','openReadingOutline'],['Show backlinks…','showBacklinks'],['Choose notes folder…','chooseNotesFolder']],
+ readingTools:[['Open document…','openDocument'],['New note in your authoring application…','newZettel'],['Recent documents…','recentNotes'],['Reopen document','reopenDocument'],['Examples…','openLearningMaterials'],['Outline a work…','outlineWork'],['Show Contents','openReadingOutline'],['Show backlinks…','showBacklinks'],['Choose notes folder…','chooseNotesFolder']],
  sourceTools:[
   ['Open Saved Source…','openOutline'],
   ['Retain Document as Source','createOutline'],

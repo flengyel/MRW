@@ -1,0 +1,16 @@
+\documentclass{article}
+\usepackage{amsmath,amsthm}
+\newtheorem{theorem}{Theorem}
+\begin{document}
+\section{Functions on quotient sets}
+
+\begin{theorem}[Factorization through a quotient]\label{thm:quotient-factor}
+Let $R$ be an equivalence relation on a set $A$, and let $q:A\to A/R$ be the quotient map.
+If $f:A\to Y$ is constant on each $R$-class, there is a unique function
+$\bar f:A/R\to Y$ such that $\bar f\circ q=f$.
+\end{theorem}
+\begin{proof}
+Set $\bar f([a])=f(a)$. The hypothesis gives independence of the representative.
+Surjectivity of $q$ gives uniqueness.
+\end{proof}
+\end{document}

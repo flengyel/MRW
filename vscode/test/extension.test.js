@@ -166,7 +166,7 @@ async function harness(root, state = new Map(), options = {}) {
     if (name === 'vscode') return api;
     if (name === './navigation') return navigation;
     if (name === './assistance') return require('../src/assistance');
-    if (['./companionTools','./inspection','./featureInspection'].includes(name)) return require('../src/'+name.slice(2));
+    if (['./companionTools','./inspection','./featureInspection','./readingOverview','./bookSampler','./mathNews'].includes(name)) return require('../src/'+name.slice(2));
     if (name === './notebookResults') return require('../src/notebookResults');
     if (name === './zotero') return require('../src/zotero');
     if (name === './workspaceSetup') return require('../src/workspaceSetup');

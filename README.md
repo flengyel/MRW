@@ -11,8 +11,8 @@
 
 MRW is an experimental VS Code extension for mathematical study and research. 
 
-[Download MRW 0.24.11 (VSIX)](https://github.com/flengyel/MRW/releases/download/v0.24.11/mrw-0.24.11.vsix)
-· [Release and checksums](https://github.com/flengyel/MRW/releases/tag/v0.24.11)
+[Download MRW 0.24.12 (VSIX)](https://github.com/flengyel/MRW/releases/download/v0.24.12/mrw-0.24.12.vsix)
+· [Release and checksums](https://github.com/flengyel/MRW/releases/tag/v0.24.12)
 · [Installation](docs/INSTALLATION.md) · [Guides](docs/README.md)
 
 The extension `flengyel.mrw` runs on Linux (locally, in WSL2, or over SSH).
@@ -39,7 +39,9 @@ It requires VS Code 1.95 or later and Python 3.11 or later.
 | Task | How to do it |
 | --- | --- |
 | Cite a passage | Use [**Import Source…**](docs/SOURCE_PLUGINS.md) for the Stacks Project, Kerodon, or the nLab. A link to a saved passage opens the cited revision. |
+| Find your way through a chapter | Use [**Outline a Work…**](docs/READING_OUTLINE_WORKFLOW.md#outline-a-book-chapter-or-paper) to put exact citations in an editable Markdown overview. Add passages from a second work to the same note. |
 | Trace a proof | Select a Markdown or LaTeX passage and run [**Generate Mathematical Atlas…**](docs/PROOF_STUDY_WORKFLOW.md#start-an-atlas-from-a-passage). Follow citations between results in **Proof map**, read statements and proofs in **Blueprint**, and edit hypotheses and conclusions in **Reading list**. |
+| Sample a statement or read a feed | Enable [**Book Sampler…** or **Mathematics News…**](docs/READING_COMPANIONS.md) for the workspace. Choose which works or feeds each companion reads. |
 | Review a question | Select a saved passage and run **Study Current Material**. Write a recall question and choose **Keep for spaced review**. **Resume Study** reopens the question and draft. [Spaced review](docs/ACTIVE_STUDY_WORKFLOW.md#review-and-effort) |
 | Examine a justification | In [**Justification…**](docs/JUSTIFICATION_WORKFLOW.md), **Explore Euclid’s lemma** compares a proof using Bézout’s identity with one using unique factorization. MRW’s Lean checker verifies derivations from admitted premises in a fragment of Artemov’s Justification Logic. |
 | Compare calculations | [**Retain Notebook Result…**](docs/NOTEBOOK_RESULTS.md) copies a saved `.ipynb` file, including its code and outputs. Open a copy and choose **Compare with another retained result**. |

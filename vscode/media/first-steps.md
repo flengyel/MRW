@@ -106,6 +106,26 @@ Ordinary navigation and Return leave both sidebars and editor groups under
 VS Code's layout control. New notes use the active preview group; already-open
 notes retain their group.
 
+## Outline a work
+
+From a saved Markdown or LaTeX file, run **Outline a Work…**. Choose **Book or
+paper overview**, **Chapter or section overview**, or **Proof or equation**.
+The first two put citations in an editable Markdown overview. Add to the same
+note when you want to connect passages from another work. Follow a citation
+from **Contents** and choose **Return to Document** to resume at its occurrence.
+Save the note to reopen it later. Earlier citations keep their captured text
+if the source changes. See the
+[reading guide](https://github.com/flengyel/MRW/blob/main/docs/READING_OUTLINE_WORKFLOW.md#outline-a-book-chapter-or-paper).
+
+## Sample books or read mathematics news
+
+**Book Sampler…** indexes definitions and theorems from books or chapters you
+select. Draw a statement by kind, open it in context, or insert its citation.
+For a PDF, supply the passage text, edition and page. **Mathematics News…**
+reads the feeds you add. Choose **Refresh Feeds** when you want new headlines.
+Both companions can be enabled separately. See the
+[companion guide](https://github.com/flengyel/MRW/blob/main/docs/READING_COMPANIONS.md).
+
 ## Follow another note or paper
 
 1. Run **Choose Notes Folder…** and select the folder containing the notes

@@ -185,6 +185,38 @@ Activation does not open a document automatically. Missing or redirected files
 still require a new choice; MRW does not guess a replacement by title or similar
 text. VS Code separately owns unsaved-buffer and window recovery.
 
+## Outline a book, chapter or paper
+
+Run **MRW: Outline a Work…** from a saved Markdown or LaTeX document.
+
+- **Book or paper overview** starts in the author's order. It links the opening
+  or purpose passage when found, the section headings, named statements and
+  examples, and passages under uses or applications headings. It includes
+  identified targets of explicit references within the text.
+- **Chapter or section overview** uses your selection or a heading you choose.
+  For a file larger than 2 MiB, select a chapter of at most 2 MiB from an
+  original of at most 16 MiB. The selection can be retained independently
+  with its original revision and line range.
+- **Proof or equation** opens the [Mathematical Atlas](PROOF_OUTLINES.md#generating-a-mathematical-atlas)
+  for the selection. This uses the existing graph tools.
+
+Save the generated Markdown overview or add to a Markdown note you already
+have open in the project or its selected notes folder. To put two works in one
+overview, open the relevant
+passage from the other work and choose the same note when outlining it. The
+overview holds at most 40 entries per pass. Outline a further chapter separately
+if you need more of the work.
+
+Choose a citation from **Contents**, or use **Follow Source or Passage Link at
+Cursor** from its Markdown. **Return to Document** returns to that occurrence.
+New captures can be added after the source changes. An earlier citation still
+opens its retained revision. Edit the Markdown to explain a construction, state
+why a hypothesis matters, give another route through the work or record your
+attribution. Running the command again adds material to the chosen note and
+leaves its earlier text in place. Headings locate passages. Mathematical
+explanations should cite the statement, example or calculation on which they
+depend. Use your own account where the source leaves a connection implicit.
+
 ## Front matter and Contents
 
 Contents parses CommonMark ATX/Setext headings, Markdown links and exact MRW

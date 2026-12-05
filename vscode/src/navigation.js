@@ -16,21 +16,22 @@ function matchesTextPosition(text, position) {
     digest(text) === position.revision;
 }
 
-async function sourceSnapshot(file) {
+async function sourceSnapshot(file, limit = MAX_SOURCE) {
   const canonical = await fs.realpath(file);
   const metadata = await fs.lstat(file);
   if (!metadata.isFile() || metadata.isSymbolicLink()) throw new Error('Select a regular non-symlink source file.');
   const handle = await fs.open(file, 'r');
   try {
-    if ((await handle.stat()).size > MAX_SOURCE) throw new Error('Source exceeds the 4 MiB navigation limit.');
-    const raw = Buffer.alloc(MAX_SOURCE + 1);
+    const message = 'Source exceeds the ' + limit / (1024 * 1024) + ' MiB navigation limit.';
+    if ((await handle.stat()).size > limit) throw new Error(message);
+    const raw = Buffer.alloc(limit + 1);
     let length = 0;
     while (length < raw.length) {
       const { bytesRead } = await handle.read(raw, length, raw.length - length, null);
       if (!bytesRead) break;
       length += bytesRead;
     }
-    if (length > MAX_SOURCE) throw new Error('Source exceeds the 4 MiB navigation limit.');
+    if (length > limit) throw new Error(message);
     const bytes = raw.subarray(0, length);
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     if (text.includes('\0')) throw new Error('Select ordinary UTF-8 text.');

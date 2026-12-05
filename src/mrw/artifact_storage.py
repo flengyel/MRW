@@ -25,9 +25,9 @@ from .workspace import strict_json
 LIMIT = 512 * 1024 * 1024
 MAX_FILES = 20000
 JSON_LIMIT = 32 * 1024 * 1024
-FAMILY = re.compile(r'(outlines|investigation|justification|correspondence)-[a-f0-9]{64}')
+FAMILY = re.compile(r'(outlines|investigation|justification|correspondence|books|feeds)-[a-f0-9]{64}')
 HEX = re.compile(r'[a-f0-9]{64}')
-WRITE = {'route_material_create', 'route_material_import', 'route_material_edit', 'route_material_write', 'route_material_accept', 'route_stage', 'route_run', 'outline_trash', 'outline_restore', 'outline_continue_note', 'outline_source_import', 'outline_create', 'outline_import_note', 'outline_mutate', 'outline_attach', 'outline_update_note', 'outline_stacks_import', 'outline_kerodon_import', 'outline_render_diagram',
+WRITE = {'route_material_create', 'route_material_import', 'route_material_edit', 'route_material_write', 'route_material_accept', 'route_stage', 'route_run', 'outline_trash', 'outline_restore', 'outline_continue_note', 'outline_source_import', 'outline_create', 'outline_capture_ranges', 'book_index', 'book_pdf_add', 'book_correct', 'feed_add', 'feed_replace', 'feed_remove', 'outline_import_note', 'outline_mutate', 'outline_attach', 'outline_update_note', 'outline_stacks_import', 'outline_kerodon_import', 'outline_render_diagram',
          'update_investigation', 'end_investigation', 'resume_investigation', 'send_assistance'} | CORRESPONDENCE_WRITES
 
 
@@ -91,6 +91,7 @@ def inventory(root, *, legacy=False):
                         len(parts) == 3 and parts[0].startswith('correspondence-') and
                         CORRESPONDENCE_FILE.fullmatch('/'.join(parts[1:]))
                     )
+                    owned = owned or (len(parts) == 2 and parts[0].startswith(('books-', 'feeds-')) and parts[1] == 'catalog.json')
                     if not owned: continue
                 st = regular(p)
                 raw = read_bounded(p, LIMIT, 'artifact payload')
@@ -384,6 +385,11 @@ class ArtifactStorage:
             from .route_materials import listing as materials_listing
             for _material in materials_listing(payload/('justification-'+key),root):pass
             validate_correspondence(payload/('correspondence-'+key), root)
+            from .reading_catalog import ReadingCatalog
+            from .book_sampler import validate_books
+            ReadingCatalog(str(payload/('books-'+key)), root, 'books', validate_books)
+            from .math_news import validate_feeds
+            ReadingCatalog(str(payload/('feeds-'+key)), root, 'feeds', validate_feeds)
             inv = InvestigationStore(str(payload/('investigation-'+key)), root)
             if inv.active:
                 checked_parent(inv.active)
@@ -408,6 +414,8 @@ class ArtifactStorage:
                 elif folder.name.startswith('correspondence-'):
                     paths = (file for file in folder.glob('*/*.json')
                              if CORRESPONDENCE_FILE.fullmatch(file.relative_to(folder).as_posix()))
+                elif folder.name.startswith(('books-', 'feeds-')):
+                    paths = [folder/'catalog.json']
                 else:
                     paths = [folder/'active.json']
                 for path in paths:
@@ -804,6 +812,8 @@ class ArtifactStorage:
                 original=b['projects'][root];value['project_root']=original
                 if 'store' in value:
                     family = ('outlines' if method.startswith('outline_')
+                              else 'books' if method.startswith('book_')
+                              else 'feeds' if method.startswith('feed_')
                               else 'justification' if method.startswith('route_')
                               else 'correspondence' if method.startswith('correspondence_')
                               else 'investigation')

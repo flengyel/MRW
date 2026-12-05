@@ -247,7 +247,7 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
       proofsHidden: context.workspaceState.get('mrw.readerProofsHidden.v1', false) === true,
       diagramAppearance: context.workspaceState.get('mrw.diagramAppearance.v2', 'theme'),
       orgCapture: !!citationConfig.get('orgCaptureTemplate', ''),
-      returnDestination: readingDestination?.(c.returnContext?.location || null),
+      returnDestination: c.returnContext?.destination || readingDestination?.(c.returnContext?.location || null),
       reference: c.reference, readingFocus: c.readingFocus, continuations: c.notes?.continuations || [], continuationErrors: await availability(vscode,c.notes?.continuations || []), notes: c.notes?.links || [], noteTargets: c.notes?.targets || {}, noteError: c.noteError, writesBlocked: blockedStores.has(c.store) });
     changed.fire();
     return result;
@@ -405,7 +405,10 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
         } else if (value.type === 'source') await openDocument(c);
         else if (value.type === 'study_current') { const ref=await bridge(request(c,'outline_reference',{region:c.selected||null})); await vscode.commands.executeCommand('mrw.studyCurrent',{reference:ref.reference}); }
         else if (value.type === 'proof_study') await vscode.commands.executeCommand('mrw.prepareProofStudy');
-        else if (value.type === 'reading_return') await vscode.commands.executeCommand('mrw.returnToReadingOutline', { retained: true, location: c.returnContext?.location || null });
+        else if (value.type === 'reading_return') {
+          if (c.returnContext?.open) await c.returnContext.open();
+          else await vscode.commands.executeCommand('mrw.returnToReadingOutline', { retained: true, location: c.returnContext?.location || null });
+        }
         else if (value.type === 'artifact') await openDocument(c, value.artifact);
         else if (value.type === 'compare_lean' && compareWithLean) {
           const read = (method, extra) => bridge(request(c, method, extra));
@@ -1172,14 +1175,14 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
   rows.followReference = followReference;
   rows.updateReturnDestinations = () => {
     for (const controller of panels.values()) void controller.panel.webview.postMessage({ type: 'return_destination',
-      destination: readingDestination?.(controller.returnContext?.location || null) });
+      destination: controller.returnContext?.destination || readingDestination?.(controller.returnContext?.location || null) });
   };
   rows.readPinned = (reference, root) => bridge({ method: 'outline_follow_reference',
     store: path.join(context.storageUri.fsPath, `outlines-${digest(root)}`), project_root: root, reference });
-  rows.followPinned = (reference, root) => locked(async () => {
+  rows.followPinned = (reference, root, returnContext) => locked(async () => {
     const store = path.join(context.storageUri.fsPath, `outlines-${digest(root)}`);
     const result = await bridge({ method: 'outline_follow_reference', store, project_root: root, reference });
-    const c = await display(result, store, root, result.reference, { reading: true });
+    const c = await display(result, store, root, result.reference, { reading: true, returnContext });
     if (result.document && result.reference.status !== 'unchanged') await openDocument(c, null, result.document);
     return result.reference;
   });

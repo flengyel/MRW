@@ -13,6 +13,9 @@ theorem can be used while inspection of its proof is deferred.
 
 ## Generating a mathematical atlas
 
+For a book or chapter, begin with [Outline a Work…](READING_OUTLINE_WORKFLOW.md#outline-a-book-chapter-or-paper).
+Use **Proof or equation** there to enter the atlas for the selected text.
+
 Use [Start an atlas from a passage](PROOF_STUDY_WORKFLOW.md#start-an-atlas-from-a-passage)
 for the component **Proof map**, passage-level **Blueprint**, and editable
 **Reading list**. The design below also covers later Lean and multi-component

@@ -115,7 +115,22 @@ def _dispatch(request):
         'outline_source_import': ({'store','project_root','ticket','section'},set()),
         'outline_source_reference': ({'store','project_root','id','revision','tag'},set()),
         'outline_source_reparse': ({'store','project_root','id','revision'},set()),
+        'feed_fetch': ({'url'}, set()),
+        'feed_list': ({'store', 'project_root'}, set()),
+        'feed_add': ({'store', 'project_root', 'url'}, set()),
+        'feed_items': ({'store', 'project_root', 'id'}, set()),
+        'feed_replace': ({'store', 'project_root', 'id', 'previous', 'xml'}, set()),
+        'feed_remove': ({'store', 'project_root', 'id'}, set()),
+        'book_index': ({'store', 'project_root', 'path', 'source_revision', 'selection', 'title', 'edition', 'entries'}, set()),
+        'book_list': ({'store', 'project_root'}, set()),
+        'book_entries': ({'store', 'project_root', 'book'}, set()),
+        'book_draw': ({'store', 'project_root', 'books', 'kind'}, set()),
+        'book_entry': ({'store', 'project_root', 'book', 'id'}, set()),
+        'book_open_pdf': ({'store', 'project_root', 'book', 'id'}, set()),
+        'book_pdf_add': ({'store', 'project_root', 'path', 'title', 'edition', 'page', 'label', 'kind', 'statement'}, set()),
+        'book_correct': ({'store', 'project_root', 'book', 'id', 'entry_revision', 'kind', 'boundary'}, set()),
         'outline_list': ({'store', 'project_root'}, set()),
+        'outline_capture_ranges': ({'store', 'project_root', 'path', 'source_revision', 'selection', 'title', 'passages'}, set()),
         'outline_create': ({'store', 'project_root', 'path', 'source_revision'}, set()),
         'outline_import_note': ({'store', 'project_root', 'path', 'source_revision'}, {'bundle'}),
         'outline_trash_list': ({'store', 'project_root'}, set()),
@@ -219,6 +234,18 @@ def _dispatch(request):
         svg, _ = compile_tikz(request['code'])
         return {name: 'data:image/svg+xml;base64,' + base64.b64encode(raw).decode('ascii')
                 for name, raw in (('light', svg), ('dark', dark_view(svg)))}
+    if method == 'feed_fetch':
+        from .math_news import fetch_feed
+        return fetch_feed(request)
+    if method.startswith('feed_'):
+        from .math_news import feed_action
+        return feed_action(request)
+    if method.startswith('book_'):
+        from .book_sampler import book_action
+        return book_action(request)
+    if method == 'outline_capture_ranges':
+        from .reading_captures import capture_action
+        return capture_action(request)
     if method.startswith('outline_'):
         return outline_action(request)
     if method in ('investigation_parent', 'investigation_state', 'resume_investigation',

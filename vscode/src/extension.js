@@ -326,6 +326,11 @@ function activate(nativeContext) {
     returnToDocument:location=>vscode.commands.executeCommand('mrw.returnToReadingOutline',{retained:true,location})});
   const openProofGraph = registerProofGraph({ vscode, context, register, bridge: rawBridge, projectRoot, choosePath, show,
     askProof: assistanceRows.askProof, followPinned: outlineRows.followPinned, readPinned: outlineRows.readPinned, recorder, onMaterial });
+  const { checkFile } = readingController;
+  require('./readingOverview').registerReadingOverview({ vscode, context, register, bridge, projectRoot, checkFile });
+  require('./bookSampler').registerBookSampler({ vscode, context, register, bridge, projectRoot, checkFile,
+    followPinned: outlineRows.followPinned, openDocument: readingController.openLinkedDocument });
+  require('./mathNews').registerMathNews({ vscode, context, register, bridge, acquire: rawBridge, projectRoot, checkFile });
   atlasController = registerAtlas({ vscode, context, register, bridge: rawBridge, projectRoot, choosePath,
     openProofGraph, readPassage: outlineRows.studyPassage, compareWithLean: correspondence.begin });
   artifactStorage.registerCommands({ register, clients: artifactClients, projectRoot, changed });

@@ -5,9 +5,9 @@ MRW keeps the exact passages and saved results used in an argument. Its
 justification engine shows which conclusions depend on premises the reader
 has admitted. [Mathematics in ordinary notes](../docs/MATHEMATICS_WITH_NOTES.md)
 
-**Latest published release — MRW 0.24.11**
-[Download the VSIX](https://github.com/flengyel/MRW/releases/download/v0.24.11/mrw-0.24.11.vsix)
-· [Release and checksums](https://github.com/flengyel/MRW/releases/tag/v0.24.11)
+**Latest published release — MRW 0.24.12**
+[Download the VSIX](https://github.com/flengyel/MRW/releases/download/v0.24.12/mrw-0.24.12.vsix)
+· [Release and checksums](https://github.com/flengyel/MRW/releases/tag/v0.24.12)
 · [Installation](../docs/INSTALLATION.md).
 The extension ID is `flengyel.mrw`. GitHub updates require installing a newer
 VSIX; there is no Marketplace listing. MRW remains experimental.
@@ -42,6 +42,12 @@ Contents reflects unsaved Markdown text. VS Code owns editing and buffer
 recovery. PDF text extraction, PDF Contents, page restoration and preview scroll
 restoration are outside MRW's current capabilities.
 [Navigation and Return](../docs/READING_OUTLINE_WORKFLOW.md).
+
+**Outline a Work…** builds an editable Markdown overview from a book, chapter
+or paper and opens the Mathematical Atlas for a selected proof or equation.
+The optional **Book Sampler…** draws definitions and theorems from selected works.
+**Mathematics News…** reads the RSS and Atom feeds you add.
+[Reading companions](../docs/READING_COMPANIONS.md).
 
 ### Notes while reading
 
@@ -119,21 +125,21 @@ store and a trusted file workspace.
 
 ## Package and install a VSIX
 
-Install `mrw-0.24.11.vsix` with **Extensions: Install from VSIX…** in the intended
+Install `mrw-0.24.12.vsix` with **Extensions: Install from VSIX…** in the intended
 workspace host. The recommended optional companion is
-[MRW Diagnostics 0.1.2](https://github.com/flengyel/MRW/releases/download/v0.24.11/mrw-diagnostics-0.1.2.vsix).
+[MRW Diagnostics 0.1.2](https://github.com/flengyel/MRW/releases/download/v0.24.12/mrw-diagnostics-0.1.2.vsix).
 Its weekly reports are opt-in. Save work before a requested reload and retain
 workspace storage when upgrading.
 
-To build MRW 0.24.11 and Diagnostics 0.1.2 from the repository root, use
+To build MRW 0.24.12 and Diagnostics 0.1.2 from the repository root, use
 Python 3.11+, Linux Node.js 22+ and npm:
 
 ```sh
 npm ci --prefix vscode --ignore-scripts
 TZ=UTC SOURCE_DATE_EPOCH=1792094267 npm run package --prefix vscode
-npm run verify-vsix --prefix vscode -- mrw-0.24.11.vsix
+npm run verify-vsix --prefix vscode -- mrw-0.24.12.vsix
 npm run package --prefix diagnostics
-sha256sum vscode/mrw-0.24.11.vsix diagnostics/mrw-diagnostics-0.1.2.vsix
+sha256sum vscode/mrw-0.24.12.vsix diagnostics/mrw-diagnostics-0.1.2.vsix
 ```
 
 Packaging bundles the Python core and pinned Lean source assets, not a compiled

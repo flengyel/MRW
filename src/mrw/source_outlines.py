@@ -78,12 +78,12 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
-def ordinary_source(path, expected):
+def ordinary_source(path, expected, *, limit=MAX_SOURCE):
     path = local_path(path)
     if path.suffix.lower() not in TEXT_FORMATS:
         raise ValueError('Saved sources support saved UTF-8 .txt, .md, .tex, .rst, .org and .lean text. '
                          'PDF regions, OCR, notebooks and binary formats are unsupported.')
-    source = SourceDocument.from_bytes(path, read_bounded(path, MAX_SOURCE, 'outline source'))
+    source = SourceDocument.from_bytes(path, read_bounded(path, limit, 'outline source'))
     if '\0' in source.text:
         raise ValueError('Saved sources require ordinary UTF-8 text without NUL')
     if source.revision != revision(expected):
@@ -239,7 +239,8 @@ def validate_state(value, root, identifier):
     names = {'schema', 'version', 'id', 'project_root', 'created_at', 'source',
              'regions', 'contexts', 'annotations', 'artifacts'}
     imported = isinstance(value, dict) and value.get('version') == 2
-    fields(value, names | ({'acquisition'} if imported else set()), 'source outline')
+    has_capture = isinstance(value, dict) and 'capture' in value
+    fields(value, names | ({'acquisition'} if imported else set()) | ({'capture'} if has_capture else set()), 'source outline')
     if (value['schema'] != SCHEMA or type(value['version']) is not int or value['version'] not in (1, 2)
             or value['id'] != identifier or value['project_root'] != str(root)):
         raise ValueError('Saved source schema, project or identity differs')
@@ -248,9 +249,30 @@ def validate_state(value, root, identifier):
     s = value['source']
     fields(s, {'path', 'revision', 'bibliography', 'authorship'}, 'retained source identity')
     local_path(s['path']); revision(s['revision'])
+    fields(s['bibliography'], BIBLIOGRAPHY, 'bibliographic description')
+    if has_capture:
+        capture = value['capture']
+        fields(capture, {'kind', 'original', 'span'}, 'reading capture')
+        revision(capture['original'])
+        if imported or capture['kind'] not in ('excerpt', 'transcription'):
+            raise ValueError('Invalid reading capture')
+        if capture['kind'] == 'transcription':
+            if capture['span'] is not None or Path(s['path']).suffix.lower() != '.pdf':
+                raise ValueError('A PDF transcription requires a page locator')
+            if not s['bibliography'].get('locator'):
+                raise ValueError('A PDF transcription requires a page locator')
+        else:
+            window = capture['span']
+            fields(window, SPAN_FIELDS, 'original chapter range')
+            if window['source_revision'] != capture['original'] or any(
+                    type(window[key]) is not int or window[key] < (1 if key.endswith('line') else 0)
+                    for key in SPAN_FIELDS - {'source_revision'}):
+                raise ValueError('Invalid original chapter range')
+            if (window['start_line'], window['start_col']) >= (window['end_line'], window['end_col']):
+                raise ValueError('Invalid original chapter range')
+
     if s['authorship'] not in ('unknown', 'human', 'ai_generated', 'ai_assisted'):
         raise ValueError('Unknown source authorship description')
-    fields(s['bibliography'], BIBLIOGRAPHY, 'bibliographic description')
     for key, val in s['bibliography'].items():
         text(val, key, 4096, optional=True)
     ids = set()
@@ -430,10 +452,23 @@ class OutlineStore:
             source = None
             value['retained_error'] = str(exc)
         try:
-            current = ordinary_source(value['source']['path'], value['source']['revision'])
-            if str(current.path) != value['source']['path']:
-                raise ValueError('Source path was redirected')
-            value['source_status'] = 'unchanged'
+            capture = value.get('capture')
+            if capture and capture['kind'] == 'transcription':
+                value['source_status'] = 'reader transcription'
+            elif capture:
+                from .reading_captures import MAX_WORK
+                current = ordinary_source(value['source']['path'], capture['original'], limit=MAX_WORK)
+                if str(current.path) != value['source']['path']:
+                    raise ValueError('Source path was redirected')
+                excerpt = span_text(current, capture['span'], MAX_SOURCE)
+                if sha256(excerpt.encode()).hexdigest() != value['source']['revision']:
+                    raise ValueError('Original chapter no longer matches')
+                value['source_status'] = 'unchanged'
+            else:
+                current = ordinary_source(value['source']['path'], value['source']['revision'])
+                if str(current.path) != value['source']['path']:
+                    raise ValueError('Source path was redirected')
+                value['source_status'] = 'unchanged'
         except FileNotFoundError:
             value['source_status'] = 'missing'
         except (OSError, ValueError):
