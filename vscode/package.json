@@ -900,7 +900,7 @@
         },
         {
           "command": "mrw.createOutline",
-          "when": "editorHasSelection && (resourceScheme == file || resourceScheme == mrw-record)",
+          "when": "editorHasSelection && resourceScheme =~ /^(file|vscode-remote)$/",
           "group": "mrw-outline"
         },
         {

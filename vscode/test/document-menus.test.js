@@ -64,6 +64,14 @@ test('Return and companion commands have the same scope in the Document menu and
     'resourceScheme == mrw-atlas-source');
 });
 
+test('the editor menu offers source retention for original files and passage capture for retained text', () => {
+  const original = c.menus['editor/context'].find(item => item.command === 'mrw.createOutline');
+  const passage = c.menus['editor/context'].find(item => item.command === 'mrw.addOutlineRegion');
+  assert.equal(original.when, 'editorHasSelection && resourceScheme =~ /^(file|vscode-remote)$/');
+  assert.equal(passage.when, 'editorHasSelection && (resourceScheme == file || resourceScheme == mrw-record)');
+  assert.equal(passage.group, original.group);
+});
+
 test('Sources and references groups the existing commands for citing a passage', () => {
   const { sourceTools } = require('../src/companionTools').GROUPS;
   const commands = ['createOutline', 'insertOutlineReference', 'followOutlineReference'];

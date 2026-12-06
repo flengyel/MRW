@@ -111,10 +111,12 @@ notes retain their group.
 From a saved Markdown or LaTeX file, run **Outline a Work…**. Choose **Book or
 paper overview**, **Chapter or section overview**, or **Proof or equation**.
 The first two put citations in an editable Markdown overview. Add to the same
-note when you want to connect passages from another work. Follow a citation
-from **Contents** and choose **Return to Document** to resume at its occurrence.
-Save the note to reopen it later. Earlier citations keep their captured text
-if the source changes. See the
+note when you want to connect passages from another work. Follow a heading
+link from **Contents**. Select the statement in the retained text, then
+right-click **Add Selected Passage**. Use **Return to Document**, then
+**Edit Document Source** and **Insert Source or Passage Link…** to cite the
+recently retained passage. Save the note. Earlier citations keep their
+captured text if the source changes. See the
 [reading guide](https://github.com/flengyel/MRW/blob/main/docs/READING_OUTLINE_WORKFLOW.md#outline-a-book-chapter-or-paper).
 
 ## Sample books or read mathematics news
