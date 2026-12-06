@@ -207,15 +207,19 @@ passage from the other work and choose the same note when outlining it. The
 overview holds at most 40 entries per pass. Outline a further chapter separately
 if you need more of the work.
 
-Choose a citation from **Contents**, or use **Follow Source or Passage Link at
-Cursor** from its Markdown. **Return to Document** returns to that occurrence.
-New captures can be added after the source changes. An earlier citation still
-opens its retained revision. Edit the Markdown to explain a construction, state
-why a hypothesis matters, give another route through the work or record your
-attribution. Running the command again adds material to the chosen note and
-leaves its earlier text in place. Headings locate passages. Mathematical
-explanations should cite the statement, example or calculation on which they
-depend. Use your own account where the source leaves a connection implicit.
+Follow **Section heading** under the author's heading in **Contents**, or use
+**Follow Source or Passage Link at Cursor** in the overview's Markdown. In the
+retained text, select the statement you want to cite and right-click
+**Add Selected Passage**. **Return to Document** takes you back to the heading
+link in the overview. Use **Edit Document Source** to edit the note, then choose
+**Insert Source or Passage Link…** and pick the recently retained passage.
+
+Edit the overview to explain a construction, state why a hypothesis matters or
+give another route through the work. An earlier citation opens its retained
+revision after the original changes. To add material from the current version,
+open the original. In **Chapter or section overview**, choose its heading or
+select a paragraph before running the command. Appending to the note preserves
+the text already there.
 
 ## Front matter and Contents
 
