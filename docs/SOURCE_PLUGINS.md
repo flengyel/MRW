@@ -9,10 +9,11 @@ The optional [diagnostics companion](DIAGNOSTICS_PLUGIN.md) uses a separate
 bounded inspection interface.
 API 1 below does not grant access to maintenance, scheduling or storage repair.
 
-**Import Source…** lists enabled sources. Stacks Project and Kerodon retain their
-direct Commands buttons. nLab is a built-in named-page adapter. **Add Source
-Plugin…** registers either a local JSON profile or an explicitly selected
-installed Python adapter. No window reload or VSIX rebuild is required.
+**Import Source…** lists enabled sources. **Sources and References…** also
+offers direct commands for Stacks Project, Kerodon and nLab.
+Use [**Import nLab Page…**](NLAB_WORKFLOW.md) to select a page or section.
+**Add Source Plugin…** registers a local JSON profile or a selected installed
+Python adapter. No window reload or VSIX rebuild is required.
 **Manage Source Plugins…** enables, disables or removes registrations.
 
 A profile is data selecting an installed parser family. An adapter is trusted

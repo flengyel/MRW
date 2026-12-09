@@ -562,8 +562,9 @@ explicitly before closing the reader.
 
 ## Import another source
 
-**Import Source…** lists enabled source plugins. Choose **nLab**, paste a page
-URL, and select Whole page or a heading with its subsections. A supplied heading
+In **Sources and References…**, choose **Import nLab Page…**, paste a page URL,
+and select Whole page or a heading with its subsections. **Import Source…** lists
+all enabled source plugins. A supplied heading
 fragment preselects its section; an unknown heading reports an error. Read the
 revision/hash and destination before importing. Saved text supports MathML and
 inline SVG; unsupported media is marked where it occurs. nLab blocks embedded

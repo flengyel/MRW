@@ -2534,7 +2534,7 @@ test('Contents rejects a PDF picker result before any host text read', async t =
 test('Kerodon import confirms a source-qualified page snapshot and reopens its exact reader offline', async t => {
   const root=await temporary(t),h=await harness(root);
   h.setService((extension,executable,request,options)=>runBridge(extension,executable,request,{...options,
-    spawn:(command,args,settings)=>require('node:child_process').spawn(command,[args[0],path.join(extension,'test/kerodon_bridge.py')],settings)}));
+    spawn:(command,args,settings)=>require('node:child_process').spawn(command,[args[0],path.join(extension,'test/published_source_bridge.py')],settings)}));
   h.inputs.push('kerodon:0004');h.endings.push('Import section');
   const result=await h.commands.get('mrw.importKerodonSection')();assert.ok(result,h.errors.join('\n'));
   const pub=result.outline.published;assert.equal(pub.qualified_tag,'kerodon:0004');assert.equal(pub.authors,'Jacob Lurie');assert.equal(pub.commit,null);
@@ -2551,14 +2551,62 @@ test('Kerodon import confirms a source-qualified page snapshot and reopens its e
 });
 
 
+test('Import nLab Page carries the chosen heading and unchanged retained revision through the reader', async t => {
+  const root = await temporary(t);
+  const h = await harness(root);
+  h.setService((extension, executable, request, options) => runBridge(extension, executable, request, {
+    ...options,
+    spawn: (command, args, settings) => require('node:child_process').spawn(command,
+      [args[0], path.join(extension, 'test/published_source_bridge.py')], settings),
+  }));
+  const invoke = h.commands.get('mrw.importNlabPage');
+  const url = 'https://ncatlab.org/nlab/show/adjoint+functor#Definition';
+
+  let prompt;
+  h.api.window.showInputBox = async options => { prompt = options; };
+  await invoke();
+  assert.equal(prompt.title, 'Import nLab');
+  assert.equal(prompt.value, '');
+  assert.equal(h.requests.some(r => r.method === 'outline_source_prepare' || r.method === 'outline_source_import'), false);
+
+  h.api.window.showInputBox = async () => url;
+  const headings = [];
+  h.api.window.showQuickPick = async choices => {
+    headings.push(choices.map(c => c.label));
+    return choices[0];
+  };
+  h.endings.push('Import source');
+  const result = await invoke();
+  assert.deepEqual(h.errors, []);
+  assert.ok(result);
+  assert.equal(headings.length, 1);
+  assert.match(headings[0][0], /^Definition/);
+  assert.ok(headings[0].includes('Whole page'));
+  assert.deepEqual(h.requests.filter(r => r.method === 'outline_source_prepare').map(r => [r.source_id, r.input]),
+    [['nlab', url]]);
+
+  const published = result.outline.published;
+  assert.equal(published.qualified_tag, 'nlab:adjoint%20functor');
+  assert.equal(published.authors, 'nLab contributors');
+  assert.deepEqual(result.outline.regions.map(r => r.title), ['Definition α😀', 'Diagram']);
+  const again = await harness(root);
+  await again.commands.get('mrw.openOutline')();
+  assert.deepEqual(again.errors, []);
+  assert.equal(again.requests.some(r => r.method === 'outline_source_prepare'), false);
+  const restored = again.panels[0].webview.messages.findLast(m => m.type === 'outline').model.outline;
+  assert.deepEqual(restored.source, result.outline.source);
+  assert.equal(restored.published.qualified_tag, 'nlab:adjoint%20functor');
+});
+
 test('import completion notifications do not hold the reader lock or block Return and refresh', async t => {
   for (const source of ['stacks', 'kerodon']) await t.test(source, async t => {
     const root = await temporary(t, true), file = path.join(root, 'overview.md');
     await fs.writeFile(file, '# Existing document\n\n## Question\n');
     const h = await harness(root, new Map([['mrw.readingOutline.v1', { uri: uri(file).toString() }]]));
+    const script = source === 'stacks' ? 'stacks_bridge.py' : 'published_source_bridge.py';
     h.setService((extension, executable, request, options) => runBridge(extension, executable, request, {
       ...options, spawn: (command, args, settings) => require('node:child_process').spawn(command,
-        [args[0], path.join(extension, `test/${source}_bridge.py`)], settings),
+        [args[0], path.join(extension, 'test', script)], settings),
     }));
     const notifications = []; let notificationShown=()=>{};
     h.api.window.showInformationMessage = () => new Promise(resolve => { notifications.push(resolve); notificationShown(); });

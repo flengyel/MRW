@@ -586,6 +586,12 @@
         "enablement": "!mrw.outlineBusy"
       },
       {
+        "command": "mrw.importNlabPage",
+        "title": "Import nLab Page…",
+        "category": "MRW",
+        "enablement": "!mrw.outlineBusy"
+      },
+      {
         "command": "mrw.importSource",
         "title": "Import Source…",
         "category": "MRW"

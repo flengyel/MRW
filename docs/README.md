@@ -22,7 +22,8 @@ The installed **MRW: Open Tutorial** command describes the active extension buil
 | Find Zotero references, insert citations and retain attachments | [Zotero](ZOTERO_WORKFLOW.md) |
 | Connect and inspect shared usage history | [Usage history](USAGE_HISTORY.md) |
 | Render TikZ in notes or reader annotations | [TikZ diagrams](TIKZ_WORKFLOW.md) |
-| Retain a Stacks Project or Kerodon section | [Published sources](STACKS_WORKFLOW.md) |
+| Retain a Stacks Project or Kerodon section | [Published sections](STACKS_WORKFLOW.md) |
+| Retain an nLab page or heading | [nLab](NLAB_WORKFLOW.md) |
 | Distinguish a source item, its revision and a quoted passage | [Source identifiers](SOURCE_IDENTIFIERS.md) |
 | Ask about a passage using Codex or MRW's separate API connector | [AI assistance](READER_AI_WORKFLOW.md) |
 | Understand a claim's grounds, assumptions and checked inference steps | [Justification Logic: purpose, example and current tools](JUSTIFICATION_WORKFLOW.md) |

@@ -861,7 +861,13 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
     let prepared;
     if(reparse)prepared=await bridge(request(reparse,'outline_source_reparse'));
     else {
-      const input=await vscode.window.showInputBox({title:'Import '+selected.name,prompt:'Source-qualified identifier or canonical HTTPS page URL. Acquires a retained revision.',value:shortcut?.value||'',ignoreFocusOut:true});
+      const input = await vscode.window.showInputBox({
+        title: 'Import ' + selected.name,
+        prompt: 'Enter a source-qualified identifier or the canonical HTTPS page URL.',
+        value: shortcut?.value || '',
+        placeHolder: shortcut?.example,
+        ignoreFocusOut: true,
+      });
       if(input===undefined)return;
       const download=()=>bridge({method:'outline_source_prepare',store,project_root:root,source_id:selected.sourceId,input},{timeout:120000});
       prepared=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:'Obtaining '+selected.name+' source',cancellable:false},download);
@@ -887,6 +893,10 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
   }
   register('mrw.importStacksSection',()=>locked(()=>importSource({sourceId:'stacks-project',value:'stacks-project:08ZD'})));
   register('mrw.importKerodonSection',()=>locked(()=>importSource({sourceId:'kerodon',value:'kerodon:0004'})));
+  register('mrw.importNlabPage', () => locked(() => importSource({
+    sourceId: 'nlab',
+    example: 'https://ncatlab.org/nlab/show/adjoint+functor',
+  })));
   register('mrw.importSource',()=>locked(()=>importSource()));
   register('mrw.reparseSource',()=>locked(()=>importSource({sourceId:current().result.outline.published?.source_id},current())));
   register('mrw.importObsidianNote', () => locked(async () => {
@@ -1084,7 +1094,7 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
     ['Follow document link', 'mrw.followDocumentLink'], ['Show backlinks…', 'mrw.showBacklinks'], ['Reopen document', 'mrw.reopenDocument'], ['Show contents', 'mrw.openReadingOutline'],
     ['Open tutorial', 'mrw.openTutorial'],
     ['Return to document', 'mrw.returnToReadingOutline'], ['Import Stacks Project section…', 'mrw.importStacksSection'], ['Import Kerodon section…', 'mrw.importKerodonSection'],
-    ['Import source…','mrw.importSource'], ['Add source plugin…','mrw.addSourcePlugin'], ['Manage source plugins…','mrw.manageSourcePlugins'], ['Reparse saved source…','mrw.reparseSource'],
+    ['Import nLab page…', 'mrw.importNlabPage'], ['Import source…','mrw.importSource'], ['Add source plugin…','mrw.addSourcePlugin'], ['Manage source plugins…','mrw.manageSourcePlugins'], ['Reparse saved source…','mrw.reparseSource'],
     ['Import Markdown text…', 'mrw.importObsidianNote'],
     ['Retain document as source', 'mrw.createOutline'], ['Open saved source…', 'mrw.openOutline'],
     ['Copy source or passage link…', 'mrw.copyOutlineLink'], ['Open link from clipboard', 'mrw.openLinkFromClipboard'],

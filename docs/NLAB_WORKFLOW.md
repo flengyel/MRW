@@ -1,7 +1,8 @@
 # Reading nLab in MRW
 
-Choose **Import Source… → nLab** and enter a page URL, for example
-`https://ncatlab.org/nlab/show/adjoint+functor`. Choose **Whole page** or a heading
+Open **Sources and References… → Import nLab Page…** and enter a page URL, for
+example `https://ncatlab.org/nlab/show/adjoint+functor`. You can also select nLab
+in **Import Source…**. Choose **Whole page** or a heading
 with its subsections. A valid heading fragment preselects that section; a missing
 or unsupported fragment reports an error. The preview identifies the hash,
 revision evidence, attribution, destination and producing plugin.
