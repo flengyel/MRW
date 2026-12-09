@@ -4,7 +4,7 @@ const { randomBytes } = require('node:crypto');
 const { detailPage, handoffEntries, overviewComponents, ownerOf } = require('./atlasModel');
 const { componentTitle, isTexAtlas, visibleAtlasEntries } = require('./atlasDiagram');
 const { diagramHtml, diagramStyles, diagramScript, diagramPositionStyles } = require('./atlasDiagramView');
-const { atlasDisplayEntries } = require('./atlasText');
+const { atlasDisplayEntries, isAtlasNoteReference } = require('./atlasText');
 const { escape, excerpt, preview, texPreviewContext } = require('./atlasPreview');
 
 const READING_PREVIEW_LIMIT = 4096;
@@ -20,7 +20,7 @@ function button(label, type, data = {}, id) {
   return `<button type="button" data-type="${type}"${attributes}${id ? ` id="${escape(id)}"` : ''}>${escape(label)}</button>`;
 }
 
-function indices(atlas) {
+function indices(atlas, readOnly) {
   const entries = new Map(atlasDisplayEntries(atlas).map(entry => [entry.id, entry]));
   const components = new Map(atlas.components.map(component => [component.id, component]));
   const incoming = new Map(), outgoing = new Map();
@@ -45,7 +45,7 @@ function indices(atlas) {
       if (number) tex.references.set(reference.label, { number, kind: target.kind, entry: target.id });
     }
   }
-  return { entries, components, incoming, outgoing, lineStarts, paragraphBreaks, tex };
+  return { entries, components, incoming, outgoing, lineStarts, paragraphBreaks, tex, source: atlas.source, readOnly };
 }
 
 function exactPreview(text, span, language, limit = READING_PREVIEW_LIMIT, tex) {
@@ -162,16 +162,19 @@ function rangeLabel(span, lineStarts) {
 function referenceList(references, atlasIndex) {
   if (!references?.length) return '';
   return `<ul class="references">${references.map(reference => {
+    const linkedNote = isAtlasNoteReference(atlasIndex.source, reference);
     const status = {
       resolved: 'Explicit reference',
       missing: 'Reference target missing',
       ambiguous: 'Reference has multiple targets',
-      external: 'External reference',
+      external: linkedNote ? reference.retainedPassage ? 'Retained note passage' : 'Linked Markdown note' : 'External reference',
     }[reference.status];
     const target = atlasIndex.entries.get(reference.target);
     return `<li><span>${status}</span> <code>${escape(reference.label)}</code>
       <span class="muted">${rangeLabel(reference, atlasIndex.lineStarts)}</span>
-      ${button('Open occurrence', 'openSource', { reference: reference.id, 'return-entry': reference.owner })}
+      ${button('Open occurrence', 'openSource', { reference: reference.id, 'return-entry': reference.owner }, 'citation-' + reference.id)}
+      ${linkedNote && !atlasIndex.readOnly ? button(reference.retainedPassage ? 'Open retained passage' : 'Open linked note',
+        'openCitation', { reference: reference.id }) : ''}
       ${target ? `<div class="toolbar">${button('Open cited statement', 'openSource', { entry: target.id,
         part: target.statement ? 'statement' : 'entry', 'return-entry': reference.owner })}
         <span class="muted">${rangeLabel(target.statement || target, atlasIndex.lineStarts)}</span>
@@ -511,7 +514,7 @@ const styles = `
 
 function atlasHtml(_webview, atlas, options = {}) {
   const nonce = randomBytes(24).toString('base64');
-  const atlasIndex = indices(atlas);
+  const atlasIndex = indices(atlas, options.readOnly);
   const { selection } = atlas.extraction;
   const origin = atlas.source.text.slice(0, selection.start).split(/\r\n|\r|\n/).length;
   const limit = atlas.source.text.slice(0, selection.end).split(/\r\n|\r|\n/).length;

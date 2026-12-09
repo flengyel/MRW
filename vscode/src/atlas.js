@@ -6,9 +6,9 @@ const { randomUUID } = require('node:crypto');
 const { digest, sourceSnapshot } = require('./navigation');
 const { within } = require('./proofGraph');
 const { studyPassages, sources, handoff, readProposal, bindProposal } = require('./proofStudy');
-const { extractAtlasText } = require('./atlasText');
+const { extractAtlasText, isAtlasNoteReference, atlasNoteLink } = require('./atlasText');
 const { readAtlasAux } = require('./atlasAux');
-const { DETAIL_LIMIT, createAtlas, validateAtlas, editAtlas, evidenceSpan, handoffEntries } = require('./atlasModel');
+const { DETAIL_LIMIT, createAtlas, validateAtlas, editAtlas, evidenceSpan, handoffEntries, retainAtlasCitation } = require('./atlasModel');
 const { atlasDiagram, fitAtlasDiagram, isTexAtlas } = require('./atlasDiagram');
 const { atlasHtml, atlasOpenErrorHtml } = require('./atlasView');
 
@@ -175,8 +175,28 @@ async function reviewDraft(bridge, proposal, change, add = false) {
   return { ...proposal, graph: checked.graph, corrected: true };
 }
 
-function registerAtlas({ vscode, context, register, bridge, projectRoot, choosePath, openProofGraph, readPassage, compareWithLean }) {
+function registerAtlas({ vscode, context, register, bridge, projectRoot, choosePath, openProofGraph, readPassage,
+  compareWithLean, resolveAtlasNote, retainAtlasSelection, openAtlasPassage, recorder }) {
   const sessions = new Map(), reader = new Map(), sourceBefore = new Map(), selections = new WeakMap();
+
+  function activeReturn(editor = vscode.window.activeTextEditor) {
+    const route = editor && sourceBefore.get(editor.document.uri.toString());
+    return route && (!route.editor || route.editor === editor) ? route : undefined;
+  }
+
+  function updateCitationCommands() {
+    const route = activeReturn();
+    void vscode.commands.executeCommand('setContext', 'mrw.atlasCanReturn', !!route);
+    void vscode.commands.executeCommand('setContext', 'mrw.atlasCitationTarget', !!route?.target);
+  }
+
+  function setReturn(uri, route) {
+    sourceBefore.set(uri.toString(), route);
+    updateCitationCommands();
+  }
+
+  const activeChanged = vscode.window.onDidChangeActiveTextEditor?.(updateCitationCommands);
+  if (activeChanged) context.subscriptions.push(activeChanged);
   context.subscriptions.push(vscode.window.onDidChangeTextEditorSelection?.(({ textEditor }) => {
     const { document, selection } = textEditor;
     if (!selection.isEmpty) selections.set(document, { version: document.version,
@@ -218,7 +238,6 @@ function registerAtlas({ vscode, context, register, bridge, projectRoot, chooseP
   }
 
   async function showSource(c, span, returnToEntry) {
-    const key = c.uri.toString();
     const doc = await vscode.workspace.openTextDocument(c.uri);
     const value = doc.getText();
     const bom = value !== c.atlas.source.text && '\ufeff' + value === c.atlas.source.text ? 1 : 0;
@@ -228,12 +247,85 @@ function registerAtlas({ vscode, context, register, bridge, projectRoot, chooseP
     // One capture URI per atlas reuses the same evidence tab for every passage.
     const editor = await vscode.window.showTextDocument(doc, { viewColumn: c.panel.viewColumn, preview: !c.customEditor, selection: range });
     editor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
-    if (returnToEntry) sourceBefore.set(key, { owner: c, action: returnToEntry });
+    if (returnToEntry) setReturn(c.uri, { owner: c, action: returnToEntry });
   }
 
   function back(c, focus) {
     c.panel.reveal(c.panel.viewColumn);
     render(c, '', focus);
+  }
+
+  function restoreAtlas(c, focus) {
+    const { view, diagram, component, page } = c;
+    const viewState = diagram && { ...c.views[view], page: diagram.page, selected: diagram.selected };
+    return () => {
+      Object.assign(c, { view, component, page });
+      if (diagram) c.views[view] = viewState;
+      back(c, focus);
+    };
+  }
+
+  async function openCitation(c, reference) {
+    const link = atlasNoteLink(c.atlas.source, reference);
+    if (!link || !c.root || c.readOnly) throw new Error('Choose a linked Markdown note from an atlas in the workspace.');
+    const restore = restoreAtlas(c, 'citation-' + reference.id);
+    const route = {
+      owner: c, citation: reference.id, action: () => showSource(c, reference, restore),
+    };
+    if (reference.retainedPassage) {
+      await openAtlasPassage(reference.retainedPassage, c.root, c.panel.viewColumn, uri => {
+        if (!c.disposed) setReturn(uri, route);
+      });
+      return;
+    }
+
+    const target = await resolveAtlasNote(vscode.Uri.parse(c.atlas.source.uri), link.target);
+    const { document, heading, version } = target;
+    if (c.disposed) return;
+    const selection = heading && new vscode.Range(document.positionAt(heading.start), document.positionAt(heading.end));
+    const editor = await vscode.window.showTextDocument(document, {
+      viewColumn: c.panel.viewColumn, preview: false, selection,
+    });
+    if (c.disposed) return;
+    if (document.isClosed || document.version !== version) throw new Error('The linked note changed while opening. Follow the citation again.');
+    if (selection) editor.revealRange(selection, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+    setReturn(document.uri, { ...route, target, editor });
+    vscode.window.setStatusBarMessage?.('MRW: Select the statement and choose Retain Selection for Atlas Citation.', 8000);
+  }
+
+  async function retainCitationSelection() {
+    const editor = vscode.window.activeTextEditor, route = activeReturn(editor);
+    if (!route?.target || editor.selection.isEmpty) throw new Error('Open a linked note from the atlas and select the statement to retain.');
+    const c = route.owner, document = editor.document, version = document.version, range = editor.selection;
+    if (c.busy) throw new Error('Wait for the current atlas action to finish.');
+    c.busy = true;
+    try {
+      await route.target.check();
+      const { reference } = await retainAtlasSelection({ editor, document, version, range },
+        { root: c.root, path: route.target.path });
+      if (c.disposed) return;
+      c.atlas = retainAtlasCitation(c.atlas, route.citation, reference);
+      c.unsaved = true;
+      route.target = undefined;
+      render(c, 'Passage retained for this citation. Save the atlas revision to keep the link.');
+      updateCitationCommands();
+      if (vscode.window.activeTextEditor === editor) await returnFromCapture();
+    } finally { c.busy = false; }
+  }
+
+  async function followFromCapture(editor) {
+    const document = editor.document;
+    const c = reader.get(document.uri.toString());
+    const at = document.offsetAt(editor.selection.active);
+    const start = document.offsetAt(editor.selection.start), end = document.offsetAt(editor.selection.end);
+    const links = c?.atlas.extraction.references.filter(item => isAtlasNoteReference(c.atlas.source, item));
+    const reference = links?.find(item => item.start === start && item.end === end) ||
+      links?.find(item => item.start <= at && at < item.end) || links?.find(item => item.end === at);
+    if (!reference) throw new Error('Place the cursor on a linked Markdown note in the captured atlas text.');
+    if (c.busy) throw new Error('Wait for the current atlas action to finish.');
+    c.busy = true;
+    try { await openCitation(c, reference); }
+    finally { c.busy = false; }
   }
 
   async function save(c) {
@@ -250,6 +342,10 @@ function registerAtlas({ vscode, context, register, bridge, projectRoot, chooseP
     if (!target) return false;
     if (target.scheme !== 'file' || !target.fsPath.endsWith(SUFFIX)) throw new Error('Choose a local .mrw-atlas.json file.');
     const record = localRecord({ ...c.atlas, ...(oldFile ? { previous: { id: c.atlas.id, file: path.basename(oldFile) } } : {}) });
+    if (record.extraction.references.some(ref => ref.retainedPassage) &&
+        await atlasWorkspaceRoot(target.fsPath) !== c.root) {
+      throw new Error('Save this atlas in the workspace that holds its retained note passages.');
+    }
     const raw = encode(record);
     if (Buffer.byteLength(raw) > MAX_ATLAS) throw new Error('Atlas exceeds 2 MiB. Select a smaller source.');
     const result = await bridge({ method: 'atlas_publish', project_root: c.root, path: target.fsPath, text: raw });
@@ -287,7 +383,7 @@ function registerAtlas({ vscode, context, register, bridge, projectRoot, chooseP
 
   function proofRoute(c) {
     return { back: () => back(c, 'component-proof'), onEvidence(uri) {
-      sourceBefore.set(uri.toString(), { owner: c, action: () => back(c, 'component-proof') });
+      setReturn(uri, { owner: c, action: () => back(c, 'component-proof') });
     } };
   }
 
@@ -427,15 +523,15 @@ function registerAtlas({ vscode, context, register, bridge, projectRoot, chooseP
       }
       if (m.type === 'openSource') {
         const span = evidenceSpan(c.atlas, m);
-        const { view, diagram, component: origin, page } = c;
-        const viewState = { ...c.views[view], page: diagram?.page, selected: diagram?.selected };
         const entry = m.returnEntry || m.entry;
-        const focus = diagram?.selected ? 'diagram-node-' + diagram.selected : entry && 'entry-' + entry;
-        await showSource(c, span, () => {
-          Object.assign(c, { view, component: origin, page });
-          if (diagram) c.views[view] = viewState;
-          back(c, focus);
-        });
+        const reference = m.reference && c.atlas.extraction.references.find(ref => ref.id === m.reference);
+        const focus = c.diagram?.selected ? 'diagram-node-' + c.diagram.selected :
+          isAtlasNoteReference(c.atlas.source, reference) ? 'citation-' + reference.id : entry && 'entry-' + entry;
+        await showSource(c, span, restoreAtlas(c, focus));
+      } else if (m.type === 'openCitation') {
+        const reference = c.atlas.extraction.references.find(ref => ref.id === m.reference);
+        const action = () => openCitation(c, reference);
+        await (recorder?.operations ? recorder.operations.run('mrw.followDocumentLink', action) : action());
       } else if (m.type === 'openAsText' && c.file) {
         await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(c.file), 'default', { preview: false });
       } else if (m.type === 'return') {
@@ -539,9 +635,11 @@ function registerAtlas({ vscode, context, register, bridge, projectRoot, chooseP
     reader.set(uri.toString(), c);
     panel.webview.onDidReceiveMessage(m => message(c, m));
     panel.onDidDispose(() => {
+      c.disposed = true;
       if (c.file && sessions.get(c.file) === c) sessions.delete(c.file);
       reader.delete(uri.toString());
       for (const [key, value] of sourceBefore) if (value.owner === c) sourceBefore.delete(key);
+      updateCitationCommands();
     });
     context.subscriptions.push(panel);
     render(c, notice);
@@ -569,15 +667,20 @@ function registerAtlas({ vscode, context, register, bridge, projectRoot, chooseP
     const saved = await sourceSnapshot(uri.fsPath);
     if (!saved.path.endsWith(SUFFIX) || Buffer.byteLength(saved.text) > MAX_ATLAS) throw new Error('Choose a saved atlas up to 2 MiB.');
     const record = localRecord(JSON.parse(saved.text));
-    let root;
-    const matched = vscode.workspace.getWorkspaceFolder?.(vscode.Uri.file(saved.path));
+    const root = await atlasWorkspaceRoot(saved.path);
+    return { path: saved.path, record, root, readOnly: !root || vscode.workspace.isTrusted === false };
+  }
+
+  async function atlasWorkspaceRoot(file) {
+    let root = null;
+    const matched = vscode.workspace.getWorkspaceFolder?.(vscode.Uri.file(file));
     const folders = [...(matched ? [matched] : []), ...(vscode.workspace.workspaceFolders || [])];
     for (const folder of folders) {
       if (folder?.uri?.scheme !== 'file') continue;
       const candidate = await fs.realpath(folder.uri.fsPath).catch(() => undefined);
-      if (candidate && within(candidate, saved.path) && (!root || candidate.length > root.length)) root = candidate;
+      if (candidate && within(candidate, file) && (!root || candidate.length > root.length)) root = candidate;
     }
-    return { path: saved.path, record, root: root || null, readOnly: !root || vscode.workspace.isTrusted === false };
+    return root;
   }
 
   async function openCustomDocument(uri, _openContext, token) {
@@ -660,19 +763,23 @@ function registerAtlas({ vscode, context, register, bridge, projectRoot, chooseP
     return createPanel(root, { ...createAtlas({ source, extraction }), id: randomUUID() });
   }
 
-  function returnFromCapture() {
-    const uri = vscode.window.activeTextEditor?.document.uri;
-    const route = uri && sourceBefore.get(uri.toString());
+  async function returnFromCapture() {
+    const editor = vscode.window.activeTextEditor;
+    const route = activeReturn(editor);
     if (!route) return false;
-    route.action();
+    const key = editor.document.uri.toString();
+    await route.action();
+    if (route.citation && sourceBefore.get(key) === route) sourceBefore.delete(key);
+    updateCitationCommands();
     return true;
   }
   register('mrw.generateAtlas', generate);
   register('mrw.openAtlas', open);
-  register('mrw.returnToAtlas', () => {
-    if (!returnFromCapture()) throw new Error('Open an exact passage from an atlas first.');
+  register('mrw.retainAtlasCitation', retainCitationSelection);
+  register('mrw.returnToAtlas', async () => {
+    if (!await returnFromCapture()) throw new Error('Open an exact passage from an atlas first.');
   });
-  return { returnFromCapture };
+  return { returnFromCapture, followFromCapture };
 }
 
 async function lean(vscode, editor, source, selection) {

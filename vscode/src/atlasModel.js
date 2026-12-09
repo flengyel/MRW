@@ -1,6 +1,7 @@
 'use strict';
 
 const { digest } = require('./navigation');
+const { isAtlasNoteReference } = require('./atlasText');
 
 const DETAIL_LIMIT = 12;
 const MAX_ENTRIES = 4096;
@@ -64,6 +65,9 @@ function validateAtlas(atlas) {
     if (!identifier(reference.id) || references.has(reference.id) ||
         !text(reference.label, 1024) || !range(reference, length) ||
         !['resolved', 'missing', 'ambiguous', 'external'].includes(reference.status) ||
+        (reference.retainedPassage !== undefined && (!isAtlasNoteReference(source, reference) ||
+          !text(reference.retainedPassage, 4096) ||
+          !/^mrw-outline:v[12]\/[^\s]+\/[1-9]\d{0,6}\.\d{1,7}-[1-9]\d{0,6}\.\d{1,7}$/u.test(reference.retainedPassage))) ||
         (reference.owner != null && !entries.has(reference.owner)) ||
         (reference.status === 'resolved' ? !entries.has(reference.target) : reference.target != null) ||
         (reference.candidates != null && (!Array.isArray(reference.candidates) ||
@@ -144,7 +148,8 @@ function itemEvidence(atlas) {
   const relationships = new Map(entries.map(entry => [entry.id, []]));
   for (const reference of atlas.extraction.references) {
     const owner = ownerOf(atlas.extraction, reference), target = reference.target;
-    const origin = [reference.kind, reference.label, content.slice(reference.start, reference.end), reference.status];
+    const origin = [reference.kind, reference.label, content.slice(reference.start, reference.end), reference.status,
+      reference.retainedPassage];
     if (owner) relationships.get(owner).push(['outgoing', ...origin,
       signature.get(target), (reference.candidates || []).map(id => signature.get(id))]);
     if (target) relationships.get(target).push(['incoming', ...origin, signature.get(owner), owner ?
@@ -254,6 +259,16 @@ function editAtlas(atlas, change) {
   return validateAtlas({ ...atlas, components: candidate });
 }
 
+function retainAtlasCitation(atlas, occurrence, passage) {
+  const reference = atlas.extraction.references.find(ref => ref.id === occurrence);
+  if (!isAtlasNoteReference(atlas.source, reference) || reference.retainedPassage) {
+    throw new Error('Choose an atlas citation awaiting a retained note passage.');
+  }
+  const references = atlas.extraction.references.map(ref =>
+    ref === reference ? { ...ref, retainedPassage: passage } : ref);
+  return validateAtlas({ ...atlas, extraction: { ...atlas.extraction, references } });
+}
+
 function detailPage(atlas, componentId, page = 0) {
   const component = atlas.components.find(item => item.id === componentId);
   if (!component) throw new Error('The atlas component is unavailable.');
@@ -296,4 +311,4 @@ function evidenceSpan(atlas, request) {
   return { start: span.start, end: span.end };
 }
 
-module.exports = { DETAIL_LIMIT, createAtlas, validateAtlas, editAtlas, overviewComponents, detailPage, handoffEntries, evidenceSpan, ownerOf };
+module.exports = { DETAIL_LIMIT, createAtlas, validateAtlas, editAtlas, overviewComponents, detailPage, handoffEntries, evidenceSpan, ownerOf, retainAtlasCitation };

@@ -93,6 +93,21 @@ ordinary Markdown heading navigation. In the Stacks proof of 08ZH, follow
 the citation to 08ZE and open the statement to check why the diagonal is
 closed. The Hausdorff hypothesis is on the common target $Z$.
 
+For a relative Markdown link to another file in the selected notes folder,
+choose **Open linked note** beside the citing occurrence. You can also open
+the occurrence and run **Follow Document Link** in the captured text. A
+heading link opens at that heading in the Markdown editor. Save any edits to
+the target, select the statement, and right-click **Retain Selection for Atlas
+Citation**. MRW returns to the same citing occurrence in the captured proof.
+
+Use **Return to Atlas**, then **Save atlas revision** to keep the link. On
+reopening the atlas in the same workspace and private store, **Open retained
+passage** opens the selected wording at its earlier revision. **Return to
+Document** selects the same citing occurrence, even if identical links appear
+elsewhere in the proof. Write why the statement applies in your working note.
+Use **Insert Source or Passage Link…** to cite the retained passage there.
+Missing files or headings are reported when you follow the link.
+
 Use **Copy handoff for Codex** to copy only the selected inputs. **Import
 companion outline** opens a review. Inspect which premises are used together
 and correct the reason or premises before accepting. An inference needs a cited

@@ -3,6 +3,7 @@
 // macros and makes no assertion that a reference is a mathematical inference.
 const MarkdownIt = require('../media/markdown-it/markdown-it');
 const { digest } = require('./navigation');
+const { isRelativeMarkdownFile } = require('./documentLinks');
 const { parseReadingMarkdown, frontMatterInfo, headingAnchor, wikiTarget } = require('./readingMarkdown');
 const MAX_BYTES = 4 * 1024 * 1024, MAX_ENTRIES = 4096, MAX_REFERENCES = 8192;
 const KINDS = new Map(Object.entries({ theorem: 'theorem', thm: 'theorem', lemma: 'lemma', lem: 'lemma',
@@ -513,6 +514,19 @@ function markdown(state) {
   issue(state, 'Markdown extraction uses explicit headings, named paragraphs and references; it does not infer a proof or dependency from prose.');
 }
 
+function isAtlasNoteReference(source, reference) {
+  return source.language === 'markdown' && source.uri.startsWith('file:') &&
+    reference?.kind === 'reference' && reference.status === 'external' &&
+    !source.text.startsWith('[[', reference.start) && isRelativeMarkdownFile(reference.label);
+}
+
+function atlasNoteLink(source, reference) {
+  if (!isAtlasNoteReference(source, reference)) return undefined;
+  return parseReadingMarkdown(source.text).all.find(node =>
+    node.kind === 'document_link' && node.syntax === 'markdown' && node.target === reference.label &&
+    node.start === reference.start && node.end === reference.end);
+}
+
 function extractAtlasText(text, language, range, options = {}) {
   if (typeof text !== 'string') throw new TypeError('Supply the exact editor text.');
   if (Buffer.byteLength(text, 'utf8') > MAX_BYTES) throw new Error('Atlas text exceeds the 4 MiB extraction limit.');
@@ -574,7 +588,7 @@ function extractAtlasText(text, language, range, options = {}) {
   });
   const references = state.references.filter(ref => usedReferences.has(ref.id)).map(ref => Object.fromEntries(Object.entries(ref).filter(([key]) => !key.startsWith('_'))));
   if (entries.some(n => n.partial)) issue(state, 'Some anchored entries extend beyond the selection; selectedRange marks the part explicitly selected.');
-  if (references.some(n => n.status === 'external')) issue(state, 'References outside the supplied document are recorded but are not fetched or resolved.');
+  if (references.some(n => n.status === 'external')) issue(state, 'References outside the supplied document are recorded without opening their targets.');
   if (!entries.length) issue(state, 'The selection contains no supported prose, heading or named mathematical entry.');
   return { entries, references, limitations: state.limitations, selection };
 }
@@ -611,4 +625,4 @@ function atlasDisplayEntries(atlas) {
   return displayEntries.get(atlas);
 }
 
-module.exports = { atlasDisplayEntries, extractAtlasText, parsePrintedLabels };
+module.exports = { atlasDisplayEntries, extractAtlasText, parsePrintedLabels, isAtlasNoteReference, atlasNoteLink };

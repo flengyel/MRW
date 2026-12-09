@@ -153,7 +153,31 @@ async function buildNoteIndex(folder, { overrides = new Map(), token, limits: su
   return index;
 }
 
-async function resolveNoteLink(index, from, target, syntax = 'markdown') {
+function parseRelativeMarkdownTarget(target) {
+  if (typeof target !== 'string' || target.length > 8192 || /[\u0000-\u001f]/u.test(target)) {
+    return failure('unsupported_target', 'This link does not name a supported local file.');
+  }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(target) || /^[/\\]/u.test(target)) {
+    return failure('unsupported_scheme', 'MRW note navigation supports relative local file links; this link needs the host or an explicit file choice.');
+  }
+  const marker = target.indexOf('#'), filePart = marker < 0 ? target : target.slice(0, marker);
+  if (filePart.includes('?')) return failure('unsupported_selector', 'File query selectors are not supported in note navigation.');
+  let file, fragment;
+  try { file = decodeURIComponent(filePart); fragment = marker < 0 ? '' : decodeURIComponent(target.slice(marker + 1)); }
+  catch (_) { return failure('invalid_encoding', 'This local file link has invalid percent encoding.'); }
+  if (/[\u0000-\u001f\\]/u.test(file) || path.isAbsolute(file) || /^[a-z][a-z0-9+.-]*:/i.test(file)) {
+    return failure('unsupported_target', 'This link does not name a supported relative local file.');
+  }
+  if (/[\u0000-\u001f]/u.test(fragment)) return failure('unsupported_selector', 'This link has an invalid fragment.');
+  return { ok: true, file, fragment };
+}
+
+function isRelativeMarkdownFile(target) {
+  const link = parseRelativeMarkdownTarget(target);
+  return link.ok && markdown(link.file);
+}
+
+async function resolveNoteLink(index, from, target, syntax = 'markdown', { readNote } = {}) {
   if (!index?.root) return failure('no_scope', 'Choose a notes folder before following a note link.');
   if (cancelled(index.token)) return failure('cancelled', 'Note navigation was cancelled.');
   if (typeof target !== 'string' || target.length > 8192 || /[\u0000-\u001f]/u.test(target)) return failure('unsupported_target', 'This link does not name a supported local file.');
@@ -184,15 +208,10 @@ async function resolveNoteLink(index, from, target, syntax = 'markdown') {
     destination = note.path;
     }
   } else if (syntax === 'markdown') {
-    if (/^[a-z][a-z0-9+.-]*:/i.test(target) || /^[/\\]/u.test(target)) return failure('unsupported_scheme', 'MRW note navigation supports relative local file links; this link needs the host or an explicit file choice.');
-    const marker = target.indexOf('#'), filePart = marker < 0 ? target : target.slice(0, marker);
-    if (filePart.includes('?')) return failure('unsupported_selector', 'File query selectors are not supported in note navigation.');
-    let decoded;
-    try { decoded = decodeURIComponent(filePart); fragment = marker < 0 ? '' : decodeURIComponent(target.slice(marker + 1)); }
-    catch (_) { return failure('invalid_encoding', 'This local file link has invalid percent encoding.'); }
-    if (/[\u0000-\u001f\\]/u.test(decoded) || path.isAbsolute(decoded) || /^[a-z][a-z0-9+.-]*:/i.test(decoded)) return failure('unsupported_target', 'This link does not name a supported relative local file.');
-    if (/[\u0000-\u001f]/u.test(fragment)) return failure('unsupported_selector', 'This link has an invalid fragment.');
-    destination = decoded ? path.resolve(path.dirname(source), decoded) : source;
+    const link = parseRelativeMarkdownTarget(target);
+    if (!link.ok) return link;
+    ({ fragment } = link);
+    destination = link.file ? path.resolve(path.dirname(source), link.file) : source;
   } else return failure('unsupported_syntax', 'This note-link syntax is not supported.');
   if (!within(index.root, destination)) return failure('outside_scope', 'This link leaves the selected notes folder. Choose the other file or folder explicitly.');
   let file;
@@ -201,10 +220,14 @@ async function resolveNoteLink(index, from, target, syntax = 'markdown') {
     if (!within(index.root, file)) return failure('outside_scope', 'This symlink leaves the selected notes folder. Choose the target explicitly.');
     if (!(await io.stat(file)).isFile()) return failure('not_file', 'This link names a directory rather than a document.');
   } catch (_) { return failure('missing_target', 'The linked document is missing. Choose its current location.'); }
-  const type = markdown(file) ? 'markdown' : /\.pdf$/i.test(file) ? 'pdf' : 'file', note = index.files.get(file);
+  const type = markdown(file) ? 'markdown' : /\.pdf$/i.test(file) ? 'pdf' : 'file';
   if (fragment && type !== 'markdown') return failure('unsupported_selector', 'Only Markdown heading fragments are supported here. Open this file without a selector in its host reader.');
-  let heading;
+  let note = index.files.get(file), heading;
   if (fragment) {
+    // An explicit relative link can read one target after validation, without
+    // indexing all the other notes in the folder.
+    note ||= readNote && await readNote(file);
+    if (cancelled(index.token)) return failure('cancelled', 'Note navigation was cancelled.');
     if (!note) return failure('unindexed_target', 'The target note could not be indexed, so its heading cannot be located exactly.');
     if (fragment.startsWith('^')) {
       const matches = (note.parsed.blocks || []).filter(node => node.block === fragment.slice(1));
@@ -274,4 +297,4 @@ async function backlinks(index, targetPath) {
   return result;
 }
 
-module.exports = { buildNoteIndex, resolveNoteLink, backlinks, DEFAULT_LIMITS, within, markdown };
+module.exports = { buildNoteIndex, resolveNoteLink, backlinks, DEFAULT_LIMITS, within, markdown, isRelativeMarkdownFile };

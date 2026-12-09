@@ -223,12 +223,15 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
     try { await vscode.commands.executeCommand?.('setContext', 'mrw.outlineBusy', true); return await action(); }
     finally { busy = false; changed.fire(); await vscode.commands.executeCommand?.('setContext', 'mrw.outlineBusy', false); }
   }
-  async function send(c, result, clearDraft, annotationSaved = false, deletedAnnotation) {
+  function checkPublication(store, result) {
     if (result.blocked) {
-      blockedStores.add(c.store);
+      blockedStores.add(store);
       throw new Error(`Saved source publication failed: ${result.write_error}. Retained sources remain unchanged. `
         + 'The live view and unsaved annotation text are kept; reload before further private writes.');
     }
+  }
+  async function send(c, result, clearDraft, annotationSaved = false, deletedAnnotation) {
+    checkPublication(c.store, result);
     c.result = result;
     try {
       c.notes = await bridge({ method: 'outline_notes', store: c.store, project_root: c.root, id: result.outline.id });
@@ -263,11 +266,16 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
   async function refresh(c) {
     return send(c, await bridge({ method: 'outline_load', store: c.store, project_root: c.root, id: c.result.outline.id }));
   }
-  async function mutate(c, change, clearDraft) {
+  async function writeMutation(c, change) {
     writable(c);
     let result;
     try { result = await bridge(request(c, 'outline_mutate', { change })); }
     catch (error) { if (error.code !== 'ACTION_REJECTED') blockedStores.add(c.store); throw error; }
+    checkPublication(c.store, result);
+    return result;
+  }
+  async function mutate(c, change, clearDraft) {
+    const result = await writeMutation(c, change);
     const deleted = change.kind === 'remove_annotation' ? { region: change.region, id: change.id } : undefined;
     const saved = await send(c, result, clearDraft, change.kind === 'annotation', deleted);
     if (change.kind === 'annotation') vscode.window.setStatusBarMessage('MRW: Submitted note saved.', 6000);
@@ -306,7 +314,7 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
     if (c.result.revision !== revision) throw new Error('The saved source changed while confirming deletion; refresh and choose the note again.');
     return mutate(c, { kind: 'remove_annotation', region: value.region, id: note.id });
   }
-  async function openDocument(c, artifact = null, pinned, viewColumn = vscode.ViewColumn.One) {
+  async function openDocument(c, artifact = null, pinned, viewColumn = vscode.ViewColumn.One, onOpened) {
     const result = pinned || await bridge(request(c, 'outline_document', { artifact }));
     const uri = await show(artifact ? result.text : result.text.replace(/^\uFEFF/u, ''), artifact ? 'Retained artifact' : retainedTextTitle(c.result.outline), undefined,
       { viewColumn });
@@ -320,6 +328,9 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
       editor.selection = new vscode.Selection(range.start, range.end);
       editor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
     }
+    // Publish the exact Return route when the selection is ready, before the
+    // write lock and outer editor action finish their asynchronous cleanup.
+    onOpened?.(uri);
   }
   async function navigate(c, extra) {
     const result = await bridge(request(c, 'outline_navigation', { region: null, context: null, statement: false, ...extra }));
@@ -546,8 +557,8 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
     await send(c, result);
     return c;
   }
-  async function storage(editor) {
-    const root = await projectRoot(editor);
+  async function storage(editor, root = undefined) {
+    root ??= await projectRoot(editor);
     const home = hostStoragePath(vscode, context.storageUri);
     if (!home) throw new Error('Open a local workspace for private saved sources.');
     return { root, store: path.join(home, `outlines-${digest(root)}`) };
@@ -953,10 +964,11 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
     vscode.window.setStatusBarMessage('MRW: Note inserted into the document. Save with Ctrl+S.', 6000);
   }));
   async function addPassage(c, selected, announce) {
-    const result = await mutate(c, { kind: 'add_region', ...selected });
+    const change = { kind: 'add_region', ...selected };
+    const result = c.panel ? await mutate(c, change) : await writeMutation(c, change);
     const region = result.outline.regions.at(-1);
     c.selected = region.id;
-    await send(c, result);
+    if (c.panel) await send(c, result);
     if (announce) {
       recentPassage = { store: c.store, root: c.root, id: result.outline.id, region: region.id, title: region.title, span: region.span };
       const filename = path.basename(result.outline.source.path);
@@ -964,7 +976,7 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
     }
     return result;
   }
-  async function createFromSelection(invocation, announce = false){
+  async function retainOriginal(invocation, citation) {
     const {editor,document,version,range}=invocation;
     if(document.isClosed||document.version!==version)throw new Error('The selected source changed before retention.');
     if (document.isDirty) throw new Error('Save the source before creating an exact saved source.');
@@ -972,10 +984,21 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
     if (document.version !== version || document.isDirty || normalize(source.text) !== normalize(document.getText())) {
       throw new Error('Source changed during capture; save/reload and select it again.');
     }
-    const { store, root } = await storage(editor); writable({ store });
+    const { store, root } = await storage(editor, citation?.root);
+    writable({ store });
+    if (citation && (source.path !== citation.path || editor !== ordinaryEditor() ||
+        document.version !== version || !editor.selection.isEqual(range) || range.isEmpty)) {
+      throw new Error('The linked note or selected passage changed. Select the statement again.');
+    }
     let result;
     try { result = await bridge({ method: 'outline_create', store, project_root: root, path: source.path, source_revision: source.revision }); }
     catch (error) { if (error.code !== 'ACTION_REJECTED') blockedStores.add(store); throw error; }
+    checkPublication(store, result);
+    return { result, store, root };
+  }
+  async function createFromSelection(invocation, announce = false) {
+    const { range } = invocation;
+    const { result, store, root } = await retainOriginal(invocation);
     const c = await display(result, store, root);
     if (!range.isEmpty) {
       await addPassage(c, { start: point(range.start), end: point(range.end) }, announce);
@@ -1179,6 +1202,17 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
   };
   rows.readPinned = (reference, root) => bridge({ method: 'outline_follow_reference',
     store: path.join(context.storageUri.fsPath, `outlines-${digest(root)}`), project_root: root, reference });
+  rows.openAtlasPassage = (reference, root, column, onOpened) => locked(async () => {
+    const result = await rows.readPinned(reference, root);
+    if (!result.document) throw new Error('The citation must name an exact retained passage.');
+    return openDocument({ result }, null, result.document, column, onOpened);
+  });
+  rows.retainAtlasSelection = (invocation, citation) => locked(async () => {
+    const c = await retainOriginal(invocation, citation);
+    const { start, end } = invocation.range;
+    const result = await addPassage(c, { start: point(start), end: point(end) }, true);
+    return bridge(request({ ...c, result }, 'outline_reference', { region: c.selected }));
+  });
   rows.followPinned = (reference, root, returnContext) => locked(async () => {
     const store = path.join(context.storageUri.fsPath, `outlines-${digest(root)}`);
     const result = await bridge({ method: 'outline_follow_reference', store, project_root: root, reference });
