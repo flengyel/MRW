@@ -2,7 +2,7 @@
   "name": "mrw",
   "displayName": "Mathematical Research Workstation",
   "description": "Investigate mathematical questions, reconstruct arguments, and develop proofs with your sources and notes.",
-  "version": "0.24.13",
+  "version": "0.24.14",
   "publisher": "flengyel",
   "icon": "media/mrw-icon.png",
   "license": "Apache-2.0",
@@ -1287,7 +1287,7 @@
       "activitybar": [
         {
           "id": "mrw",
-          "title": "MRW 0.24.13",
+          "title": "MRW 0.24.14",
           "icon": "media/mrw.svg"
         }
       ]
