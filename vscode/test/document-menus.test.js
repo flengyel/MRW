@@ -48,7 +48,7 @@ test('Recent Documents is directly available and keeps its existing command iden
 
 test('Return and companion commands have the same scope in the Document menu and Command Palette', () => {
   const expected = {
-    'mrw.returnToReadingOutline': 'mrw.canReturnToDocument || resourceScheme == mrw-atlas-source',
+    'mrw.returnToReadingOutline': 'mrw.canReturnToDocument || mrw.atlasCanReturn || resourceScheme == mrw-atlas-source',
     'mrw.openDocumentInObsidian': 'resourcePath in mrw.obsidianNotePaths',
     'mrw.copyDocumentLink': 'resourcePath in mrw.noteLinkPaths',
     'mrw.leanStudyActions': 'resourcePath in mrw.leanLessonPaths',
@@ -61,7 +61,7 @@ test('Return and companion commands have the same scope in the Document menu and
   assert.equal(c.submenus.find(menu => menu.id === 'mrw.documentNavigation').icon, '$(list-selection)');
   assert.equal(c.commands.find(row => row.command === 'mrw.openOutline').icon, '$(book)');
   assert.equal(c.menus['editor/title'].find(row => row.command === 'mrw.returnToAtlas').when,
-    'resourceScheme == mrw-atlas-source');
+    'mrw.atlasCanReturn || resourceScheme == mrw-atlas-source');
 });
 
 test('the editor menu offers source retention for original files and passage capture for retained text', () => {
@@ -70,6 +70,15 @@ test('the editor menu offers source retention for original files and passage cap
   assert.equal(original.when, 'editorHasSelection && resourceScheme =~ /^(file|vscode-remote)$/');
   assert.equal(passage.when, 'editorHasSelection && (resourceScheme == file || resourceScheme == mrw-record)');
   assert.equal(passage.group, original.group);
+});
+
+test('retaining an atlas citation is offered only for a selected passage in its open target', () => {
+  const command = 'mrw.retainAtlasCitation';
+  assert.equal(c.commands.find(item => item.command === command).enablement,
+    'mrw.atlasCitationTarget && editorHasSelection');
+  assert.equal(c.menus['editor/context'].find(item => item.command === command).when,
+    'mrw.atlasCitationTarget && editorHasSelection && resourceScheme =~ /^(file|vscode-remote)$/');
+  assert.equal(c.menus.commandPalette.find(item => item.command === command).when, 'mrw.atlasCitationTarget');
 });
 
 test('Sources and references groups the existing commands for citing a passage', () => {

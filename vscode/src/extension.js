@@ -316,6 +316,7 @@ function activate(nativeContext) {
   const readingController = registerReadingOutline({ vscode, context, register, followReference: outlineRows.followReference,
     compile: rawBridge, sourcePlugins, openBundledNote: outlineRows.openBundledNote, followNotebookResult: uri => notebooks.handleUri(uri, {showActions:false}),
     returnFromAtlas: () => atlasController?.returnFromCapture(),
+    followFromAtlas: editor => atlasController.followFromCapture(editor),
     savedDocuments: outlineRows.savedDocuments, resolveReferences: outlineRows.resolveReferenceIdentities, onReturnChanged: outlineRows.updateReturnDestinations, onDocumentChange: event => studyController.documentChanged(event) });
   require('./companionTools').registerCompanionTools({ vscode, register, openSimplicialFibers: readingController.openSimplicialFibers });
   require('./justification').registerJustification({vscode,context,register,bridge,rawBridge,projectRoot,reading:readingController,show,artifactClients,recorder,selectPassages:root=>outlineRows.selectStudyPrerequisites(root,[])});
@@ -332,7 +333,9 @@ function activate(nativeContext) {
     followPinned: outlineRows.followPinned, openDocument: readingController.openLinkedDocument });
   require('./mathNews').registerMathNews({ vscode, context, register, bridge, acquire: rawBridge, projectRoot, checkFile });
   atlasController = registerAtlas({ vscode, context, register, bridge: rawBridge, projectRoot, choosePath,
-    openProofGraph, readPassage: outlineRows.studyPassage, compareWithLean: correspondence.begin });
+    openProofGraph, readPassage: outlineRows.studyPassage, compareWithLean: correspondence.begin, recorder,
+    resolveAtlasNote: readingController.resolveAtlasNote, retainAtlasSelection: outlineRows.retainAtlasSelection,
+    openAtlasPassage: outlineRows.openAtlasPassage });
   artifactStorage.registerCommands({ register, clients: artifactClients, projectRoot, changed });
   registerProofStudy({ vscode, context, register, bridge: rawBridge, projectRoot, choosePath,
     selectPassages: outlineRows.selectStudyPassages, readPassage: outlineRows.studyPassage, recorder, startStudy:(...args)=>studyController.start(...args) });

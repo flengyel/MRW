@@ -274,3 +274,35 @@ test('filename catalogues preserve duplicate checks, scope, dirty text, partial 
  await fs.unlink(target);await fs.symlink(path.join(outside,'secret.md'),target);
  const escaped=await buildNoteIndex(root,{lookupId:'1a',catalogue});assert.equal(escaped.complete,false);assert.equal(escaped.files.size,0);assert.equal(escaped.errors[0].code,'outside_scope');
 });
+
+test('one scoped target can be read on demand without indexing or opening a missing or external link', async t => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'mrw-single-link-'));
+  t.after(() => fs.rm(base, { recursive: true, force: true }));
+  const root = path.join(base, 'notes'), from = path.join(root, 'products.md');
+  const target = path.join(root, 'separation.md');
+  await fs.mkdir(root);
+  await fs.writeFile(from, 'Proof.');
+  await fs.writeFile(target, '## Closed diagonal\n');
+  await fs.writeFile(path.join(base, 'other.md'), '## Closed diagonal\n');
+  await fs.symlink(path.join(base, 'other.md'), path.join(root, 'redirect.md'));
+  const reads = [];
+  const options = { async readNote(file) {
+    reads.push(file);
+    // The resolver receives current unsaved Markdown from its editor caller.
+    const text = '## Closed diagonal\n\nA reader-selected statement.\n';
+    const { parseReadingMarkdown } = require('../src/readingMarkdown');
+    return { parsed: parseReadingMarkdown(text), text };
+  } };
+  const index = { root, files: new Map() };
+  for (const [address, code] of [['missing.md#closed-diagonal', 'missing_target'],
+    ['../other.md#closed-diagonal', 'outside_scope'], ['redirect.md#closed-diagonal', 'outside_scope'],
+    ['https://example.com/other.md', 'unsupported_scheme']]) {
+    assert.equal((await resolveNoteLink(index, from, address, 'markdown', options)).code, code);
+  }
+  assert.deepEqual(reads, []);
+  const result = await resolveNoteLink(index, from, 'separation.md#closed-diagonal', 'markdown', options);
+  assert.equal(result.ok, true);
+  assert.equal(result.path, target);
+  assert.equal(result.note.text.slice(result.heading.start, result.heading.end), '## Closed diagonal');
+  assert.deepEqual(reads, [target]);
+});

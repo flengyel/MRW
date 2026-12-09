@@ -7,7 +7,7 @@ const os = require('node:os');
 const { digest, validTextPosition, matchesTextPosition } = require('./navigation');
 const { qualifiedIdentifier, canonicalCitation } = require('./sourceIdentifiers');
 const { parseReadingMarkdown, zettelLinkParts, wikiTarget } = require('./readingMarkdown');
-const { buildNoteIndex, resolveNoteLink, backlinks, within, markdown } = require('./documentLinks');
+const { buildNoteIndex, resolveNoteLink, backlinks, within, markdown, isRelativeMarkdownFile } = require('./documentLinks');
 const { documentColumn, hasNativeMarkdownPreview, openNativeMarkdownPreview, showMarkdownPreview } = require('./documentPresentation');
 const { windowsNoteFiles } = require('./noteFiles');
 const { createNoteRefresh } = require('./noteRefresh');
@@ -20,7 +20,7 @@ const { createDocumentPicker } = require('./documentPicker');
 const { createRecentNotes } = require('./recentNotes');
 const { createObsidianNote } = require('./obsidianNotes');
 const KEY = 'mrw.documents.v1';
-function createDocuments({ vscode, context, register, trackLocation, onMarkdown = async () => {}, onDisplayed = () => {}, onNavigated = async () => {}, onNotesFolderChanged = () => {}, resolveReferences, savedDocuments, sourcePlugins, followNotebookResult, obsidianNote = createObsidianNote }) {
+function createDocuments({ vscode, context, register, trackLocation, onMarkdown = async () => {}, onDisplayed = () => {}, onNavigated = async () => {}, onNotesFolderChanged = () => {}, resolveReferences, savedDocuments, sourcePlugins, followNotebookResult, followFromAtlas, obsidianNote = createObsidianNote }) {
   const identityRoot=value=>context.mrwIdentityRoot?.(value)||value;
   const workspace = digest(JSON.stringify({ host: os.hostname(), remote: vscode.env.remoteName || '',
     workspace: identityRoot(vscode.workspace.workspaceFile?.toString()), folders: (vscode.workspace.workspaceFolders || []).map(f => identityRoot(f.uri.toString())) }));
@@ -377,6 +377,39 @@ function createDocuments({ vscode, context, register, trackLocation, onMarkdown 
     }
     return resolveNoteLink({ root: path.parse(source).root, files, ids: new Map(), complete: true }, source, node.target, node.syntax);
   }
+  async function resolveAtlasNote(from, target) {
+    if (from.scheme !== 'file' || !markdown(from.fsPath) || !isRelativeMarkdownFile(target)) {
+      throw new Error('Choose a relative Markdown link from a saved note.');
+    }
+    const root = await folderRoot();
+    let document, version;
+    const result = await resolveNoteLink({ root, files: new Map() }, from.fsPath, target, 'markdown', {
+      async readNote(file) {
+        document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+        version = document.version;
+        return { parsed: parseReadingMarkdown(document.getText()) };
+      },
+    });
+    if (!result.ok) throw new Error(result.error);
+    if (result.type !== 'markdown' || result.path === await canonical(from)) {
+      throw new Error('Choose a link to another Markdown note in the selected notes folder.');
+    }
+    if (!document) {
+      document = await vscode.workspace.openTextDocument(vscode.Uri.file(result.path));
+      version = document.version;
+    }
+    const check = async () => {
+      if (await folderRoot() !== root || await canonical(document.uri) !== result.path) {
+        throw new Error('The linked note or selected notes folder moved. Follow the citation again.');
+      }
+    };
+    await check();
+    if (document.isClosed || document.version !== version) {
+      throw new Error('The linked document changed while opening. Follow the citation again.');
+    }
+    return { document, version, heading: result.heading, path: result.path, check };
+  }
+
   async function follow(doc, node) {
     const parsed = parseReadingMarkdown(doc.getText());
     const current = parsed.all.find(n => n.kind === 'document_link' && n.id === node.id && n.start === node.start && n.end === node.end && n.target === node.target && n.syntax === node.syntax);
@@ -418,6 +451,7 @@ function createDocuments({ vscode, context, register, trackLocation, onMarkdown 
   }
   async function followAtCursor() {
     const editor = vscode.window.activeTextEditor, doc = editor?.document;
+    if (doc?.uri.scheme === 'mrw-atlas-source' && followFromAtlas) return followFromAtlas(editor);
     if (!doc || !markdown(doc.uri.fsPath || '') || doc.uri.scheme !== 'file') throw new Error('Place the cursor on a link in a saved Markdown document.');
     const at = doc.offsetAt(editor.selection.active || editor.selection.start);
     const node = parseReadingMarkdown(doc.getText()).all.find(n => n.kind === 'document_link' && n.start <= at && at <= n.end);
@@ -656,6 +690,6 @@ function createDocuments({ vscode, context, register, trackLocation, onMarkdown 
     if (!last) throw new Error('No document has been opened here. Use Open Document.');
     if (await display(vscode.Uri.parse(last), lastLocation, supersede(), undefined, { exactLocation: false })) await persist();
   });
-  return { check, grant, follow, changed, isNote, openInObsidian, copyLink, handleUri, openLinkedDocument, noteActions, watchNotes: noteRefresh.start, returnToDocument, restoreLatest: repairSupersededDisplay, hasOrigin: () => !!origin, supersede };
+  return { check, grant, follow, resolveAtlasNote, changed, isNote, openInObsidian, copyLink, handleUri, openLinkedDocument, noteActions, watchNotes: noteRefresh.start, returnToDocument, restoreLatest: repairSupersededDisplay, hasOrigin: () => !!origin, supersede };
 }
 module.exports = { createDocuments };

@@ -185,7 +185,7 @@ test('local Markdown headings, duplicate anchors and external references remain 
   assert.deepEqual(result.references.map(n => n.status), ['resolved', 'resolved', 'resolved', 'external']);
   assert.equal(result.references[0].target, result.references[2].target);
   assert.notEqual(result.references[0].target, result.references[1].target);
-  assert.ok(result.limitations.some(n => n.includes('not fetched'))); spans(text, result);
+  assert.ok(result.limitations.some(n => n.includes('without opening their targets'))); spans(text, result);
 });
 
 test('more than 64 source entries remain available for bounded component graphs', () => {

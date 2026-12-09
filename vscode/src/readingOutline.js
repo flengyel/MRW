@@ -29,7 +29,7 @@ function validPin(pin) {
     Number.isSafeInteger(pin.start) && Number.isSafeInteger(pin.end) && pin.start >= 0 && pin.end >= pin.start;
 }
 
-function registerReadingOutline({ vscode, context, register, followReference, resolveReferences, onReturnChanged, onDocumentChange, savedDocuments, compile, sourcePlugins, openBundledNote, followNotebookResult, returnFromAtlas }) {
+function registerReadingOutline({ vscode, context, register, followReference, resolveReferences, onReturnChanged, onDocumentChange, savedDocuments, compile, sourcePlugins, openBundledNote, followNotebookResult, returnFromAtlas, followFromAtlas }) {
   const saved = context.workspaceState.get(KEY) || {};
   let overviewUri = typeof saved.uri === 'string' ? saved.uri : undefined;
   let document, model, timer, generation = 0, origin = validPin(saved.origin) ? saved.origin : undefined;
@@ -280,7 +280,7 @@ function registerReadingOutline({ vscode, context, register, followReference, re
     })();
     return noteActionJob;
   }
-  const documents = createDocuments({ vscode, context, register, trackLocation, resolveReferences, savedDocuments, sourcePlugins, followNotebookResult,
+  const documents = createDocuments({ vscode, context, register, trackLocation, resolveReferences, savedDocuments, sourcePlugins, followNotebookResult, followFromAtlas,
     onNotesFolderChanged: () => void refreshNoteActions(true),
     onDisplayed: uri => { displayedUri = uri; refresh(); },
     onNavigated: async () => { route = 'ordinary'; await persist(); },
@@ -389,7 +389,7 @@ function registerReadingOutline({ vscode, context, register, followReference, re
     await persist();
   });
   async function returnToReadingOutline(options) {
-    if (!options && returnFromAtlas?.()) return;
+    if (!options && await returnFromAtlas?.()) return;
     if (!options?.retained && route === 'ordinary' && await documents.returnToDocument()) return;
     documents.supersede();
     const destination = options && Object.hasOwn(options, 'location') ? options.location : origin;
@@ -437,7 +437,7 @@ function registerReadingOutline({ vscode, context, register, followReference, re
     const doc = await vscode.workspace.openTextDocument(vscode.Uri.parse(origin.uri));
     await checkDocument(doc); selected = undefined; await selectOverview(doc, ++generation, true); await showReadingView(doc, documentColumn(doc));
   }
-  return { currentLocation:()=>structuredClone(selected || (document && {uri:document.uri.toString(),revision:digest(document.getText()),start:0,end:0})), provider, refresh, checkFile, returnDestination, returnToStudy, openLinkedDocument:documents.openLinkedDocument,
+  return { currentLocation:()=>structuredClone(selected || (document && {uri:document.uri.toString(),revision:digest(document.getText()),start:0,end:0})), provider, refresh, checkFile, returnDestination, returnToStudy, openLinkedDocument:documents.openLinkedDocument, resolveAtlasNote:documents.resolveAtlasNote,
     openSimplicialFibers: () => documents.openLinkedDocument(simplicialFibers), extendMarkdownIt: wikiLinks.extendMarkdownIt, handleDocumentUri: wikiLinks.handleUri };
 }
 module.exports = { registerReadingOutline, trackLocation };

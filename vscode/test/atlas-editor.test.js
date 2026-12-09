@@ -11,7 +11,7 @@ const { createAtlas } = require('../src/atlasModel');
 const { extractAtlasText } = require('../src/atlasText');
 const { digest } = require('../src/navigation');
 
-async function harness(t, { compareWithLean } = {}) {
+async function harness(t, atlasActions = {}) {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'mrw-atlas-editor-'));
   t.after(() => fs.rm(home, { recursive: true, force: true }));
   const root = path.join(home, 'workspace');
@@ -70,8 +70,10 @@ async function harness(t, { compareWithLean } = {}) {
       showErrorMessage: message => errors.push(message),
       async showTextDocument(doc, options) {
         calls.push(['showTextDocument', doc, options]);
-        api.window.activeTextEditor = { document: doc };
-        return { revealRange() {} };
+        const selection = options.selection && { ...options.selection, active: options.selection.end, isEmpty: false };
+        const editor = { document: doc, selection, revealRange() {} };
+        api.window.activeTextEditor = editor;
+        return editor;
       },
       createWebviewPanel() {
         const created = panel();
@@ -96,7 +98,7 @@ async function harness(t, { compareWithLean } = {}) {
   };
   const context = { subscriptions: [], extensionPath: path.resolve(__dirname, '..') };
   const controller = registerAtlas({
-    vscode: api, context, compareWithLean,
+    vscode: api, context, ...atlasActions,
     register: (id, fn) => handlers.set(id, fn),
     bridge: async request => {
       assert.ok(writes.allowed, 'Opening must not call bridge');
@@ -230,7 +232,7 @@ test('external atlas stays read-only, uses only captured evidence and preserves 
   await panel.receive({ type: 'openSource', entry: entry.id, part: 'entry' });
   assert.equal(h.calls.find(call => call[0] === 'showTextDocument')[2].preview, false);
   assert.ok(!h.calls.some(call => call[0] === 'workbench.action.keepEditor'));
-  assert.ok(h.controller.returnFromCapture());
+  assert.ok(await h.controller.returnFromCapture());
   await panel.receive({ type: 'return' });
   assert.ok(h.calls.filter(call => call[0] === 'openTextDocument').every(call => call[1].scheme === 'mrw-atlas-source'));
   assert.deepEqual(await fs.readFile(file), before);
@@ -480,4 +482,107 @@ test('atlas comparison hands off the selected pinned statement and leaves the at
   assert.equal(source.end, theorem.statement.end);
   assert.equal(await fs.readFile(file, 'utf8'), original);
   assert.deepEqual(h.errors, []);
+});
+
+test('the second atlas citation keeps its selected note passage and exact Return after reopening', async t => {
+  const criterion = 'Hausdorffness is equivalent to closedness of the diagonal.';
+  const originalNote = '## Closed diagonal\n\n' + criterion + '\n';
+  const link = '[closed diagonal](separation.md#closed-diagonal)';
+  const given = '## Lemma. Closed fiber products\n\n### Proof\n\nConsider ' + link + '.\n\nApply ' + link + '.\n';
+  const fingerprint = digest(originalNote);
+  const pin = 'mrw-outline:v1/' + 'a'.repeat(64) + '/' + randomUUID() + '/' + fingerprint + '/' + randomUUID() +
+    '/3.0-3.' + criterion.length;
+  let notePath, target, h, shownRetained, finishOpen;
+  const retainedReady = new Promise(resolve => { shownRetained = resolve; });
+  const finishedOpening = new Promise(resolve => { finishOpen = resolve; });
+  const actions = [];
+  h = await harness(t, {
+    async resolveAtlasNote(source, destination) {
+      actions.push(['follow', source.fsPath, destination]);
+      const current = await fs.readFile(notePath, 'utf8').catch(() => undefined);
+      if (!current) throw new Error('The linked document is missing.');
+      target = await h.api.workspace.openTextDocument(h.uri(notePath));
+      return { document: target, version: target.version, heading: { start: 0, end: 18 },
+        path: notePath, async check() { await fs.access(notePath); } };
+    },
+    async retainAtlasSelection(invocation, scope) {
+      actions.push(['retain', scope]);
+      assert.equal(scope.path, notePath);
+      assert.equal(scope.root, h.root);
+      assert.equal(invocation.document.getText().slice(invocation.document.offsetAt(invocation.range.start),
+        invocation.document.offsetAt(invocation.range.end)), criterion);
+      return { reference: pin };
+    },
+    async openAtlasPassage(reference, root, viewColumn, onOpened) {
+      actions.push(['openRetained', reference]);
+      assert.equal(reference, pin);
+      assert.equal(root, h.root);
+      const uri = h.api.Uri.from({ scheme: 'mrw-record', authority: 'retained', path: '/separation.md' });
+      const document = { uri, getText: () => criterion };
+      await h.api.window.showTextDocument(document, { viewColumn });
+      onOpened(uri);
+      shownRetained();
+      await finishedOpening;
+    },
+  });
+  notePath = path.join(h.root, 'separation.md');
+  const origin = path.join(h.root, 'products.md');
+  await fs.writeFile(notePath, originalNote);
+  await fs.writeFile(origin, given);
+  const atlasFile = h.uri(path.join(h.root, 'original.mrw-atlas.json'));
+  const legacy = { ...createAtlas({ source: { uri: h.uri(origin).toString(), language: 'markdown',
+    title: 'Fiber products', text: given, revision: digest(given) }, extraction: extractAtlasText(given, 'markdown') }),
+    id: randomUUID() };
+  await fs.writeFile(atlasFile.fsPath, JSON.stringify(legacy));
+  const doc = await h.custom.provider.openCustomDocument(atlasFile, {}, {});
+  const originalPanel = h.panel();
+  const c = await h.custom.provider.resolveCustomEditor(doc, originalPanel, {});
+  assert.equal(actions.length, 0, 'Opening an old atlas leaves the linked notes alone');
+  const [first, second] = c.atlas.extraction.references;
+  const component = second.owner;
+  await originalPanel.receive({ type: 'selectComponent', component });
+  assert.match(originalPanel.webview.html, /Open linked note/);
+  await originalPanel.receive({ type: 'openSource', reference: second.id });
+  await h.controller.followFromCapture(h.api.window.activeTextEditor);
+  assert.equal(h.api.window.activeTextEditor.document, target);
+  assert.deepEqual(h.api.window.activeTextEditor.selection.end, target.positionAt(18));
+  const editor = h.api.window.activeTextEditor;
+  editor.selection = { start: target.positionAt(20), end: target.positionAt(20 + criterion.length), isEmpty: false };
+  await h.handlers.get('mrw.retainAtlasCitation')();
+  const [one, two] = c.atlas.extraction.references;
+  assert.equal(one.retainedPassage, undefined);
+  assert.equal(two.retainedPassage, pin);
+  assert.equal(c.unsaved, true);
+  function assertSecondOccurrence() {
+    const { document, selection } = h.api.window.activeTextEditor;
+    assert.equal(document.uri.scheme, 'mrw-atlas-source');
+    assert.equal(document.offsetAt(selection.start), second.start);
+    assert.equal(document.offsetAt(selection.end), second.end);
+  }
+  assertSecondOccurrence();
+  await h.handlers.get('mrw.returnToAtlas')();
+  h.writes.allowed = true;
+  await originalPanel.receive({ type: 'saveAtlas' });
+  assert.equal(h.publications.length, 1);
+  const latestFile = h.uri(h.publications[0].path);
+  assert.deepEqual(JSON.parse(await fs.readFile(atlasFile.fsPath)), legacy, 'The old atlas bytes were preserved');
+  await fs.writeFile(notePath, '## Closed diagonal\n\nThe note has been revised.\n');
+  const saved = await h.custom.provider.openCustomDocument(latestFile, {}, {});
+  const reopened = h.panel();
+  const next = await h.custom.provider.resolveCustomEditor(saved, reopened, {});
+  await reopened.receive({ type: 'selectComponent', component });
+  assert.match(reopened.webview.html, /Open retained passage/);
+  await fs.rename(notePath, notePath + '.away');
+  await reopened.receive({ type: 'openCitation', reference: first.id });
+  assert.match(h.errors.at(-1), /linked document is missing/);
+  assert.equal(next.atlas.extraction.references[0].retainedPassage, undefined);
+  const opening = reopened.receive({ type: 'openCitation', reference: second.id });
+  try {
+    await retainedReady;
+    assert.equal(h.api.window.activeTextEditor.document.getText(), criterion);
+    assert.ok(await h.controller.returnFromCapture());
+    assertSecondOccurrence();
+  } finally { finishOpen(); }
+  await opening;
+  assert.deepEqual(actions.map(call => call[0]), ['follow', 'retain', 'follow', 'openRetained']);
 });
