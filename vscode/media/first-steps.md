@@ -699,6 +699,14 @@ equations. Use **Show prose** to include surrounding passages. Zoom with
 can use additional diagram pages. Select a node to read its typeset passage or
 open the exact source. **Return to Atlas** restores the node. Use **Reading
 list** to rename or group components.
+
+To cite a passage in another Markdown file in the selected notes folder, choose
+**Open linked note** beside the citation. Select the passage in that note and
+right-click **Retain Selection for Atlas Citation**. MRW returns to that
+citation. Use **Return to Atlas**, then **Save atlas revision**. From the saved
+atlas, **Open retained passage** opens the captured wording after edits to the
+other note. **Return to Document** selects the same citing occurrence.
+
 Open a component to write the argument or copy a companion handoff. Review and
 correct reasons before saving the proof outline.
 Open a saved `.mrw-atlas.json` file in VS Code to recover the atlas and
