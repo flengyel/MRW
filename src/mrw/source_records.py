@@ -7,7 +7,7 @@ from pathlib import Path
 from uuid import uuid4,uuid5,NAMESPACE_URL
 from urllib.parse import urlsplit
 
-from .source_plugins import Registry,Acquisition,manifest,qualified,parse_qualified,page_url,LIMIT
+from .source_plugins import Registry,Acquisition,manifest,qualified,parse_qualified,page_url,LIMIT,resource_limit
 from .source_rendering import validate_tokens
 from .source import SourceDocument
 from .source_outlines import OutlineStore,SCHEMA,BIBLIOGRAPHY,encoded,directory,identity,now,validate_state,span_text
@@ -84,7 +84,8 @@ def packet_check(packet):
     if producer!=dict(pluginId=spec['pluginId'],pluginVersion=spec['pluginVersion'],apiVersion=1):raise ValueError('Invalid source transformation producer')
     metadata_check(spec,packet['item'],packet['plan'])
     resources={}
-    if not isinstance(packet['resources'],dict) or not 1<=len(packet['resources'])<=8:raise ValueError('Invalid retained source resources')
+    if not isinstance(packet['resources'], dict) or not 1 <= len(packet['resources']) <= resource_limit(spec):
+        raise ValueError('Invalid retained source resources')
     for name,r in packet['resources'].items():
         if not isinstance(r,dict) or set(r)!={'url','sha256','bytes'}:raise ValueError('Invalid acquired resource record')
         if not isinstance(name,str) or not name or len(name)>128 or any(p in ('.','..','') for p in name.split('/')):raise ValueError('Invalid retained resource name')

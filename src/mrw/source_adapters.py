@@ -25,6 +25,9 @@ class ProfileAdapter:
             tags=host.fetch('tags/tags',RAW+commit+'/tags/tags');chapter,_=chapter_for(tag_map(tags)[0],item['itemId'])
             for name in (chapter+'.tex','COPYING','preamble.tex'):host.fetch(name,RAW+commit+'/'+name)
             return dict(primary=chapter+'.tex',revision=dict(kind='git',label=commit,verified=True),canonicalUrl=self.live_url(item),identityKey=self.live_url(item)+'@'+commit)
+        if self.manifest['parser'] == 'clowder-html-v1':
+            from .clowder_adapter import acquire
+            return acquire(item, host, self.manifest)
         url=page_url(self.manifest,item['itemId'],item.get('revision'))
         host.fetch('page.html',url)
         # An explicit numbered revision is verified against the acquired page,
@@ -57,6 +60,9 @@ class ProfileAdapter:
         if spec['parser']=='nlab-html-v1':
             from .nlab_adapter import parse
             return parse(source,item,spec)
+        if spec['parser'] == 'clowder-html-v1':
+            from .clowder_adapter import parse
+            return parse(source, item, resources, spec)
         raise ValueError('Installed parser family unavailable: '+spec['parser'])
 
 

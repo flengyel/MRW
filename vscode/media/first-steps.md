@@ -560,7 +560,13 @@ page separately. The online page may have changed since import; switching views
 does not update saved text or relocate annotations. Save reader annotations
 explicitly before closing the reader.
 
-## Import another source
+## Read Clowder and nLab
+
+In **Sources and References…**, choose **Import Clowder…** and enter
+`clowder:02HX` to read the subsection on the Yoneda lemma. MRW retains the
+tagged HTML page and its supported diagrams. The theorem and proof open
+separately in **Saved text**. Some tags lead to a contents list with links to
+subsections. See [Reading Clowder](https://github.com/flengyel/MRW/blob/main/docs/CLOWDER_WORKFLOW.md).
 
 In **Sources and References…**, choose **Import nLab Page…**, paste a page URL,
 and select Whole page or a heading with its subsections. **Import Source…** lists

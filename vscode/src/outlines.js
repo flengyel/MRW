@@ -877,7 +877,8 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
       section=await vscode.window.showQuickPick([...preview.choices].sort((a,b)=>(b.id===preview.default)-(a.id===preview.default)).map(c=>({label:c.title,description:c.id===preview.default?'Selected by supplied heading or default':'',...c})),{placeHolder:'Choose Whole page or a heading with its subsections'});
       if(!section)return;
     }
-    const destination=await bridge({method:'artifact_status'}),choice=selected.urlRules.identifier==='tag'?'Import section':'Import source';
+    const destination = await bridge({ method: 'artifact_status' });
+    const choice = section.title === 'Whole section' ? 'Import section' : 'Import source';
     const confirm=await vscode.window.showWarningMessage('Import '+preview.attribution.authors+' — '+preview.title+' ('+preview.sourceId+')?\n'
       +'Plugin: '+preview.producer.pluginId+' '+preview.producer.pluginVersion+' · API '+preview.producer.apiVersion+'\n'
       +'Revision: '+(preview.revision.label||'Dated, hashed snapshot')+'\nSHA-256: '+preview.sourceRevision+'\n'
@@ -896,6 +897,10 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
   register('mrw.importNlabPage', () => locked(() => importSource({
     sourceId: 'nlab',
     example: 'https://ncatlab.org/nlab/show/adjoint+functor',
+  })));
+  register('mrw.importClowder', () => locked(() => importSource({
+    sourceId: 'clowder',
+    example: 'https://clowderproject.com/tag/02HX.html',
   })));
   register('mrw.importSource',()=>locked(()=>importSource()));
   register('mrw.reparseSource',()=>locked(()=>importSource({sourceId:current().result.outline.published?.source_id},current())));
@@ -1094,7 +1099,8 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
     ['Follow document link', 'mrw.followDocumentLink'], ['Show backlinks…', 'mrw.showBacklinks'], ['Reopen document', 'mrw.reopenDocument'], ['Show contents', 'mrw.openReadingOutline'],
     ['Open tutorial', 'mrw.openTutorial'],
     ['Return to document', 'mrw.returnToReadingOutline'], ['Import Stacks Project section…', 'mrw.importStacksSection'], ['Import Kerodon section…', 'mrw.importKerodonSection'],
-    ['Import nLab page…', 'mrw.importNlabPage'], ['Import source…','mrw.importSource'], ['Add source plugin…','mrw.addSourcePlugin'], ['Manage source plugins…','mrw.manageSourcePlugins'], ['Reparse saved source…','mrw.reparseSource'],
+    ['Import nLab page…', 'mrw.importNlabPage'], ['Import Clowder…', 'mrw.importClowder'],
+    ['Import source…','mrw.importSource'], ['Add source plugin…','mrw.addSourcePlugin'], ['Manage source plugins…','mrw.manageSourcePlugins'], ['Reparse saved source…','mrw.reparseSource'],
     ['Import Markdown text…', 'mrw.importObsidianNote'],
     ['Retain document as source', 'mrw.createOutline'], ['Open saved source…', 'mrw.openOutline'],
     ['Copy source or passage link…', 'mrw.copyOutlineLink'], ['Open link from clipboard', 'mrw.openLinkFromClipboard'],

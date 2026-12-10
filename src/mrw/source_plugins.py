@@ -20,8 +20,18 @@ from .workspace import strict_json
 
 API = 1
 LIMIT = 2 * 1024 * 1024
+CLOWDER_ORIGIN = 'https://clowderproject.com'
+CLOWDER_ALIAS = 'https://www.clowderproject.com'
 NAMESPACE = re.compile(r'[a-z][a-z0-9-]{0,63}')
 CAPABILITIES = {'onlineView', 'savedImport', 'sectionSelection', 'revisionLookup'}
+
+
+def resource_limit(spec):
+    # A Clowder proof can refer to several independently published SVG files.
+    # The combined byte bound still applies to the whole acquisition.
+    if (spec['sourceId'], spec['pluginId'], spec['parser']) == ('clowder', 'mrw.clowder', 'clowder-html-v1'):
+        return 16
+    return 8
 
 
 def builtin(source, name, parser, origin, authors, license, *, online=True, revisions=False, sections=False):
@@ -38,6 +48,11 @@ BUILTINS = [
 ]
 BUILTINS[0]['origins'] += ['https://api.github.com','https://raw.githubusercontent.com']
 BUILTINS[2]['urlRules'] = dict(itemPath='/nlab/show/{id}', revisionPath='/nlab/revision/{id}/{revision}', identifier='page')
+clowder = builtin('clowder', 'Clowder', 'clowder-html-v1', CLOWDER_ORIGIN,
+                  'The Clowder Project contributors', 'GNU Free Documentation License 1.2 (upstream LICENCE.md retained)')
+clowder['origins'].append('https://raw.githubusercontent.com')
+clowder['urlRules']['itemPath'] = '/tag/{id}.html'
+BUILTINS.append(clowder)
 
 
 def manifest(value, *, profile=False):
@@ -99,7 +114,10 @@ def normalize(spec,value):
     value=value.strip();fragment=None;revision=None
     if value.startswith('https://'):
         uri=urlsplit(value)
-        if uri.username or uri.password or uri.query or 'https://'+uri.netloc!=spec['origins'][0]:raise ValueError('Use this source\'s declared canonical URL')
+        origin = 'https://' + uri.netloc
+        is_clowder_alias = spec['sourceId'] == 'clowder' and origin == CLOWDER_ALIAS
+        if uri.username or uri.password or uri.query or (origin != spec['origins'][0] and not is_clowder_alias):
+            raise ValueError("Use this source's declared canonical URL")
         raw=uri.path;found=None
         for revision_url in (True,False):
             rule=spec['urlRules']['revisionPath' if revision_url else 'itemPath']
@@ -207,7 +225,9 @@ class Acquisition:
         if name in self.resources:
             if self.resources[name]['url']!=url:raise ValueError('Conflicting acquisition resource name')
             return self.resources[name]['bytes']
-        if len(self.resources)>=8:raise ValueError('At most eight acquired resources per snapshot')
+        limit_count = resource_limit(self.spec)
+        if len(self.resources) >= limit_count:
+            raise ValueError(f'At most {limit_count} acquired resources per snapshot')
         if self.downloader:raw=self.downloader(url,limit)
         else:
             with build_opener(ProxyHandler({}),NoRedirect()).open(Request(url,headers={'User-Agent':'MRW-Source-Importer/1','Accept-Encoding':'identity'}),timeout=25) as r:

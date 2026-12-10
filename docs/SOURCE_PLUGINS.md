@@ -10,8 +10,9 @@ bounded inspection interface.
 API 1 below does not grant access to maintenance, scheduling or storage repair.
 
 **Import Source…** lists enabled sources. **Sources and References…** also
-offers direct commands for Stacks Project, Kerodon and nLab.
-Use [**Import nLab Page…**](NLAB_WORKFLOW.md) to select a page or section.
+offers direct commands for Stacks Project, Kerodon, Clowder and nLab.
+Use [**Import Clowder…**](CLOWDER_WORKFLOW.md) for a Clowder tag page or
+[**Import nLab Page…**](NLAB_WORKFLOW.md) for a named page or heading.
 **Add Source Plugin…** registers a local JSON profile or a selected installed
 Python adapter. No window reload or VSIX rebuild is required.
 **Manage Source Plugins…** enables, disables or removes registrations.
@@ -36,7 +37,8 @@ Kerodon section structure, including complete tagged statements and proof
 articles. Different selectors, asset handling or revision conventions need a
 parser change, not a guessed configuration. `nlab-html-v1` expects nLab revision
 bodies and headings. The built-in `stacks-git-v1` acquisition is not configurable
-as a data-only profile. Clowder and PreTeXt are candidates, not supported imports.
+as a data-only profile. Clowder uses its own adapter for its static tag pages.
+PreTeXt remains a candidate for another adapter.
 
 ## A working external Python adapter
 
@@ -92,12 +94,14 @@ Revision kinds are `git`, `upstream-revision` and `dated-snapshot`. An optional
 existing Stacks/Kerodon identities). Its authority is still constrained by source
 namespace, exact bytes and private scope; it cannot overwrite a conflicting source.
 
-Fetching allows at most eight resources, 2 MiB combined UTF-8 bytes, 25 seconds
-per response, and exact declared HTTPS origins. Redirects, credential URLs,
-proxies and fragments in fetch URLs are rejected. No downloaded scripts, remote
-media fetch or automatic TeX compilation is provided. Executable adapters are
-trusted code and can perform their own I/O; these helper limits do not sandbox
-them. Use the helper to retain complete acquisition provenance.
+Fetching allows at most eight resources (sixteen for the built-in Clowder
+adapter), 2 MiB of combined UTF-8 bytes and 25 seconds for each response. It
+requires exact declared HTTPS origins. Redirects, credential URLs, proxies and
+fragments in fetch URLs are rejected. Clowder can retain same-site published SVG
+files during import. The offline reader renders them with the restricted SVG
+vocabulary and runs only its bundled renderer. Executable adapters are trusted
+code and can perform their own I/O. Use the helper to retain complete
+acquisition provenance.
 
 ## Manifest
 

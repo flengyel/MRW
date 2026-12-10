@@ -104,12 +104,11 @@ its schedule.
 | [Zotero](ZOTERO_WORKFLOW.md) | Read-only reference and attachment access; citation rendering. |
 | [Lean](LEAN_STUDY_WORKFLOW.md) | Native proof interaction and optional [local lesson packs](LEAN_LESSON_PACKS.md). |
 | [Jupyter and SagePod](SAGEPOD_NOTEBOOK_WORKFLOW.md) | Notebook execution, with MRW capture, comparison and export of retained results. |
-| [Source plugins](SOURCE_PLUGINS.md) | Explicit imports from Stacks Project, Kerodon and nLab. |
+| [Source plugins](SOURCE_PLUGINS.md) | Explicit imports from Stacks Project, Kerodon, Clowder and nLab. |
 | [Diagnostics companion](DIAGNOSTICS_PLUGIN.md) | Optional local feature-use and integrity reports. |
 
 CoCalc, Wolfram interoperability, repository study imports and broader
-lab-notebook provenance remain proposed. Clowder and PreTeXt source adapters
-also remain proposed. The [provenance design](PROVENANCE_DESIGN.md) defines the
+lab-notebook provenance and a PreTeXt source adapter remain proposed. The [provenance design](PROVENANCE_DESIGN.md) defines the
 common W3C PROV vocabulary for new integrations. External systems retain their
 editors, execution environments and managed data.
 

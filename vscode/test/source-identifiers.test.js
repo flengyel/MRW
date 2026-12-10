@@ -27,6 +27,23 @@ test('document links and backlink occurrences retain qualified source identity a
  assert.equal((await backlinks(index,'stacks-project:0004')).occurrences.length,1);
 });
 
+test('Clowder tags retain their namespace across website aliases and Markdown backlinks', async t => {
+  const id = 'clowder:02HY';
+  const url = 'https://clowderproject.com/tag/02HY.html';
+  const alias = 'https://www.clowderproject.com/tag/02HY.html';
+  assert.equal(qualifiedIdentifier(url), id);
+  assert.equal(qualifiedIdentifier(alias), id);
+  assert.equal(canonicalCitation(id), url);
+  assert.equal(qualifiedIdentifier('https://clowderproject.com.evil.invalid/tag/02HY.html'), undefined);
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'mrw-clowder-links-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await fs.writeFile(path.join(root, 'note.md'), '# Work\n[Clowder](' + alias + ')\n[[clowder:02HY]]\n[[kerodon:02HY]]\n');
+  const index = await buildNoteIndex(root);
+  const found = await backlinks(index, id);
+  assert.equal(found.occurrences.length, 2);
+  assert.ok(found.occurrences.every(item => item.qualified_id === id));
+});
+
 test('named pages preserve case, Unicode, literal plus, slashes, revision URLs and heading fragments',async t=>{
  const {setSources}=require('../src/sourceIdentifiers');
  const id='nlab:A%2BB%2F%CE%B1';

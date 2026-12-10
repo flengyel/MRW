@@ -23,6 +23,7 @@ The installed **MRW: Open Tutorial** command describes the active extension buil
 | Connect and inspect shared usage history | [Usage history](USAGE_HISTORY.md) |
 | Render TikZ in notes or reader annotations | [TikZ diagrams](TIKZ_WORKFLOW.md) |
 | Retain a Stacks Project or Kerodon section | [Published sections](STACKS_WORKFLOW.md) |
+| Retain a Clowder section, result or item | [Clowder](CLOWDER_WORKFLOW.md) |
 | Retain an nLab page or heading | [nLab](NLAB_WORKFLOW.md) |
 | Distinguish a source item, its revision and a quoted passage | [Source identifiers](SOURCE_IDENTIFIERS.md) |
 | Ask about a passage using Codex or MRW's separate API connector | [AI assistance](READER_AI_WORKFLOW.md) |

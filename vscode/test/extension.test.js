@@ -2598,6 +2598,40 @@ test('Import nLab Page carries the chosen heading and unchanged retained revisio
   assert.equal(restored.published.qualified_tag, 'nlab:adjoint%20functor');
 });
 
+test('Clowder import shows an exact statement, its proof and published diagrams through the shared reader', async t => {
+  const root = await temporary(t);
+  const h = await harness(root);
+  h.setService((extension, executable, request, options) => runBridge(extension, executable, request, {
+    ...options,
+    spawn: (command, args, settings) => require('node:child_process').spawn(command,
+      [args[0], path.join(extension, 'test/published_source_bridge.py')], settings),
+  }));
+  h.inputs.push('clowder:02HX');
+  h.endings.push('Import source');
+  const retained = await h.commands.get('mrw.importClowder')();
+  assert.ok(retained, h.errors.join('\n'));
+  assert.equal(retained.outline.published.qualified_tag, 'clowder:02HX');
+  const parts = Object.values(retained.outline.published.parts);
+  assert.deepEqual(parts.map(p => [p.qualified_tag, p.role]), [
+    ['clowder:02HX', 'context'], ['clowder:02HY', 'statement'], ['clowder:02HY', 'proof'],
+  ]);
+  assert.equal(parts[2].tokens.filter(t => t.kind === 'svg').length, 10);
+  await h.panels[0].receive({ type: 'stacks_reference', tag: 'clowder:02HY' });
+  const message = h.panels[0].webview.messages.findLast(m => m.type === 'outline');
+  assert.ok(message.reference.uri.startsWith('mrw-outline:v2/clowder:02HY/'));
+  assert.ok(message.reference.uri.includes(retained.outline.source.revision));
+  await h.panels[0].receive({ type: 'stacks_citation', tag: 'clowder:00XJ' });
+  assert.equal(h.api.external.path, 'https://clowderproject.com/tag/00XJ.html');
+
+  const again = await harness(root);
+  await again.commands.get('mrw.openOutline')();
+  const reopened = again.panels[0].webview.messages.findLast(m => m.type === 'outline').model.outline;
+  assert.deepEqual(reopened.published.parts, retained.outline.published.parts);
+  assert.equal(again.requests.some(r => r.method === 'outline_source_prepare'), false);
+  assert.deepEqual(h.errors, []);
+  assert.deepEqual(again.errors, []);
+});
+
 test('import completion notifications do not hold the reader lock or block Return and refresh', async t => {
   for (const source of ['stacks', 'kerodon']) await t.test(source, async t => {
     const root = await temporary(t, true), file = path.join(root, 'overview.md');

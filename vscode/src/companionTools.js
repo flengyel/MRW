@@ -37,6 +37,7 @@ const GROUPS={
   ['Import Stacks Project section…','importStacksSection'],
   ['Import Kerodon section…','importKerodonSection'],
   ['Import nLab page…','importNlabPage'],
+  ['Import Clowder…','importClowder'],
   ['Import source…','importSource'],
   ['Find Zotero reference…','findZoteroReference'],
   ['Resume retained Zotero reference…','resumeZoteroReference'],

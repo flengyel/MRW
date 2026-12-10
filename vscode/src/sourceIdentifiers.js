@@ -6,6 +6,7 @@ const sources=new Map([
  ['stacks-project',{origins:['https://stacks.math.columbia.edu'],urlRules:{identifier:'tag',itemPath:'/tag/{id}',revisionPath:null}}],
  ['kerodon',{origins:['https://kerodon.net'],urlRules:{identifier:'tag',itemPath:'/tag/{id}',revisionPath:null}}],
  ['nlab',{origins:['https://ncatlab.org'],urlRules:{identifier:'page',itemPath:'/nlab/show/{id}',revisionPath:'/nlab/revision/{id}/{revision}'}}],
+ ['clowder',{origins:['https://clowderproject.com'],urlRules:{identifier:'tag',itemPath:'/tag/{id}.html',revisionPath:null}}],
 ]);
 function setSources(items){
  for(const item of Array.isArray(items)?items:[]){
@@ -27,7 +28,8 @@ function urlIdentity(value){
  let uri;try{uri=new URL(value);}catch{return;}
  if(uri.protocol!=='https:'||uri.username||uri.password||uri.search)return;
  for(const [source,spec] of sources){
-  if(uri.origin!==spec.origins[0])continue;
+  const isClowderAlias = source === 'clowder' && uri.origin === 'https://www.clowderproject.com';
+  if (uri.origin !== spec.origins[0] && !isClowderAlias) continue;
   for(const template of [spec.urlRules.itemPath,spec.urlRules.revisionPath]){
    if(!template)continue;
    const pattern=template.split('{id}').map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('(.+?)').replace('\\{revision\\}','[1-9][0-9]*');

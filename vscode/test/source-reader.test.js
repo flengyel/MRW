@@ -24,7 +24,7 @@ test('blocked sources show a capability limit and malformed origins cannot becom
 });
 test('named source imports remain in the native Sources and References route',()=>{
  const m=require('../package.json'),welcome=m.contributes.viewsWelcome.find(v=>v.view==='mrw.commands').contents;
- assert.match(welcome,/command:mrw.sourceTools/);const {GROUPS}=require('../src/companionTools');for(const id of ['importStacksSection','importKerodonSection','importNlabPage'])assert.ok(GROUPS.sourceTools.some(row=>row[1]===id));
+ assert.match(welcome,/command:mrw.sourceTools/);const {GROUPS}=require('../src/companionTools');for(const id of ['importStacksSection','importKerodonSection','importNlabPage','importClowder'])assert.ok(GROUPS.sourceTools.some(row=>row[1]===id));
  assert.equal(m.contributes.viewsWelcome.find(v=>v.view==='mrw.commands').when,undefined);
- for(const id of ['mrw.importStacksSection','mrw.importKerodonSection','mrw.importNlabPage'])assert.ok(m.contributes.commands.some(c=>c.command===id));
+ for(const id of ['mrw.importStacksSection','mrw.importKerodonSection','mrw.importNlabPage','mrw.importClowder'])assert.ok(m.contributes.commands.some(c=>c.command===id));
 });

@@ -5,7 +5,7 @@ revision of that item's contents. Retained references distinguish four fields:
 
 | Field | Example | Meaning |
 | --- | --- | --- |
-| Qualified item ID | `stacks-project:08ZH`, `kerodon:0004`, `nlab:adjoint%20functor` | Source namespace and source-local item |
+| Qualified item ID | `stacks-project:08ZH`, `kerodon:0004`, `clowder:02HY`, `nlab:adjoint%20functor` | Source namespace and source-local item |
 | Content revision | Retained SHA-256; Stacks Project also retains a Git commit | The exact acquired bytes |
 | Passage | Outline/region identity and scalar start/end range | The exact quotation within those bytes |
 | Private scope | Workspace/store identity | Where MRW resolves the retained reference |
@@ -49,6 +49,7 @@ assert that those quotations are identical.
 | --- | --- | --- |
 | `stacks-project` | Official Git chapter, tag map, license and preamble at one commit | Git commit, exact file hashes, UTC time, source spans |
 | `kerodon` | One official section/subsection HTML page | Exact response hash, UTC time, HTML source spans |
+| `clowder` | One tagged HTML page, upstream license and bounded SVG diagrams | Response and asset hashes, UTC time, HTML source spans |
 
 Stacks Project and Kerodon use [Gerby](https://gerby-project.github.io/). This
 allows common published-source identity and reader controls, while acquisition,
@@ -58,6 +59,10 @@ Unsupported media has a warning and exact retained HTML; an unsupported page
 structure fails rather than inventing a complete section. Live page comments
 and navigation are excluded from mathematical passages; the original response
 remains retained unchanged.
+
+[Clowder](CLOWDER_WORKFLOW.md) uses Gerby with its own static page layout and
+`/tag/<id>.html` URLs. Its qualified tags identify sections, results and
+numbered items. Clowder's website aliases resolve to the same source identity.
 
 nLab uses named pages and explicit official HTML snapshots through the same API.
 Page identities percent-encode Unicode, spaces, literal plus and slash reversibly;

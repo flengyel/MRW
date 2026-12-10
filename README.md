@@ -38,7 +38,7 @@ It requires VS Code 1.95 or later and Python 3.11 or later.
 
 | Task | How to do it |
 | --- | --- |
-| Cite a passage | Use [**Import Source…**](docs/SOURCE_PLUGINS.md) for the Stacks Project, Kerodon, or the nLab. A link to a saved passage opens the cited revision. |
+| Cite a passage | Use [**Import Source…**](docs/SOURCE_PLUGINS.md) for the Stacks Project, Kerodon, Clowder or nLab. A link to a saved passage opens the cited revision. |
 | Find your way through a chapter | Use [**Outline a Work…**](docs/READING_OUTLINE_WORKFLOW.md#outline-a-book-chapter-or-paper) to put exact citations in an editable Markdown overview. Add passages from a second work to the same note. |
 | Trace a proof | Select a Markdown or LaTeX passage and run [**Generate Mathematical Atlas…**](docs/PROOF_STUDY_WORKFLOW.md#start-an-atlas-from-a-passage). Follow citations between results in **Proof map**, read statements and proofs in **Blueprint**, and edit hypotheses and conclusions in **Reading list**. |
 | Sample a statement or read a feed | Enable [**Book Sampler…** or **Mathematics News…**](docs/READING_COMPANIONS.md) for the workspace. Choose which works or feeds each companion reads. |

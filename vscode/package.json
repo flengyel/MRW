@@ -592,6 +592,12 @@
         "enablement": "!mrw.outlineBusy"
       },
       {
+        "command": "mrw.importClowder",
+        "title": "Import Clowder…",
+        "category": "MRW",
+        "enablement": "!mrw.outlineBusy"
+      },
+      {
         "command": "mrw.importSource",
         "title": "Import Source…",
         "category": "MRW"
