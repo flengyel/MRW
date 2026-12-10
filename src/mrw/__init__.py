@@ -1,3 +1,3 @@
 """Mathematical Research Workstation."""
 
-__version__ = "0.24.16"
+__version__ = "0.24.17"
