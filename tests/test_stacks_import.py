@@ -16,6 +16,7 @@ from mrw.stacks_import import (REF, RAW, _NoRedirect, fetch, section_tag,
                                            extract, unpack)
 from mrw.stacks_tex import comment_mask, display_tokens
 from mrw.source import SourceDocument
+from mrw.source_plugins import Acquisition
 
 FIXTURE = Path(__file__).parent / 'fixtures/stacks'
 REVISION = 'a' * 40  # Deliberately synthetic transport-double revision.
@@ -175,8 +176,76 @@ class StacksImportTests(unittest.TestCase):
         self.assertEqual(self.call('outline_list')['outlines'], [])
         self.assertEqual(section_tag(' 08zd '), '08ZD')
 
-    def test_item_tag_and_source_tag_map_mismatch_are_rejected(self):
-        with self.assertRaisesRegex(ValueError, 'section tag'):
+    def test_result_import_keeps_exact_statement_proof_and_offline_identity(self):
+        self.files['tags/tags'] += (
+            b'\n0011,categories-section-phantom\n0013,categories-section-definitions\n'
+            b'05SG,categories-lemma-construct-quasi-inverse\n000A,categories-lemma-neighbour\n')
+        self.files['categories.tex'] = rb'''
+\begin{document}
+\title{Categories}
+\section{Definitions}
+\label{section-definitions}
+\begin{lemma}
+\label{lemma-neighbour}
+An unrelated statement and unsupported environment.
+\begin{examplediagram}
+A diagram for the other result.
+\end{examplediagram}
+\end{lemma}
+\begin{lemma}
+\label{lemma-construct-quasi-inverse}
+This synthetic statement refers to Lemma~\ref{lemma-neighbour}.
+\end{lemma}
+% A comment between the statement and its proof.
+\begin{proof}
+This is the proof for the selected result.
+\end{proof}
+Text outside the selected result.
+\end{document}
+'''
+        original = None
+        for text in ('05SG', 'https://stacks.math.columbia.edu/tag/05SG', 'stacks-project:05SG'):
+            with patch('mrw.source_records.Acquisition', side_effect=lambda spec, _: Acquisition(spec, self.downloader)):
+                prepared = self.call('outline_source_prepare', source_id='stacks-project', input=text)
+            self.assertEqual(prepared['preview']['title'], 'Lemma 05SG')
+            self.assertEqual(prepared['preview']['choices'][0]['title'], 'Whole result')
+            self.assertEqual(prepared['preview']['revision']['label'], REVISION)
+            loaded = self.call('outline_source_import', ticket=prepared['ticket'], section='whole')
+            if original is None:
+                original = loaded['outline']['id']
+            else:
+                self.assertTrue(loaded['reused'])
+                self.assertEqual(loaded['outline']['id'], original)
+        self.assertIn(RAW + REVISION + '/categories.tex', self.downloads)
+        with patch.object(Acquisition, 'fetch', side_effect=AssertionError('No network on reopen')):
+            reopened = self.call('outline_load', id=original)
+            pub = reopened['outline']['published']
+            self.assertEqual(pub['qualified_tag'], 'stacks-project:05SG')
+            self.assertEqual(pub['chapter'], 'Categories')
+            self.assertIsNone(pub['section_number'])
+            statement, proof = pub['parts'].values()
+            self.assertEqual([(p['tag'], p['role']) for p in (statement, proof)],
+                             [('05SG', 'statement'), ('05SG', 'proof')])
+            self.assertIn('synthetic statement', statement['exact_text'])
+            self.assertIn('proof for the selected result', proof['exact_text'])
+            self.assertNotIn('unrelated statement', statement['exact_text'])
+            self.assertNotIn('outside the selected result', proof['exact_text'])
+            self.assertIn('000A', pub['reference_tags'])
+            retained = self.call('outline_source_reference', id=original,
+                                 revision=reopened['revision'], tag='stacks-project:05SG')
+            self.assertEqual(retained['reference']['qualified_id'], 'stacks-project:05SG')
+            self.assertEqual(retained['document']['text'].encode(), self.files['categories.tex'])
+            self.assertEqual(retained['reference']['passage'], statement['span'])
+
+    def test_chapter_unknown_and_mismatched_source_tags_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'identifies a chapter'):
+            self.prepare('004C')
+        with self.assertRaisesRegex(ValueError, 'Unknown Stacks tag'):
+            self.prepare('ZZZZ')
+        with self.assertRaisesRegex(ValueError, 'section or supported result'):
+            self.prepare('004N')
+        self.files['topology.tex'] = self.files['topology.tex'].replace(b'lemma-Hausdorff}', b'lemma-other}')
+        with self.assertRaisesRegex(ValueError, 'revision mismatch'):
             self.prepare('08ZE')
         self.files['topology.tex'] = self.files['topology.tex'].replace(b'section-Hausdorff', b'section-other')
         with self.assertRaisesRegex(ValueError, 'revision mismatch'):

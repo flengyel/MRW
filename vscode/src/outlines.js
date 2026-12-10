@@ -1098,7 +1098,7 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
   const rows = () => [['New Note…', 'mrw.newZettel'], ['Recent notes…', 'mrw.recentNotes'], ['Open document…', 'mrw.openDocument'], ['Choose notes folder…', 'mrw.chooseNotesFolder'],
     ['Follow document link', 'mrw.followDocumentLink'], ['Show backlinks…', 'mrw.showBacklinks'], ['Reopen document', 'mrw.reopenDocument'], ['Show contents', 'mrw.openReadingOutline'],
     ['Open tutorial', 'mrw.openTutorial'],
-    ['Return to document', 'mrw.returnToReadingOutline'], ['Import Stacks Project section…', 'mrw.importStacksSection'], ['Import Kerodon section…', 'mrw.importKerodonSection'],
+    ['Return to document', 'mrw.returnToReadingOutline'], ['Import Stacks Project…', 'mrw.importStacksSection'], ['Import Kerodon section…', 'mrw.importKerodonSection'],
     ['Import nLab page…', 'mrw.importNlabPage'], ['Import Clowder…', 'mrw.importClowder'],
     ['Import source…','mrw.importSource'], ['Add source plugin…','mrw.addSourcePlugin'], ['Manage source plugins…','mrw.manageSourcePlugins'], ['Reparse saved source…','mrw.reparseSource'],
     ['Import Markdown text…', 'mrw.importObsidianNote'],

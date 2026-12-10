@@ -177,7 +177,8 @@ fragment must resolve uniquely; `default` identifies its choice.
 Roles are `context`, `statement`, `proof`; formats `html` and `tex`. Optional
 `navigation` contains `chapter`, `chapter_tag`, `section_number`, `previous`,
 `next`; each neighbour is null or `{title,tag}`. This preserves Stacks chapter
-navigation without a source-specific reader branch.
+navigation without a source-specific reader branch. A result can supply a
+chapter with a null section number and neighbours.
 
 Supported tokens:
 

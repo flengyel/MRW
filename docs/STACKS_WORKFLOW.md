@@ -1,6 +1,6 @@
 # Reading Stacks Project and Kerodon sections in MRW
 
-Use **Import Stacks Project Section…** or **Import Kerodon Section…** to retain
+Use **Import Stacks Project…** or **Import Kerodon Section…** to retain
 a published section for reading and annotation. Once imported, the section and
 its saved annotations remain available offline.
 
@@ -13,7 +13,7 @@ and exact passage. See [source identifiers](SOURCE_IDENTIFIERS.md).
 
 For example, import [Topology, Hausdorff spaces (08ZD)](https://stacks.math.columbia.edu/tag/08ZD):
 
-1. Open the intended MRW workspace and run **MRW: Import Stacks Project Section…**.
+1. Open the intended MRW workspace and run **MRW: Import Stacks Project…**.
    Enter `stacks-project:08ZD`, `08ZD` or the canonical URL above.
 2. MRW downloads the source at a pinned official Git revision. Review the
    section, revision, saved-work destination and project, then choose **Import
@@ -33,7 +33,12 @@ For example, import [Topology, Hausdorff spaces (08ZD)](https://stacks.math.colu
    Reading, annotations and citations within the saved section require no
    further download.
 
-Reimporting a section at the same Git commit reopens its existing saved source
+For a single result, enter a bare or qualified tag such as `05SG` or
+its [official lemma URL](https://stacks.math.columbia.edu/tag/05SG). Choose
+**Import source** to retain the tagged statement and its adjacent proof.
+Use **Original page** to see the published layout and numbering.
+
+Reimporting the same tag at the same Git commit reopens its existing saved source
 and annotations. A different commit creates a separate retained source; earlier
 references and annotations retain their original revision and range.
 **Refresh saved source** only reloads local state and annotations.
@@ -89,8 +94,8 @@ they do not establish that the quotations are identical.
 MRW uses the official [Stacks Project Git repository](https://github.com/stacks/stacks-project).
 It resolves `master` once and retrieves the chapter TeX, `tags/tags`, `COPYING`
 and `preamble.tex` at that same commit. Each file is hashed and retained. The
-source contains the whole chapter, while generated passages cover the selected
-section. The website may show a different revision or numbering; MRW does not
+source contains the whole chapter. The reader shows the selected section or the
+tagged result and its proof. The website may show a different revision or numbering; MRW does not
 combine its HTML with the retained Git source.
 
 The combined download is limited to 2 MiB and the outline to 64 passages.

@@ -26,7 +26,10 @@ def model_check(value,source):
     nav=value.get('navigation')
     if nav is not None:
         if not isinstance(nav,dict) or set(nav)!={'chapter','chapter_tag','section_number','previous','next'}:raise ValueError('Invalid source navigation')
-        if not isinstance(nav['chapter'],str) or len(nav['chapter'])>1024 or type(nav['section_number']) is not int:raise ValueError('Invalid source chapter')
+        number = nav['section_number']
+        if (not isinstance(nav['chapter'], str) or len(nav['chapter']) > 1024
+                or number is not None and type(number) is not int):
+            raise ValueError('Invalid source chapter')
         for key in ('previous','next'):
             n=nav[key]
             if n is not None and (not isinstance(n,dict) or set(n)!={'title','tag'} or not isinstance(n['title'],str) or len(n['title'])>1024):raise ValueError('Invalid source neighbour')

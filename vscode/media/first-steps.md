@@ -296,10 +296,11 @@ Tab-focus controls for help; Escape dismisses it. Return never saves a document.
 **Import Markdown Text…** copies text into a saved source, a
 passage annotation or a Markdown document. It does not synchronize files.
 
-## Import a published section
+## Import a published source
 
-**Import Stacks Project Section…** accepts `stacks-project:08ZD`, a bare
-tag or its official URL. **Import Kerodon Section…** accepts `kerodon:0004`,
+**Import Stacks Project…** accepts a section tag such as `08ZD` or a result tag
+such as `05SG`. Use a bare tag, a `stacks-project:` identifier or the official URL.
+**Import Kerodon Section…** accepts `kerodon:0004`,
 a bare tag or its official URL. Confirm the source, revision and saved-work
 destination. Stacks Project uses pinned Git/TeX; Kerodon retains one
 section/subsection HTML snapshot without importing linked subsections.
@@ -309,7 +310,7 @@ original source ↗** opens the current published page. **Show backlinks** searc
 the chosen notes folder for the qualified item, including retained citations.
 A live link such as `[[kerodon:0004]]` opens the current page; a retained citation
 also pins a revision and exact passage. Its prefix alone cannot do that.
-Reopen an imported section offline with **Open Saved Source…**. See
+Reopen an imported source offline with **Open Saved Source…**. See
 [published sections](https://github.com/flengyel/MRW/blob/main/docs/STACKS_WORKFLOW.md).
 
 ## Save and resume
@@ -550,10 +551,10 @@ an explicit action.
 Reopen this active build's guide with **Open Tutorial**.
 
 
-## Read a published section
+## Read a published source
 
-**Import Stacks Project Section…** and **Import Kerodon Section…** are available
-in Commands even with a document open. Import a section, then use **Original
+**Import Stacks Project…** and **Import Kerodon Section…** are available
+in Commands even with a document open. After importing, choose **Original
 page** to read its current official page inside MRW, or **Saved text** to return
 to the retained revision and annotations. **Open in browser** opens the official
 page separately. The online page may have changed since import; switching views

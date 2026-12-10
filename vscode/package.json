@@ -253,7 +253,7 @@
       },
       {
         "command": "mrw.importStacksSection",
-        "title": "Import Stacks Project Section…",
+        "title": "Import Stacks Project…",
         "category": "MRW",
         "enablement": "!mrw.outlineBusy"
       },

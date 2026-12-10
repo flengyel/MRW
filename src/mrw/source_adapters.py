@@ -51,7 +51,10 @@ class ProfileAdapter:
                 parts.append(dict(key=str(i),itemId=p['tag'],anchor=None,role=p['role'],title=p['title'],span=p['span'],tokens=tokens,warning=warning))
             if not parts:
                 parts=[dict(key='0',itemId=item['itemId'],anchor=None,role='context',title=section['title'],span=section['span'],tokens=[dict(kind='raw',text=span_text(source,section['span']))],warning=section['limitation'])]
-            return dict(displayVersion=1,title=section['title'],format='tex',navigation={k:section[k] for k in ('chapter','chapter_tag','section_number','previous','next')},parts=parts,choices=[dict(id='whole',title='Whole section',first=0,last=len(parts))],default='whole')
+            scope = 'Whole section' if section['section_number'] is not None else 'Whole result'
+            navigation = {k: section[k] for k in ('chapter', 'chapter_tag', 'section_number', 'previous', 'next')}
+            return dict(displayVersion=1, title=section['title'], format='tex', navigation=navigation,
+                        parts=parts, choices=[dict(id='whole', title=scope, first=0, last=len(parts))], default='whole')
         if spec['parser']=='gerby-html-v1':
             from .kerodon_import import extract
             section=extract(source,item['itemId'],coalesce_text=True,source_spec=spec)

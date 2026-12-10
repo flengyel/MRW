@@ -1,4 +1,4 @@
-"""Explicit, bounded Stacks section acquisition over the existing outline store.
+"""Explicit, bounded Stacks passage acquisition over the existing outline store.
 
 GitHub's official repository ref pins every downloaded file to one commit.
 Opening an imported outline, rendering, annotation and retained reference
@@ -94,13 +94,67 @@ def tag_map(raw):
 
 
 def chapter_for(mapping, tag):
-    match = re.fullmatch(r'([a-z][a-z0-9-]{0,79})-(section-.+)', mapping.get(tag, ''))
+    name = mapping.get(tag)
+    if name is None:
+        raise ValueError('Unknown Stacks tag ' + tag)
+    chapters = (label.removesuffix('-section-phantom') for label in mapping.values()
+                if label.endswith('-section-phantom'))
+    result_prefixes = tuple(env + '-' for env in ITEMS)
+    results = [(chapter, name[len(chapter) + 1:]) for chapter in chapters
+               if re.fullmatch(r'[a-z][a-z0-9-]{0,79}', chapter)
+               and name.startswith(chapter + '-')
+               and name[len(chapter) + 1:].startswith(result_prefixes)]
+    if len(results) == 1:
+        return results[0]
+    if results:
+        raise ValueError('Ambiguous chapter for Stacks result ' + tag)
+    match = re.fullmatch(r'([a-z][a-z0-9-]{0,79})-(section-.+)', name)
     if not match or match[1] == 'preamble':
-        raise ValueError('Choose a section tag; an individual result or unknown tag is not a section')
+        raise ValueError('Choose a Stacks section or supported result tag')
     if match[2] == 'section-phantom':
-        raise ValueError('This tag identifies a chapter; choose a section within that chapter')
+        raise ValueError('This tag identifies a chapter; choose a section or result within it')
     return match[1], match[2]
 
+
+ENVIRONMENT = re.compile(r'\\(begin|end)\s*\{([A-Za-z*]+)\}')
+LABEL = re.compile(r'\\label\s*\{([^{}]+)\}')
+PROOF_START = re.compile(r'\s*\\begin\s*\{proof\}')
+
+
+def _environments(masked, start, end, *, validate=True):
+    stack = []
+    for match in ENVIRONMENT.finditer(masked, start, end):
+        command, env = match[1], match[2]
+        if command == 'begin':
+            if validate and env not in ITEMS | PASSIVE_ENVS | {'proof'}:
+                raise UnsupportedTex('Unsupported source environment ' + env)
+            if validate and stack and env in ITEMS | {'proof'}:
+                raise UnsupportedTex('Nested result/proof environments require unsupported source interpretation')
+            if not stack:
+                opened = match.start()
+            stack.append(env)
+        else:
+            if not stack or stack.pop() != env:
+                raise UnsupportedTex('Mismatched source environment ' + env)
+            if not stack:
+                yield opened, match.end(), env
+    if stack:
+        raise UnsupportedTex('Unclosed source environment ' + stack[-1])
+
+
+def _result_extent(masked, start, end, target, tag):
+    # Establish the target's boundaries before checking supported display structure.
+    environments = _environments(masked, start, end, validate=False)
+    for a, b, env in environments:
+        if not a < target < b:
+            continue
+        first_label = LABEL.search(masked, a, b)
+        if env not in ITEMS or first_label is None or first_label.start() != target:
+            break
+        if PROOF_START.match(masked, b, end):
+            _, b, _ = next(environments)
+        return a, b, env
+    raise ValueError('Source/tag-map revision mismatch: no complete result for ' + tag)
 
 
 def _heading(masked, match):
@@ -118,64 +172,57 @@ def extract(source, mapping_raw, tag):
     value = source.text.removeprefix('\ufeff')
     masked = comment_mask(value)
     sections = [_heading(masked, match) for match in re.finditer(r'\\section\b', masked)]
-    matches = [i for i, section in enumerate(sections) if section['label'] == label]
+    is_section = label.startswith('section-')
+    if is_section:
+        matches = [i for i, section in enumerate(sections) if section['label'] == label]
+    else:
+        labels = [match.start() for match in LABEL.finditer(masked) if match[1] == label]
+        if len(labels) != 1:
+            raise ValueError('Source/tag-map revision mismatch: result label for ' + tag + ' is not unique')
+        matches = [i for i, section in enumerate(sections) if section['body'] <= labels[0]][-1:]
     if len(matches) != 1:
-        raise ValueError('Source/tag-map revision mismatch: the selected section is not uniquely present')
+        raise ValueError('Source/tag-map revision mismatch: the selected passage is not uniquely present')
     index = matches[0]
     selected = sections[index]
     end = sections[index + 1]['start'] if index + 1 < len(sections) else masked.find(r'\end{document}', selected['body'])
     if end < 0:
-        raise ValueError('The selected source section has no complete end boundary')
+        raise ValueError('The containing source section has no complete end boundary')
+    start, body_start, title = selected['start'], selected['body'], selected['title']
+    if not is_section:
+        start, end, env = _result_extent(masked, body_start, end, labels[0], tag)
+        body_start, title = start, env.capitalize() + ' ' + tag
     title_match = re.search(r'\\title\s*\{', masked)
     chapter_title = group(masked, title_match.start() + len(r'\title'))[0] if title_match else chapter
     def neighbour(offset):
-        if not 0 <= offset < len(sections):
+        if not is_section or not 0 <= offset < len(sections):
             return None
         item = sections[offset]
         return dict(title=item['title'], tag=reverse.get(chapter + '-' + item['label']))
-    result = dict(tag=tag, title=selected['title'], chapter=chapter_title,
+    result = dict(tag=tag, title=title, chapter=chapter_title,
                   chapter_tag=reverse.get(chapter + '-section-phantom'),
-                  section_number=index + 1, previous=neighbour(index - 1), next=neighbour(index + 1),
-                  span=source_span(source, selected['start'], end), parts=[], references={},
+                  section_number=index + 1 if is_section else None, previous=neighbour(index - 1), next=neighbour(index + 1),
+                  span=source_span(source, start, end), parts=[], references={},
                   limitation=None)
-    body = masked[selected['body']:end]
+    body = masked[body_start:end]
     for match in re.finditer(r'\\ref\s*\{([^{}]+)\}', body):
         ref = match[1]
         result['references'][ref] = dict(tag=reverse.get(ref) or reverse.get(chapter + '-' + ref))
     try:
         if re.search(r'\\(?:input|include|def|edef|newcommand|renewcommand|catcode)\b', body):
-            raise UnsupportedTex('Section contains an inclusion or macro definition; source retained without expansion')
-        stack, segments = [], []
-        for match in re.finditer(r'\\(begin|end)\s*\{([A-Za-z*]+)\}', body):
-            command, env = match[1], match[2]
-            if command == 'begin':
-                if env not in ITEMS | PASSIVE_ENVS | {'proof'}:
-                    raise UnsupportedTex('Unsupported source environment ' + env)
-                if stack and env in ITEMS | {'proof'}:
-                    raise UnsupportedTex('Nested result/proof environments require unsupported source interpretation')
-                if not stack:
-                    opened = selected['body'] + match.start()
-                stack.append(env)
-            else:
-                if not stack or stack.pop() != env:
-                    raise UnsupportedTex('Mismatched source environment ' + env)
-                if not stack:
-                    segments.append((opened, selected['body'] + match.end(), env))
-        if stack:
-            raise UnsupportedTex('Unclosed source environment ' + stack[-1])
-        cursor, last_tag = selected['body'], None
+            raise UnsupportedTex('Passage contains an inclusion or macro definition; source retained without expansion')
+        cursor, last_tag = body_start, None
         def context(a, b):
             if masked[a:b].strip():
                 result['parts'].append(dict(role='context', tag=tag, title='Source context',
                                             span=source_span(source, a, b), body=[a, b]))
-        for a, b, env in segments:
+        for a, b, env in _environments(masked, body_start, end):
             context(cursor, a)
             env_open = re.match(r'\\begin\s*\{[^{}]+\}', masked[a:b])
             env_close = re.search(r'\\end\s*\{[^{}]+\}$', masked[a:b])
             content = [a + env_open.end(), a + env_close.start()]
             if env in ITEMS:
-                labels = re.findall(r'\\label\s*\{([^{}]+)\}', masked[a:b])
-                item_tag = reverse.get(chapter + '-' + labels[0]) if labels else None
+                primary_label = LABEL.search(masked, a, b)
+                item_tag = reverse.get(chapter + '-' + primary_label[1]) if primary_label else None
                 if item_tag is None:
                     raise ValueError('Source/tag-map revision mismatch: a published result has no matching stable tag')
                 last_tag = item_tag
@@ -207,7 +254,7 @@ def unpack(packet):
     if not isinstance(packet['commit'], str) or re.fullmatch(r'[a-f0-9]{40}', packet['commit']) is None:
         raise ValueError('Invalid pinned Stacks Git revision')
     if section_tag(packet['tag']) != packet['tag']:
-        raise ValueError('Noncanonical Stacks section tag')
+        raise ValueError('Noncanonical Stacks tag')
     if not isinstance(packet['retrieved_at'], str) or len(packet['retrieved_at']) > 64:
         raise ValueError('Invalid Stacks retrieval time')
     try:
@@ -231,7 +278,7 @@ def unpack(packet):
     chapter, _ = chapter_for(mapping, packet['tag'])
     filename = chapter + '.tex'
     if set(files) != {filename, 'tags/tags', 'COPYING', 'preamble.tex'}:
-        raise ValueError('Source and metadata filenames do not match the pinned section')
+        raise ValueError('Source and metadata filenames do not match the pinned Stacks tag')
     for raw in files.values():
         if b'\0' in raw:
             raise ValueError('NUL is unsupported in a Stacks text source')

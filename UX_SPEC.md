@@ -764,7 +764,7 @@ warrant experiment, not entry into mathematical study.
 
 ## 10. Later large-corpus experiment
 
-**Import Stacks Project Section…** accepts an official section URL/tag, downloads source and its tag map
+**Import Stacks Project…** accepts an official section or result URL/tag, downloads source and its tag map
 at one Git commit, and shows identity, revision and effective destination before
 publication. The source reader offers direct statement/proof navigation,
 restricted bundled MathML, exact retained TeX and explicit local citation

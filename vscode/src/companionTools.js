@@ -34,7 +34,7 @@ const GROUPS={
   ['Insert Source or Passage Link…','insertOutlineReference'],
   ['Follow Source or Passage Link at Cursor','followOutlineReference'],
   ['Restore saved source from Trash…','restoreSavedSource'],
-  ['Import Stacks Project section…','importStacksSection'],
+  ['Import Stacks Project…','importStacksSection'],
   ['Import Kerodon section…','importKerodonSection'],
   ['Import nLab page…','importNlabPage'],
   ['Import Clowder…','importClowder'],
