@@ -71,6 +71,7 @@ class StacksImportTests(unittest.TestCase):
         value = loaded['outline']
         published = value['published']
         self.assertIsNone(published['error'])
+        self.assertEqual(published['math_macros'][r'\Ob'], r'\mathop{\mathrm{Ob}}\nolimits')
         self.assertEqual((published['title'], published['chapter'], published['section_number']),
                          ('Hausdorff spaces', 'Topology', 3))
         self.assertEqual(published['chapter_tag'], '004C')
@@ -145,7 +146,12 @@ class StacksImportTests(unittest.TestCase):
         before = OutlineStore(str(self.store), str(self.root), old['outline']['id']).raw
         self.commit = 'b' * 40
         self.files['topology.tex'] = self.files['topology.tex'].replace(b'We suppose', b'% changed revision fixture\nWe suppose')
+        self.files['preamble.tex'] = self.files['preamble.tex'].replace(
+            rb'\def\Ob{\mathop{\mathrm{Ob}}\nolimits}', rb'% \def\Ob{\mathop{\mathrm{Ob}}\nolimits}')
         new = self.import_section()
+        self.assertNotIn(r'\Ob', new['outline']['published']['math_macros'])
+        self.assertEqual(self.call('outline_load', id=old['outline']['id'])['outline']['published']['math_macros'],
+                         old['outline']['published']['math_macros'])
         self.assertNotEqual(old['outline']['id'], new['outline']['id'])
         self.assertEqual(len(self.call('outline_list')['outlines']), 2)
         self.assertEqual(OutlineStore(str(self.store), str(self.root), old['outline']['id']).raw, before)
@@ -194,7 +200,7 @@ A diagram for the other result.
 \end{lemma}
 \begin{lemma}
 \label{lemma-construct-quasi-inverse}
-This synthetic statement refers to Lemma~\ref{lemma-neighbour}.
+For each $X \in \Ob(\mathcal{B})$, this synthetic statement refers to Lemma~\ref{lemma-neighbour}.
 \end{lemma}
 % A comment between the statement and its proof.
 \begin{proof}
@@ -227,6 +233,9 @@ Text outside the selected result.
             self.assertEqual([(p['tag'], p['role']) for p in (statement, proof)],
                              [('05SG', 'statement'), ('05SG', 'proof')])
             self.assertIn('synthetic statement', statement['exact_text'])
+            self.assertIn(r'X \in \Ob(\mathcal{B})', statement['exact_text'])
+            self.assertIn(dict(kind='math', text=r'X \in \Ob(\mathcal{B})', display=False), statement['tokens'])
+            self.assertEqual(pub['math_macros'][r'\Ob'], r'\mathop{\mathrm{Ob}}\nolimits')
             self.assertIn('proof for the selected result', proof['exact_text'])
             self.assertNotIn('unrelated statement', statement['exact_text'])
             self.assertNotIn('outside the selected result', proof['exact_text'])

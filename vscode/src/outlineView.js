@@ -565,7 +565,9 @@ function render(destinationFocus) {
     const title = compareInPassage ? window.MRWPassagePreview?.texPassageTitle(r.title) ?? r.title : r.title;
     if (!compactProof) el('h2', title, box);
     if (originalPart && !publishedPart) el('p', 'This passage range was edited. The original published reference still pins its retained range; current text is shown below.', box, 'warning');
-    if (publishedPart && expanded && window.MRWStacks) window.MRWStacks.part(box, publishedPart, publishedAction);
+    if (publishedPart && expanded && window.MRWStacks) {
+      window.MRWStacks.part(box, publishedPart, publishedAction, o.published.math_macros);
+    }
     if (r.statement && !publishedPart) {
       const statement = el('div', undefined, box, 'statement');
       el('p', r.statement.kind === 'declaration_statement' ? 'Exact declaration statement (reader-labeled source selection)' : 'Exact source statement (reader-selected)', statement);

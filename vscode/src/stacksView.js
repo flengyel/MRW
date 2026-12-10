@@ -8,7 +8,7 @@
     if (className) value.className = className;
     parent.append(value); return value;
   }
-  function tokens(parent, values, action) {
+  function tokens(parent, values, action, macros) {
     for (const value of values) {
       if (value.kind === 'mathml' || value.kind === 'svg') {
         const target=node('span',parent,undefined,value.kind==='svg'?'published-diagram':'published-math');
@@ -24,7 +24,7 @@
         try {
           window.katex.render(window.MRWNormalizeNegatedRelations(value.text), target, { output: 'mathml', displayMode: value.display,
             trust: false, strict: 'error', throwOnError: true, maxExpand: 1000,
-            maxSize: 20, macros: {}, globalGroup: false });
+            maxSize: 20, macros: { ...macros }, globalGroup: false });
         } catch (error) {
           target.textContent = value.text;
           node('span', parent, ' [Math display unavailable; exact TeX shown: ' + error.message + ']', 'warning');
@@ -43,20 +43,20 @@
         }
       } else if (value.kind === 'list') {
         const list = node(value.ordered ? 'ol' : 'ul', parent);
-        for (const item of value.items) tokens(node('li', list), item, action);
+        for (const item of value.items) tokens(node('li', list), item, action, macros);
       } else if (value.kind === 'slogan') {
         const box = node('aside', parent, undefined, 'source-slogan');
-        node('span', box, 'Source slogan: '); tokens(box, value.children, action);
+        node('span', box, 'Source slogan: '); tokens(box, value.children, action, macros);
       } else if (['em', 'strong', 'code', 'group'].includes(value.kind)) {
-        tokens(node(value.kind === 'group' ? 'span' : value.kind, parent), value.children, action);
+        tokens(node(value.kind === 'group' ? 'span' : value.kind, parent), value.children, action, macros);
       } else node('pre', parent, '[Unsupported display fragment; open exact retained source.]', 'warning');
     }
   }
-  function part(parent, published, action) {
+  function part(parent, published, action, macros = {}) {
     const box = node('div', parent, undefined, 'published-content');
     box.dataset.publishedPart = published.region;
     if (published.warning) node('p', box, 'Display limitation: ' + published.warning + '. Exact retained source is available below.', 'warning');
-    tokens(box, published.tokens, action);
+    tokens(box, published.tokens, action, macros);
     const exact = node('details', parent);
     node('summary', exact, published.format === 'html' ? 'Exact retained HTML for this passage' : 'Exact retained TeX for this passage');
     node('pre', exact, published.exact_text);

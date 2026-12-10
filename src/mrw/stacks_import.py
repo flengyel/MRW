@@ -18,7 +18,7 @@ from .private_persistence import persist_private_new
 from .source import SourceDocument
 from .source_api import source_span
 from .source_outlines import (OutlineStore, BIBLIOGRAPHY, MAX_SOURCE, SCHEMA,
-                              directory, encoded, fields, identity, now,
+                              directory, encoded, fields, identity, item_by_id, now,
                               select_span, span_text, validate_state)
 from .stacks_tex import comment_mask, display_tokens, group, UnsupportedTex
 from .workspace import strict_json
@@ -324,6 +324,23 @@ def prepare(request, downloader=None):
                 source_revision=source.revision, files={name: digest(raw) for name, raw in files.items()})
 
 
+def retained_math_macros(store, files):
+    """Supply reviewed math aliases only when the retained preamble defines them."""
+    record = files.get('preamble.tex', {})
+    attached = item_by_id(store.state['artifacts'], record.get('artifact'))
+    if attached is None:
+        return {}
+    preamble = store.artifact(attached).decode('utf-8-sig')
+    lines = {line.strip() for line in comment_mask(preamble).splitlines()}
+    aliases = {
+        r'\Ob': r'\mathop{\mathrm{Ob}}\nolimits',
+        r'\Mor': r'\mathop{\mathrm{Mor}}\nolimits',
+        r'\Hom': r'\mathop{\mathrm{Hom}}\nolimits',
+    }
+    return {name: body for name, body in aliases.items()
+            if rf'\def{name}{{{body}}}' in lines}
+
+
 def _manifest(store):
     acquisition = store.state['acquisition']
     item = next((a for a in store.state['artifacts'] if a['id'] == acquisition['artifact']), None)
@@ -378,7 +395,8 @@ def enrich(store, value):
             license='Upstream GNU Free Documentation License (COPYING retained)',
             acquisition_artifacts=[a['id'] for a in value['artifacts'] if a['id'] == value['acquisition']['artifact']
                                    or any(r['artifact'] == a['id'] for r in manifest['files'].values())],
-            source_file=manifest['source_file'], source_revision=source.revision, error=None)
+            source_file=manifest['source_file'], source_revision=source.revision,
+            math_macros=retained_math_macros(store, manifest['files']), error=None)
         from .published_sources import qualify_view
         qualify_view(value['published'], 'stacks-project')
         value['source_status'] = 'retained upstream import'

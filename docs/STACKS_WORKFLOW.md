@@ -105,12 +105,14 @@ Only an explicit import downloads material, including a reimport requested to
 check a newer revision.
 
 The adapter recognizes supported section, result and proof environments,
-nested lists, labels and explicit references. It does not expand TeX macros
-or included files. Unsupported source organization offers **Retain source
-only**, with the limitation stated. Unsupported display constructs show the
-raw fragment with a warning; unsupported mathematics shows its exact TeX.
-Bundled KaTeX renders supported mathematics with trust disabled and bounded
-expansion. Downloaded TeX, HTML and scripts are not executed.
+nested lists, labels and explicit references. KaTeX uses the retained
+preamble's supported definitions of `\Ob`, `\Mor` and `\Hom`. The reader applies
+these definitions separately to each formula, including when reopening
+a saved source offline. Expansion is bounded and KaTeX trust is disabled.
+
+Unsupported source organization offers **Retain source only**. Unsupported
+display constructs show their exact TeX with a warning. MRW treats downloaded
+TeX and included files as source data.
 
 Authorship is retained as **The Stacks Project Authors**. Each import includes
 upstream `COPYING` (GNU Free Documentation License), the matching preamble and
