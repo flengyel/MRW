@@ -1,15 +1,15 @@
-# TikZ diagrams in notes and annotations
+# TikZ and Xy-pic diagrams in notes and annotations
 
-MRW renders `tikz` fenced blocks in ordinary Markdown notes and in saved-source
-annotations. Choose **Render diagram** to compile a block; opening, saving or
-refreshing a note never starts the compiler. The diagram is a view of its code,
-not a check of its mathematical content.
+MRW renders fenced TikZ and Xy-pic diagrams in ordinary Markdown notes and in
+saved-source annotations. Choose **Render diagram** to typeset a block.
+Opening, saving and refreshing display the source and any available rendering.
 
 ## Render a Markdown note
 
 1. Open a `.md` or `.markdown` file through **MRW: Open Document…**, then view
    its Markdown preview.
-2. Add a fenced `tikz` block, or use one already present in the note:
+2. Add a fenced `tikz` or `xymatrix` block, or use one already present in
+   the note.
 
    ````markdown
    ```tikz
@@ -20,45 +20,54 @@ not a check of its mathematical content.
    ```
    ````
 
+   ````markdown
+   ```xymatrix
+   \xymatrix{
+   A \ar[r]^f \ar[d]_g & B \ar[d]^h \\
+   C \ar[r]_k & D
+   }
+   ```
+   ````
+
 3. Choose **Render diagram** below the block. The result appears above the
-   action; **TikZ source** keeps the code available.
+   action. Expand **TikZ source** or **Xy-pic source** to read the code.
 4. After changing the code, render the block again. **Render diagram
    again** recompiles a rendered block.
 
 The action checks that the note and block still match the preview before
 compiling. If the note has changed, use the refreshed preview. Ordinary-note
-light and dark views follow the VS Code theme and are cached outside the note
-by exact code, in extension workspace storage. Rendering does not change the
-Markdown file. A failed render leaves the code and earlier cached views intact.
+light and dark views follow the VS Code theme. Extension workspace storage
+caches them by fence language and code. A failed render leaves the Markdown
+file and earlier cached views intact.
 
 ## Write, save and render
 
-Saved-source annotations use the same fenced syntax, with an explicit save:
+Saved-source annotations use the same fenced syntax.
 
 1. Open a saved source and choose **Add a note** beside a passage.
    Attribution is available in optional details.
-2. Add the `tikz` block and choose **Save**.
+2. Add the diagram block and choose **Save**.
 3. Expand **Reader notes (N)** and choose **Render diagram** beneath the saved
    block. Newer text in an annotation editor is not included until it is saved.
-4. The SVG appears beside **Exact TikZ code**. Use **Render diagram again** to
-   regenerate it.
+4. The SVG appears beside **Exact TikZ code** or **Exact Xy-pic code**.
+   Use **Render diagram again** to regenerate it.
 
-Use `tikzpicture` for general drawings and `tikzcd` for commutative-diagram
-notation. The renderer supplies `standalone`, TikZ, `tikz-cd`, `amsmath` and
-`amssymb`. It also bundles the attributed Quiver 1.7.0 package for exported
-curves, with no runtime download.
+In a `tikz` fence, use `tikzpicture` for general drawings or `tikzcd` for
+commutative diagrams. The renderer loads TikZ and `tikz-cd` and bundles the
+attributed Quiver 1.7.0 package for exported curves. In an `xymatrix` fence,
+use `\xymatrix{...}` with Xy-pic notation. The renderer loads `\usepackage[all]{xy}`
+from the host TeX installation. Both formats use `standalone`, `amsmath`
+and `amssymb`. [Xy-pic documentation](https://ctan.org/pkg/xypic)
 
-A bare drawing environment can omit `\begin{document}` and `\end{document}`.
-A complete body can include preamble commands such as `\usepackage{pgfplots}`
-when the package is installed. Do not add another document class. Use one PDF
-page per block; split multipage output into separate fences. Include the closing
-fence. Code in fences with other language labels remains uncompiled.
+A bare drawing environment or matrix can omit `\begin{document}` and
+`\end{document}`. A block with an explicit document body can include preamble
+commands for installed packages. MRW supplies the document class. Use a closing
+fence and one PDF page per block. Put multipage output in separate fences.
 
-The same fenced syntax is used by Obsidian's TikZJax plugin, but MRW does not
-install or invoke that plugin. Ordinary-note mathematical macros are read from
-supported balanced command definitions in leading front matter. This does not
-evaluate arbitrary YAML or supply a general LaTeX preamble to the note preview.
-Packages required by a TikZ block must be available to its compiler.
+Obsidian's TikZJax plugin also uses `tikz` fences. Obsidian handles diagram
+rendering in its own preview. In VS Code, supported balanced command
+definitions from leading front matter apply to the note's equations.
+Diagram blocks can supply their own preamble for installed packages.
 
 ## Appearance and color
 
@@ -78,8 +87,9 @@ in workspace UI state. Explicit TikZ colors such as `\draw[red,thick]` and
 Rendering requires Linux/WSL with trusted system tools under `/usr`:
 **pdfLaTeX**, **Poppler** (`pdftocairo` and `pdfinfo`), **bubblewrap** (`bwrap`),
 and the TeX packages required by the block. These tools are available on the
-checked Debian WSL host. No TikZJax/WebAssembly engine is bundled, and native
-Windows backend rendering is unsupported.
+checked Debian WSL host. For Xy-pic, install `xypic` in TeX Live. Debian
+provides it in `texlive-pictures`. Use a Linux workspace host when running
+VS Code on Windows.
 
 Only an explicit render action starts the tools. The job receives an isolated
 filesystem containing system runtime/TeX files and a private temporary directory.
@@ -103,16 +113,17 @@ Oversized or unsupported material keeps its source code and an error message.
 
 For ordinary notes, cached SVG views are derived data in extension workspace
 storage. The note remains the source, and copying it does not copy the cached
-images. Reopening can reuse an available view of identical code without the
-compiler. A changed block does not display an earlier image as its own output.
+images. Reopening can reuse an available view of the same format and code
+without the compiler.
 
 For saved-source annotations, a separate `diagram-renders.json` index records
 the annotation ID, exact code digest, render time, SVG digest, renderer identity
-and compiler/converter fingerprints. SVGs are retained as immutable blobs.
+and compiler/converter fingerprints. The renderer identity distinguishes TikZ
+from Xy-pic. SVGs are retained as immutable blobs.
 Those fingerprints do not fully reproduce the tool and package environment.
 Reopening validates the retained view without requiring the original source
-file, network access or rendering tools. Restoring identical code can reuse
-its earlier valid rendering.
+file, network access or rendering tools. Restoring a block's original format
+and code can reuse its earlier valid rendering.
 
 A failed rerender preserves the previous valid output. If saving private state
 has an uncertain result, further private writes are blocked; preserve unsaved

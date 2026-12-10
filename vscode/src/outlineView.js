@@ -211,7 +211,7 @@ function noteForm(parent, region, note) {
   });
   const help = el('details', undefined, f.node); keepOpen(help, key + ':help'); el('summary', 'Help', help);
   el('p', 'Use Markdown and LaTeX: \\( ... \\) inline; \\[ ... \\] or $$ ... $$ for a displayed equation.', help, 'muted');
-  el('p', 'For diagrams, use a fenced tikz block, save the note, then choose Render diagram beside its code.', help, 'muted');
+  el('p', 'For diagrams, use a fenced tikz or xymatrix block, save the note, then choose Render diagram beside its code.', help, 'muted');
   el('p', 'Saving a note records no proof check or premise admission.', help, 'muted');
   return { box, text };
 }
@@ -246,7 +246,7 @@ function renderNotes(parent, annotations, scope, title = 'Reader notes') {
     action.title='Link this source annotation to an independently maintained note. Select, paraphrase or combine its material; exact copying is optional.';
     if (window.MRWAnnotations) window.MRWAnnotations.render(content, note.text, {citationView:citationViews[note.id], fragments: note.fragments,
       appearance: diagramAppearance,
-      onRender: block => post({ type: 'render_diagram', annotation: note.id, code: block.key }),
+      onRender: block => post({ type: 'render_diagram', annotation: note.id, code: block.key, format: block.kind }),
       onAppearance: value => { diagramAppearance = ['paper', 'dark'].includes(value) ? value : 'theme';
         api.postMessage({ type: 'diagram_appearance', value: diagramAppearance }); render(); } });
     else el('p', note.text, content, 'reader-note-text');

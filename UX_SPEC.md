@@ -126,7 +126,7 @@ show the exact text before sending. Keep any supplied revision and page with
 the transcription, and distinguish corrections from the source. Build trusted
 project TeX through the authoring tools on request. Distinguish typesetting
 from mathematical verification. MRW’s explicit diagram rendering follows the
-[TikZ workflow](docs/TIKZ_WORKFLOW.md).
+[TikZ and Xy-pic workflow](docs/TIKZ_WORKFLOW.md).
 
 Use [Reopen Document and Return to Document](docs/READING_OUTLINE_WORKFLOW.md#backlinks-edits-and-restart)
 and [Recent Documents](docs/RECENT_DOCUMENTS.md) to recover files and supported

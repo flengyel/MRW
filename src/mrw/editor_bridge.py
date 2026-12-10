@@ -157,8 +157,8 @@ def _dispatch(request):
         'outline_stacks_prepare': ({'store', 'project_root', 'input'}, set()),
         'outline_stacks_import': ({'store', 'project_root', 'ticket', 'packet'}, set()),
         'outline_stacks_reference': ({'store', 'project_root', 'id', 'revision', 'tag'}, set()),
-        'outline_render_diagram': ({'store', 'project_root', 'id', 'revision', 'annotation', 'code'}, set()),
-        'document_render_diagram': ({'code'}, set()),
+        'outline_render_diagram': ({'store', 'project_root', 'id', 'revision', 'annotation', 'code'}, {'format'}),
+        'document_render_diagram': ({'code'}, {'format'}),
     }
     if isinstance(method, str) and method.startswith('correspondence_'):
         from .correspondence_records import FIELDS
@@ -229,9 +229,9 @@ def _dispatch(request):
         from .reader_diagrams import diagram_action
         return diagram_action(request)
     if method == 'document_render_diagram':
-        from .reader_diagrams import compile_tikz, dark_view
+        from .reader_diagrams import compile_diagram, dark_view
         import base64
-        svg, _ = compile_tikz(request['code'])
+        svg, _ = compile_diagram(request['code'], request.get('format', 'tikz'))
         return {name: 'data:image/svg+xml;base64,' + base64.b64encode(raw).decode('ascii')
                 for name, raw in (('light', svg), ('dark', dark_view(svg)))}
     if method == 'feed_fetch':

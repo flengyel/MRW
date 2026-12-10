@@ -404,7 +404,7 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
         else if (value.type === 'render_diagram') {
           writable(c);
           let result;
-          try { result = await bridge(request(c, 'outline_render_diagram', { annotation: value.annotation, code: value.code })); }
+          try { result = await bridge(request(c, 'outline_render_diagram', { annotation: value.annotation, code: value.code, format: value.format })); }
           catch (error) { if (error.code !== 'ACTION_REJECTED') blockedStores.add(c.store); throw error; }
           await send(c, result);
           vscode.window.setStatusBarMessage('MRW: Diagram rendered and retained.', 6000);

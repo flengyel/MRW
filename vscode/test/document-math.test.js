@@ -14,24 +14,38 @@ test('note-local macro definitions resolve custom notation without interpreting 
   assert.equal(noteMacros('# Body\n\\newcommand{\\x}{bad}'), '');
 });
 
-test('TikZ rendering is explicit, exact-revision bound, cached across reopen and leaves note bytes alone', async t => {
+for (const [format, label, body] of [
+  ['tikz', 'TikZ', String.raw`\begin{tikzcd}A \arrow[r] & B\end{tikzcd}`],
+  ['xymatrix', 'Xy-pic', String.raw`\xymatrix{A \ar[r]^f & B}`],
+]) test(label + ' rendering is explicit, revision-bound and cached across reopen', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'mrw-document-diagram-')); t.after(() => fs.rm(root, { recursive:true,force:true }));
-  const file = path.join(root, 'note.md'), text = '# Note\n\n```tikz\n\\begin{tikzcd}A \\arrow[r] & B\\end{tikzcd}\n```\n'; await fs.writeFile(file, text);
+  const file = path.join(root, 'note.md');
+  const text = ['# Note', '', '```' + format, body, '```', ''].join('\n');
+  await fs.writeFile(file, text);
   const uri = { scheme:'file',fsPath:file,toString:()=>pathToFileURL(file).href };
-  const doc = { uri, getText:()=>doc.text, text }, calls = [], code = [];
+  const doc = { uri, getText:()=>doc.text, text }, calls = [], requests = [];
   const vscode = { env:{}, workspace:{isTrusted:true,textDocuments:[doc],openTextDocument:async()=>doc},Uri:{parse:value=>({scheme:'file',fsPath:fileURLToPath(value),toString:()=>value})},
     window:{withProgress:async(_options,action)=>action()},ProgressLocation:{Notification:15},commands:{executeCommand:async name=>calls.push(name)} };
   const context = { storageUri:{fsPath:root} }, documents = {isNote:()=>true,check:async()=>{}};
   const image = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString('base64');
-  const setup = () => { const plugin = registerDocumentMath({vscode,context,documents,session:'test-session',compile:async request=>{code.push(request.code);return {light:image,dark:image};}}); const md = plugin.extendMarkdownIt(new MarkdownIt()); return {plugin,md}; };
+  const setup = () => { const plugin = registerDocumentMath({vscode,context,documents,session:'test-session',compile:async request=>{requests.push(request);return {light:image,dark:image};}}); const md = plugin.extendMarkdownIt(new MarkdownIt()); return {plugin,md}; };
   const {plugin,md} = setup(), env = {currentDocument:uri}; let html = md.render(text, env);
-  assert.match(html,/Render diagram/); assert.equal(code.length,0); assert.doesNotMatch(html,/<img/);
+  assert.match(html,/Render diagram/); assert.equal(requests.length,0); assert.doesNotMatch(html,/<img/);
+  assert.ok(html.includes(label + ' source'));
   const value = JSON.parse(Buffer.from(new URL(/href="([^"]+)"/.exec(html)[1]).searchParams.get('target'),'base64url').toString());
-  doc.text += 'External change'; await assert.rejects(plugin.handle(value),/note changed/); assert.equal(code.length,0); doc.text = text;
-  await plugin.handle(value); assert.equal(code.length,1); html = md.render(text,env); assert.match(html,/mrw-diagram-dark/); assert.match(html,/Render diagram again/);
+  doc.text += 'External change'; await assert.rejects(plugin.handle(value),/note changed/); assert.equal(requests.length,0); doc.text = text;
+  await plugin.handle(value);
+  assert.deepEqual(requests, [{method:'document_render_diagram', code:body + '\n', format}]);
+  html = md.render(text,env); assert.match(html,/mrw-diagram-dark/); assert.match(html,/Render diagram again/);
+  assert.ok(html.includes('alt="' + label + ' diagram"'));
+  const relabeled = text.replace(format, format === 'tikz' ? 'xymatrix' : 'tikz');
+  doc.text = relabeled; assert.doesNotMatch(md.render(relabeled,env),/<img/);
+  const unclosed = text.slice(0,text.lastIndexOf('```'));
+  doc.text = unclosed; assert.doesNotMatch(md.render(unclosed,env),/document-diagram/);
+  doc.text = text;
   const restored = setup(); restored.md.render(text,env);
   for(let n=0;n<100&&!restored.md.render(text,env).includes('mrw-diagram-dark');n++)await new Promise(r=>setTimeout(r,5));
-  assert.match(restored.md.render(text,env),/mrw-diagram-dark/);assert.equal(code.length,1);assert.equal(await fs.readFile(file,'utf8'),text);
+  assert.match(restored.md.render(text,env),/mrw-diagram-dark/);assert.equal(requests.length,1);assert.equal(await fs.readFile(file,'utf8'),text);
   vscode.workspace.isTrusted=false;assert.doesNotMatch(md.render(text,env),/document-diagram/);
 });
 

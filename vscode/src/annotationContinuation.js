@@ -34,6 +34,9 @@ function conflicts(text) {
 function dependencies(text) {
   const found = new Set();
   for (const token of markdown.parse(text, {})) {
+    if (token.type === 'fence' && ['tikz', 'xymatrix'].includes(token.info.trim().toLowerCase())) {
+      found.add('Diagram source is preserved. Rendering in Obsidian depends on its plugins');
+    }
     for (const child of token.children || []) {
       const href = child.attrGet?.('href') || child.attrGet?.('src');
       if (href && !/^[a-z][a-z0-9+.-]*:/i.test(href)) found.add(href);
@@ -41,7 +44,6 @@ function dependencies(text) {
   }
   if (/\[\[/.test(text)) found.add('WikiLinks use the destination notes folder');
   if (/\\[A-Za-z]+/.test(text)) found.add('Check note-local TeX macros in the destination');
-  if (/```\s*tikz/.test(text)) found.add('TikZ source is preserved; Obsidian rendering depends on its plugins');
   return [...found];
 }
 async function validateZettel(vscode, selected, execute = exec) {

@@ -119,7 +119,7 @@ and remaining limits. This relocates one workspace; it does not merge several.
 | Lean study and proof development | Official Lean 4 extension and elan/Lean on the Linux workspace host. [Lean setup](LEAN_STUDY_WORKFLOW.md). New projects use `mrw.leanStudyParent`; existing copies stay in place. |
 | SageMath notebooks | Jupyter and SageMath support on the workspace host, with an explicitly connected SagePod kernel. [SagePod setup](GETTING_STARTED_WSL_SAGEPOD.md). Its notebook mount is separate from the MRW workspace. |
 | Obsidian editing | Select the same notes folder both applications use. [Obsidian setup](OBSIDIAN_WORKFLOW.md). No Obsidian installation is required for plain Markdown. |
-| TikZ rendering | The tools and explicit render action in [TikZ setup](TIKZ_WORKFLOW.md). |
+| TikZ and Xy-pic diagrams | The tools and explicit render action in [Diagram setup](TIKZ_WORKFLOW.md). |
 | Zotero references | Zotero's enabled local API. [Zotero setup](ZOTERO_WORKFLOW.md). |
 
 ## Troubleshooting

@@ -63,8 +63,9 @@
     for (const fragment of options.fragments || [{ kind: 'text', text }]) {
       if (fragment.kind === 'text') exactText = prose(parent, fragment.text, options) || exactText;
       else if (fragment.kind === 'code') { node('pre', parent, fragment.text); exactText = true; }
-      else if (fragment.kind === 'tikz') {
+      else if (fragment.kind === 'tikz' || fragment.kind === 'xymatrix') {
         exactText = true;
+        const label = fragment.kind === 'tikz' ? 'TikZ' : 'Xy-pic';
         const figure = node('figure', parent, undefined, 'reader-diagram');
         if (fragment.image?.startsWith('data:image/svg+xml;base64,')) {
           const mode = ['paper', 'dark'].includes(options.appearance) ? options.appearance : 'theme';
@@ -76,17 +77,17 @@
             : [[mode === 'dark' && hasDark ? fragment.dark_image : fragment.image, '']];
           for (const [source, className] of images) {
             const image = node('img', figure, undefined, className);
-            image.src = source; image.alt = 'Retained rendering of this exact reader-supplied TikZ block';
+            image.src = source; image.alt = `Retained rendering of this exact reader-supplied ${label} block`;
           }
           node('figcaption', figure, `Rendered diagram · ${fragment.rendered_at}`, 'muted');
-          const label = node('label', figure, 'Diagram appearance '), choice = node('select', label);
+          const appearance = node('label', figure, 'Diagram appearance '), choice = node('select', appearance);
           choice.dataset.action = 'diagram-appearance';
           for (const [value, text] of [['theme', 'Theme'], ['paper', 'Paper'], ['dark', 'Dark']]) {
             const option = node('option', choice, text); option.value = value;
           }
           choice.value = mode;
           choice.addEventListener('change', () => options.onAppearance?.(choice.value));
-        } else node('p', figure, 'TikZ diagram · not rendered yet', 'muted');
+        } else node('p', figure, `${label} diagram · not rendered yet`, 'muted');
         if (fragment.error) node('p', figure, 'Retained diagram unavailable: ' + fragment.error, 'warning');
         const control = node('button', figure, fragment.image ? 'Render diagram again' : 'Render diagram');
         control.type = 'button'; control.dataset.action = 'render-diagram'; control.dataset.write = 'true';
@@ -94,7 +95,7 @@
         control.addEventListener('click', () => {
           node('p', figure, 'Rendering diagram…', 'muted'); options.onRender?.(fragment);
         });
-        const code = node('details', figure); node('summary', code, 'Exact TikZ code'); node('pre', code, fragment.code);
+        const code = node('details', figure); node('summary', code, `Exact ${label} code`); node('pre', code, fragment.code);
       }
     }
     if (!exactText || options.exact === false) return;

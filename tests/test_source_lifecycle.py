@@ -80,7 +80,7 @@ class SourceLifecycleTests(unittest.TestCase):
                 kind='annotation',region=None,id=None,purpose='note',text='Must not save',origin='human_work',author=None))
         with self.assertRaisesRegex(ValueError,'Trash'):
             self.call('outline_update_note',id=self.id,revision=None,change={})
-        with patch('mrw.reader_diagrams.compile_tikz',side_effect=AssertionError('No compilation')):
+        with patch('mrw.reader_diagrams.compile_diagram',side_effect=AssertionError('No compilation')):
             with self.assertRaisesRegex(ValueError,'Trash'):
                 self.call('outline_render_diagram',id=self.id,revision=self.saved['revision'],annotation='unused',code='unused')
         self.assert_retained()

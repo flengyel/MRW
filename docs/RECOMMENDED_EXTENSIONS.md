@@ -18,7 +18,7 @@ renders inline `$...$` and displayed `$$...$$` mathematics with KaTeX.
 A separate math extension is unnecessary for this basic workflow.
 
 MRW opens ordinary Markdown in the native preview and adds note links,
-supported note-local macros and explicit [TikZ rendering](TIKZ_WORKFLOW.md).
+supported note-local macros and explicit [diagram rendering](TIKZ_WORKFLOW.md).
 Its saved-source reader is a separate view with its own renderer. Installing
 another Markdown previewer does not replace either MRW's native navigation route
 or its saved-source reader.

@@ -118,11 +118,11 @@ class ArtifactStorageTests(unittest.TestCase):
         note=saved['outline']['annotations'][0];block=next(b for b in note['fragments'] if b['kind']=='tikz')
         svg=checked_svg(b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M0 0L20 20"/></svg>')
         request=dict(id=self.id,revision=saved['revision'],annotation=note['id'],code=block['key'])
-        with patch('mrw.reader_diagrams.compile_tikz',return_value=(svg,dict(pdflatex='1'*64,pdftocairo='2'*64))):
+        with patch('mrw.reader_diagrams.compile_diagram',return_value=(svg,dict(pdflatex='1'*64,pdftocairo='2'*64))):
             rendered=self.call('outline_render_diagram',**request)
         image=next(b for b in rendered['outline']['annotations'][0]['fragments'] if b['kind']=='tikz')['image']
         self.move()
-        with patch('mrw.reader_diagrams.compile_tikz',side_effect=AssertionError('Implicit compiler')):
+        with patch('mrw.reader_diagrams.compile_diagram',side_effect=AssertionError('Implicit compiler')):
             reopened=self.call('outline_follow_reference',reference=self.ref)
             self.assertEqual(next(b for b in reopened['outline']['annotations'][0]['fragments'] if b['kind']=='tikz')['image'],image)
             self.epoch='legacy'

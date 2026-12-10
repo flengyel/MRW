@@ -15,10 +15,10 @@ explicitly changed. New notes have the neutral kind `note`, unknown origin and
 no supplied author. Existing schemas, note IDs, passages and timestamp semantics
 are retained; there is no conversion of existing notes.
 
-Inline and displayed LaTeX remain editable. For a diagram, save a fenced `tikz`
-block and choose **Render diagram** beside the saved code. Saving, reopening and
-ordinary editing do not run TeX or a Lean checker and create no premise admission.
-See [TikZ setup and limits](TIKZ_WORKFLOW.md).
+Inline and displayed LaTeX remain editable. For a diagram, save a fenced
+`tikz` or `xymatrix` block and choose **Render diagram** beside the saved
+code. Saving, reopening and ordinary editing do not run TeX or a Lean checker
+and create no premise admission. [Diagram setup](TIKZ_WORKFLOW.md)
 
 The composer stays in the passage's tools area. Opening it scrolls the writing
 area into view. Use **Ctrl+Enter** to save or **Escape** to cancel from the

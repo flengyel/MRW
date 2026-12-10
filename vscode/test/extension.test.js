@@ -2313,22 +2313,28 @@ test('diagram actions retain exact saved code, preserve notes, and reopen withou
   h.setService((extension,executable,request,options)=>runBridge(extension,executable,request,{
     ...options,spawn:(command,args,settings)=>require('node:child_process').spawn(command,[args[0],path.join(extension,'test/diagram_bridge.py')],settings)}));
   await h.commands.get('mrw.createOutline')();const panel=h.panels[0];
-  const text='Reader explanation α\n```tikz\n\\begin{tikzcd}A \\arrow[r] & B\\end{tikzcd}\n```';
+  const text=['Reader explanation α', '```tikz', '\\begin{tikzcd}A \\arrow[r] & B\\end{tikzcd}', '```', '',
+    '```xymatrix', '\\xymatrix{A \\ar[r] & B}', '```'].join('\n');
   await panel.receive({type:'edit',change:{kind:'annotation',region:null,id:null,purpose:'explanation',text,origin:'human_work',author:'Reader'}});
   const saved=panel.webview.messages.findLast(m=>m.type==='outline').model;
-  const note=saved.outline.annotations[0],block=note.fragments.find(b=>b.kind==='tikz');
+  const note=saved.outline.annotations[0];
+  const formats=['tikz','xymatrix'];
   assert.equal(h.requests.filter(r=>r.method==='outline_render_diagram').length,0);
-  await panel.receive({type:'render_diagram',annotation:note.id,code:block.key});
+  for (const format of formats) {
+    const block=note.fragments.find(b=>b.kind===format);
+    await panel.receive({type:'render_diagram',annotation:note.id,code:block.key,format});
+  }
   const rendered=panel.webview.messages.findLast(m=>m.type==='outline').model;
   assert.equal(rendered.revision,saved.revision);assert.equal(rendered.outline.annotations[0].text,text);
-  assert.ok(rendered.outline.annotations[0].fragments.find(b=>b.kind==='tikz').image);
-  assert.equal(h.requests.filter(r=>r.method==='outline_render_diagram').length,1);
+  assert.deepEqual(rendered.outline.annotations[0].fragments.filter(b=>b.image).map(b=>b.kind),formats);
+  assert.deepEqual(h.requests.filter(r=>r.method==='outline_render_diagram').map(r=>r.format),formats);
   const count=h.requests.length;await panel.receive({type:'diagram_appearance',value:'dark'});
   assert.equal(h.requests.length,count);assert.equal(h.state.get('mrw.diagramAppearance.v2'),'dark');
   await panel.receive({type:'ready'});
   assert.equal(panel.webview.messages.findLast(m=>m.type==='outline').diagramAppearance,'dark');
   const reopened=await harness(root);await reopened.commands.get('mrw.openOutline')();
-  assert.ok(reopened.panels[0].webview.messages.findLast(m=>m.type==='outline').model.outline.annotations[0].fragments.find(b=>b.kind==='tikz').image);
+  const restored=reopened.panels[0].webview.messages.findLast(m=>m.type==='outline').model.outline.annotations[0];
+  assert.deepEqual(restored.fragments.filter(b=>b.image).map(b=>b.kind),formats);
   assert.equal(reopened.requests.some(r=>r.method==='outline_render_diagram'),false);
   assert.equal(await fs.readFile(file,'utf8'),'Source.');assert.deepEqual(h.errors,[]);
 });

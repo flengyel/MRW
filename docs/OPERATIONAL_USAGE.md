@@ -35,6 +35,12 @@ reader, practice example or lesson command is a child operation. The preview's
 **Annotate saved copy…** records `mrw.annotateBundledNote` when it opens the
 workspace's saved copy. Saving the comment remains a reader action.
 
+TikZ and Xy-pic share **Render diagram**. Saved-source annotation renders
+record `reader.render_diagram` with `bridge.outline_render_diagram` as a child
+operation. Markdown preview renders record `bridge.document_render_diagram`.
+Coverage tracks render actions across both formats. It does not infer
+availability from the button or count display of a cached image as a render.
+
 Count one user action once at the feature level. Correlate nested commands,
 bridge calls and external operation IDs as children; retain them for diagnosis
 without adding them to the feature total. Distinguish human activity from tests,

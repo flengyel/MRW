@@ -59,7 +59,7 @@ The maintainer publishes an optional [note format and templates](https://github.
 **New Note…** uses the creation command configured for the selected vault.
 
 MRW's native Markdown preview supports note-local mathematical macros and
-explicit rendering of `tikz` fences. See [TikZ diagrams](TIKZ_WORKFLOW.md).
+explicit rendering of `tikz` and `xymatrix` fences. [Diagram rendering](TIKZ_WORKFLOW.md)
 Obsidian embeds and arbitrary LaTeX preambles remain unsupported; a note that
 uses them may render differently in the two applications.
 

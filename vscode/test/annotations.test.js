@@ -94,14 +94,21 @@ test('missing renderer preserves the complete annotation and reports the fallbac
   assert.ok(h.root.all().some(n => n.className === 'warning'));
 });
 
-test('TikZ and other fenced examples stay inert until the explicit diagram action', () => {
-  const h=view(), actions=[],code='\\begin{tikzcd}A \\arrow[r] & B\\end{tikzcd}',raw='```tikz\n'+code+'\n```';
-  const block={kind:'tikz',code,raw,key:'exact-code-hash',index:0,image:null};
-  h.render(raw,{fragments:[{kind:'code',text:'```text\n\\(not math\\)\n```'},block],onRender:b=>actions.push(b)});
-  assert.equal(h.calls.length,0);assert.equal(actions.length,0);assert.equal(h.math().length,0);
-  assert.ok(h.root.all().some(n=>n.nodeName==='pre'&&n.textContent===code));
-  h.root.all().find(n=>n.dataset.action==='render-diagram').listeners.click();
-  assert.equal(actions.length,1);assert.equal(actions[0],block);
+test('diagram and other fenced examples stay inert until an explicit render action', () => {
+  for (const [kind, label, code] of [
+    ['tikz', 'TikZ', '\\begin{tikzcd}A \\arrow[r] & B\\end{tikzcd}'],
+    ['xymatrix', 'Xy-pic', '\\xymatrix{A \\ar[r] & B}'],
+  ]) {
+    const h = view(), actions = [], raw = ['```' + kind, code, '```'].join('\n');
+    const block = {kind, code, raw, key:'exact-code-hash', index:0, image:null};
+    const example = {kind:'code', text:'```text\n\\(not math\\)\n```'};
+    h.render(raw,{fragments:[example,block],onRender:b=>actions.push(b)});
+    assert.equal(h.calls.length,0); assert.equal(actions.length,0);
+    assert.ok(h.root.all().some(n=>n.nodeName==='pre' && n.textContent===code));
+    assert.ok(h.root.all().some(n=>n.nodeName==='summary' && n.textContent==='Exact ' + label + ' code'));
+    h.root.all().find(n=>n.dataset.action==='render-diagram').listeners.click();
+    assert.deepEqual(actions,[block]);
+  }
 });
 
 test('a retained diagram is an image with exact code and never triggers a render', () => {

@@ -1,9 +1,8 @@
-"""Explicit isolated TikZ rendering and retained, exact-code SVG views.
+"""Explicit isolated TeX diagram rendering and retained, exact-code SVG views.
 
 Opening a note only partitions text and reads an existing rendering. It never
 discovers tools, compiles, rewrites annotations or creates mathematical evidence.
 """
-from copy import deepcopy
 from hashlib import sha256
 import base64
 import math
@@ -25,7 +24,10 @@ from .source_outlines import (OutlineStore, MAX_SOURCE, encoded, fields, identit
 from .workspace import strict_json
 
 SCHEMA = 'mrw-reader-diagrams'
-RENDERER = 'mrw-isolated-pdflatex-svg-v1'
+RENDERERS = {
+    'tikz': 'mrw-isolated-pdflatex-svg-v1',
+    'xymatrix': 'mrw-isolated-pdflatex-xymatrix-svg-v1',
+}
 MAX_INDEX = 128 * 1024
 MAX_RENDERS = 128
 MAX_CODE = 16384
@@ -37,8 +39,8 @@ XLINK = 'http://www.w3.org/1999/xlink'
 def fragments(value):
     """Plain prose plus ordinary backtick/tilde fences, without executing Markdown.
 
-    All fenced examples are excluded from equation rendering. TikZ uses the
-    exact fence language and body; embedded fences of other languages stay code.
+    Fenced examples are excluded from equation rendering. Diagram targets use
+    the fence language and exact body; other fences stay code.
     """
     lines = re.findall(r'[^\r\n]*(?:\r\n|\r|\n|$)', value)
     if lines and lines[-1] == '':
@@ -50,7 +52,7 @@ def fragments(value):
             prose.append(lines[i]); i += 1; continue
         if prose:
             result.append(dict(kind='text', text=''.join(prose))); prose = []
-        start, fence, info = i, opener[1], opener[2].strip()
+        start, fence, info = i, opener[1], opener[2].strip().lower()
         i += 1; body = i
         while i < len(lines) and not re.fullmatch(r' {0,3}' + re.escape(fence[0]) +
                                                 '{' + str(len(fence)) + r',}[ \t]*[\r\n]*', lines[i]):
@@ -59,8 +61,8 @@ def fragments(value):
         source = ''.join(lines[body:i])
         i += int(closed)
         raw = ''.join(lines[start:i])
-        if info == 'tikz' and closed:
-            result.append(dict(kind='tikz', code=source, raw=raw, key=sha256(source.encode()).hexdigest(), index=number))
+        if info in RENDERERS and closed:
+            result.append(dict(kind=info, code=source, raw=raw, key=sha256(source.encode()).hexdigest(), index=number))
             number += 1
         else:
             result.append(dict(kind='code', text=raw))
@@ -184,29 +186,39 @@ def _run(command, directory, deadline, logfile):
             child.wait()
 
 
-def compile_tikz(code):
-    text(code, 'TikZ block', MAX_CODE)
+def _renderer_for(diagram_format):
+    if not isinstance(diagram_format, str) or diagram_format not in RENDERERS:
+        raise ValueError('Unsupported diagram format; use a tikz or xymatrix fence')
+    return RENDERERS[diagram_format]
+
+
+def compile_diagram(code, diagram_format='tikz'):
+    _renderer_for(diagram_format)
+    text(code, 'Diagram block', MAX_CODE)
     if not code.strip():
-        raise ValueError('The TikZ block is empty')
+        raise ValueError('The diagram block is empty')
     if not sys.platform.startswith('linux'):
         raise ValueError('Explicit diagram rendering requires a Linux/WSL workspace host; retained diagrams remain readable')
     compiler, converter, inspector, bwrap = (_tool(n) for n in ('pdflatex', 'pdftocairo', 'pdfinfo', 'bwrap'))
-    # Preserve complete Obsidian-style bodies; a bare TikZ/tikz-cd environment
-    # is wrapped for convenience. User code cannot switch the engine or shell.
+    # Preserve preambles in complete bodies and wrap bare diagram code.
     if '\\begin{document}' not in code:
         code = '\\begin{document}\n' + code + '\n\\end{document}\n'
-    # A display equation needs vertical mode. The default TikZ preview wrapper
-    # otherwise enters restricted horizontal mode and emits "Missing $" even
-    # for a valid equation containing a TikZ picture.
-    options = 'varwidth,border=3pt' if re.search(r'\\begin\{(?:equation|align|gather)\*?\}', code) else 'tikz,border=3pt'
-    # Quiver exports use a named curve style, not TikZ's built-in bend keys.
-    # Supply its attributed, pinned package inside the isolated work directory.
-    quiver = bool(re.search(r'\bcurve\s*=|\\usepackage(?:\[[^\]]*\])?\{quiver\}', code))
+    if diagram_format == 'tikz':
+        # Display equations need vertical mode rather than the TikZ preview box.
+        options = 'varwidth,border=3pt' if re.search(r'\\begin\{(?:equation|align|gather)\*?\}', code) else 'tikz,border=3pt'
+        packages = '\\usepackage{tikz-cd}\n'
+        quiver = bool(re.search(r'\bcurve\s*=|\\usepackage(?:\[[^\]]*\])?\{quiver\}', code))
+    else:
+        # A bare matrix uses standalone's tight box. Display math needs varwidth.
+        display = re.search(r'\\\[|\$\$|\\begin\{(?:displaymath|equation|align|gather)\*?\}', code)
+        options = 'varwidth,border=3pt' if display else 'border=3pt'
+        packages = '\\usepackage[all]{xy}\n'
+        quiver = False
     document = ('\\documentclass[' + options + ']{standalone}\n'
-                '\\usepackage{amsmath,amssymb,tikz-cd}\n' +
+                '\\usepackage{amsmath,amssymb}\n' + packages +
                 ('\\usepackage{quiver}\n' if quiver else '') + code)
     deadline = time.monotonic() + MAX_SECONDS
-    with tempfile.TemporaryDirectory(prefix='mrw-tikz-') as temporary:
+    with tempfile.TemporaryDirectory(prefix='mrw-diagram-') as temporary:
         directory = Path(temporary)
         if quiver:
             package = strict_json((Path(__file__).with_name('quiver.json')).read_bytes())
@@ -221,7 +233,7 @@ def compile_tikz(code):
         _run(_sandbox(bwrap, directory, inspector, ['diagram.pdf']), directory, deadline, directory / 'pdf-info.log')
         pages = re.findall(r'^Pages:\s+(\d+)\s*$', (directory / 'pdf-info.log').read_text(), re.M)
         if not pages or pages[-1] != '1':
-            raise ValueError('Use one diagram page per TikZ block; split multiple pages into separate fenced blocks. No partial diagram was installed')
+            raise ValueError('Use one diagram page per block; split multiple pages into separate fenced blocks. No partial diagram was installed')
         _run(_sandbox(bwrap, directory, converter, ['-svg', 'diagram.pdf', 'diagram.svg']),
              directory, deadline, directory / 'svg.log')
         raw = checked_svg(read_bounded(directory / 'diagram.svg', MAX_SOURCE, 'rendered diagram'))
@@ -247,8 +259,8 @@ def _index(store):
     for item in value['renders']:
         fields(item, {'annotation', 'code', 'svg', 'renderer', 'at', 'tools'}, 'retained diagram')
         identity(item['annotation']); revision(item['code']); revision(item['svg'])
-        key = (item['annotation'], item['code'])
-        if key in seen or item['renderer'] != RENDERER:
+        key = (item['annotation'], item['code'], item['renderer'])
+        if item['renderer'] not in RENDERERS.values() or key in seen:
             raise ValueError('Retained diagram identity is duplicated or incompatible')
         seen.add(key); text(item['at'], 'rendering time', 128)
         fields(item['tools'], {'pdflatex', 'pdftocairo'}, 'rendering tools')
@@ -289,7 +301,7 @@ def validate_retained(store):
 def enrich(store, view):
     try:
         _, _, value = _index(store)
-        saved = {(r['annotation'], r['code']): r for r in value['renders']}
+        saved = {(r['annotation'], r['code'], r['renderer']): r for r in value['renders']}
         index_error = None
     except (OSError, ValueError) as exc:
         saved, index_error = {}, str(exc)
@@ -298,10 +310,10 @@ def enrich(store, view):
     for note in notes:
         note['fragments'] = fragments(note['text'])
         for block in note['fragments']:
-            if block['kind'] != 'tikz':
+            if block['kind'] not in RENDERERS:
                 continue
             block['image'], block['dark_image'], block['error'] = None, None, index_error
-            item = saved.get((note['id'], block['key']))
+            item = saved.get((note['id'], block['key'], RENDERERS[block['kind']]))
             if item:
                 try:
                     svg = _svg(store, item)
@@ -320,21 +332,24 @@ def diagram_action(request):
     store.expect(request['revision'])
     store.require_active()
     annotation = identity(request['annotation']); expected = revision(request['code'])
+    diagram_format = request.get('format', 'tikz')
+    renderer = _renderer_for(diagram_format)
     notes = store.state['annotations'] + [n for r in store.state['regions'] for n in r['annotations']]
     note = next((n for n in notes if n['id'] == annotation), None)
     if note is None:
         raise ValueError('The saved annotation is missing; save/reopen it before rendering')
-    block = next((b for b in fragments(note['text']) if b['kind'] == 'tikz' and b['key'] == expected), None)
+    block = next((b for b in fragments(note['text']) if b['kind'] == diagram_format and b['key'] == expected), None)
     if block is None:
-        raise ValueError('The exact saved TikZ block changed; save/reopen it before rendering')
+        raise ValueError('The exact saved diagram block changed; save/reopen it before rendering')
     path, previous, value = _index(store)
     validate_retained(store)
-    if len(value['renders']) >= MAX_RENDERS and not any(r['annotation'] == annotation and r['code'] == expected for r in value['renders']):
+    target = (annotation, expected, renderer)
+    others = [r for r in value['renders'] if (r['annotation'], r['code'], r['renderer']) != target]
+    if len(others) >= MAX_RENDERS:
         raise ValueError('This outline already retains its maximum 128 diagram renderings')
-    svg, tools = compile_tikz(block['code'])
-    item = dict(annotation=annotation, code=expected, svg=sha256(svg).hexdigest(), renderer=RENDERER, at=now(), tools=tools)
-    value = deepcopy(value)
-    value['renders'] = [r for r in value['renders'] if (r['annotation'], r['code']) != (annotation, expected)] + [item]
+    svg, tools = compile_diagram(block['code'], diagram_format)
+    item = dict(annotation=annotation, code=expected, svg=sha256(svg).hexdigest(), renderer=renderer, at=now(), tools=tools)
+    value['renders'] = others + [item]
     candidate = encoded(value)
     if len(candidate) > MAX_INDEX:
         raise ValueError('Retained diagram index exceeds its size limit')

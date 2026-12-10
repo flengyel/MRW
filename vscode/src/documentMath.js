@@ -6,6 +6,17 @@ const path = require('node:path');
 const { digest } = require('./navigation');
 const { frontMatterInfo } = require('./readingMarkdown');
 const MAX_CODE = 16384;
+const DIAGRAM_LABELS = new Map([['tikz', 'TikZ'], ['xymatrix', 'Xy-pic']]);
+
+function diagramFormat(token) {
+  if (token.type !== 'fence') return;
+  const format = token.info.trim().toLowerCase();
+  if (!DIAGRAM_LABELS.has(format) || Buffer.byteLength(token.content) > MAX_CODE) return;
+  // Markdown-it also emits fences that run to the end of the parent or file.
+  // A closed fence spans two marker lines in addition to its content lines.
+  const bodyLines = token.content.split('\n').length - Number(!token.content || token.content.endsWith('\n'));
+  if (token.map[1] - token.map[0] === bodyLines + 2) return format;
+}
 
 function noteMacros(text) {
   const front = frontMatterInfo(text);
@@ -40,7 +51,7 @@ function registerDocumentMath({ vscode, context, documents, compile, session }) 
   }
   const cacheRoot = context.storageUri?.fsPath || context.globalStorageUri?.fsPath;
   const cachePath = key => cacheRoot && path.join(cacheRoot, 'document-diagrams-v1', key + '.json');
-  const keyFor = code => digest('mrw-document-diagram-v1\n' + code);
+  const keyFor = (format, code) => digest((format === 'tikz' ? 'mrw-document-diagram-v1\n' : 'mrw-document-xymatrix-v1\n') + code);
   const scheme = vscode.env.uriScheme || 'vscode';
   function validView(value, key) {
     return value?.key === key && ['light', 'dark'].every(k => typeof value[k] === 'string' &&
@@ -84,16 +95,16 @@ function registerDocumentMath({ vscode, context, documents, compile, session }) 
       const original = md.renderer.rules.fence;
       if (original?.mrwDocumentDiagram) return;
       const renderFence = (tokens, at, options, env, self) => {
-        const token = tokens[at];
-        if (token.info.trim().toLowerCase() !== 'tikz') return original(tokens, at, options, env, self);
-        const source = original(tokens, at, options, env, self), code = token.content;
+        const token = tokens[at], format = diagramFormat(token);
+        const source = original(tokens, at, options, env, self);
+        if (!format) return source;
         const doc = vscode.workspace.textDocuments?.find(d => !d.isClosed && d.uri.toString() === env.currentDocument?.toString());
-        if (!doc || doc.uri.scheme !== 'file' || !/\.(md|markdown)$/i.test(doc.uri.fsPath || '') || vscode.workspace.isTrusted === false || Buffer.byteLength(code) > MAX_CODE) return source;
-        const key = keyFor(code); void load(key);
+        if (!doc || doc.uri.scheme !== 'file' || !/\.(md|markdown)$/i.test(doc.uri.fsPath || '') || vscode.workspace.isTrusted === false) return source;
+        const key = keyFor(format, token.content); void load(key);
         const payload = { session, uri: doc.uri.toString(), revision: digest(doc.getText()), key, line: token.map[0] };
         const href = `${scheme}://flengyel.mrw/document-diagram?target=${Buffer.from(JSON.stringify(payload)).toString('base64url')}`;
-        const escape = md.utils.escapeHtml, view = renders.get(key);
-        return `<figure class="mrw-diagram-theme">${view ? `<img class="mrw-diagram-light" src="${view.light}" alt="TikZ diagram"><img class="mrw-diagram-dark" src="${view.dark}" alt="TikZ diagram">` : ''}<figcaption><a href="${escape(href)}">${view ? 'Render diagram again' : 'Render diagram'}</a></figcaption><details${view ? '' : ' open'}><summary>TikZ source</summary>${source}</details></figure>\n`;
+        const escape = md.utils.escapeHtml, view = renders.get(key), label = DIAGRAM_LABELS.get(format);
+        return `<figure class="mrw-diagram-theme">${view ? `<img class="mrw-diagram-light" src="${view.light}" alt="${label} diagram"><img class="mrw-diagram-dark" src="${view.dark}" alt="${label} diagram">` : ''}<figcaption><a href="${escape(href)}">${view ? 'Render diagram again' : 'Render diagram'}</a></figcaption><details${view ? '' : ' open'}><summary>${label} source</summary>${source}</details></figure>\n`;
       };
       renderFence.mrwDocumentDiagram = true; md.renderer.rules.fence = renderFence;
     });
@@ -106,11 +117,12 @@ function registerDocumentMath({ vscode, context, documents, compile, session }) 
     const doc = await vscode.workspace.openTextDocument(uri), text = doc.getText();
     if (uri.scheme !== 'file' || !/\.(md|markdown)$/i.test(uri.fsPath || '') || digest(text) !== data.revision) throw Error('The note changed. Render its current diagram from the refreshed preview.');
     const MarkdownIt = require('../media/markdown-it/markdown-it');
-    const token = new MarkdownIt('commonmark').parse(text, {}).find(t => t.type === 'fence' && t.info.trim().toLowerCase() === 'tikz' && t.map[0] === data.line && keyFor(t.content) === data.key);
-    if (!token || Buffer.byteLength(token.content) > MAX_CODE) throw Error('The exact TikZ block is unavailable.');
+    const token = new MarkdownIt('commonmark').parse(text, {}).find(t => t.type === 'fence' && t.map[0] === data.line);
+    const format = token && diagramFormat(token);
+    if (!format || keyFor(format, token.content) !== data.key) throw Error('The exact diagram block is unavailable.');
     if (!compile) throw Error('The document diagram compiler is unavailable.');
-    const view = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Rendering TikZ diagram' },
-      () => compile({ method: 'document_render_diagram', code: token.content }, { timeout: 30000 }));
+    const view = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Rendering ${DIAGRAM_LABELS.get(format)} diagram` },
+      () => compile({ method: 'document_render_diagram', code: token.content, format }, { timeout: 30000 }));
     const saved = { key: data.key, light: view.light, dark: view.dark };
     if (!validView(saved, data.key)) throw Error('The diagram service returned an invalid view.');
     if (cachePath(data.key)) {

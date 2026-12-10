@@ -176,10 +176,10 @@ its current occurrence again; the previous Return destination remains available.
 
 Choose **Add a note** beside a passage. Write prose, Markdown or LaTeX, then
 choose **Save**. **Cancel** closes an unchanged editor; discarding unsaved text
-requires confirmation. Attribution and math/TikZ **Help** are optional details.
-For a diagram, save a fenced `tikz` block and choose **Render diagram** beside
-its saved code. Saving does not run TeX. Existing source and model attribution
-is preserved when editing; unspecified attribution stays unknown.
+requires confirmation. **Attribution** and **Help** are optional details.
+For a diagram, save a fenced `tikz` or `xymatrix` block and choose
+**Render diagram** beside its saved code. Saving does not run TeX. Existing
+source and model attribution is preserved when editing.
 
 ### Use the same notes in Obsidian
 
@@ -217,17 +217,14 @@ Definitions apply to that note's equations only. Arbitrary LaTeX preambles and
 packages are not evaluated by the math preview. Leading YAML is excluded from
 Contents without changing the note.
 
-A fenced `tikz` block offers **Render diagram**. Click it to run the isolated
-Linux/WSL pdfLaTeX renderer. This requires TeX, Poppler and bubblewrap; the pinned
-Quiver package is supplied for exported curve styles. Opening or saving a note
-never compiles it. Successful diagrams are cached outside the note, follow the
-light/dark theme and remain available after restart.
+Fenced `tikz` and `xymatrix` blocks offer **Render diagram**. The isolated
+Linux/WSL renderer requires pdfLaTeX, Poppler and bubblewrap. For `\xymatrix`
+diagrams, install Xy-pic on the workspace host. Successful diagrams follow the
+light or dark theme and can reopen from the cache.
 
-After changing the code, render the block again. **TikZ source** reveals
-the exact code. A failed render preserves the source and earlier derived views.
-Rendering does not check the mathematics. Obsidian embeds and arbitrary TeX
-packages remain unsupported. See
-[TikZ setup](https://github.com/flengyel/MRW/blob/main/docs/TIKZ_WORKFLOW.md).
+**TikZ source** and **Xy-pic source** show the code. After editing it, choose
+**Render diagram** again. A failed render preserves the source and earlier
+images. [Diagram setup and examples](https://github.com/flengyel/MRW/blob/main/docs/TIKZ_WORKFLOW.md)
 
 **Edit Document Source** opens Markdown for editing. Contents and backlinks
 use unsaved editor text. **Ctrl+S** saves the note; opening, indexing or following
@@ -282,7 +279,7 @@ the selected format when requested; it does not judge the note's content.
 editable and the snapshot captured when linking stays inspectable. **Link another
 note…** preserves existing associations. Pending links resume without creating a
 second file; missing notes offer explicit relinking. No link opens an AI request
-or compiles TikZ.
+or compiles diagrams.
 See [continuation and recovery](https://github.com/flengyel/MRW/blob/main/docs/OBSIDIAN_WORKFLOW.md#continue-a-reader-annotation).
 
 **Refresh saved source** reloads the saved state without acquiring a new revision.
