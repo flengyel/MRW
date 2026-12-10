@@ -29,7 +29,8 @@ CAPABILITIES = {'onlineView', 'savedImport', 'sectionSelection', 'revisionLookup
 def resource_limit(spec):
     # A Clowder proof can refer to several independently published SVG files.
     # The combined byte bound still applies to the whole acquisition.
-    if (spec['sourceId'], spec['pluginId'], spec['parser']) == ('clowder', 'mrw.clowder', 'clowder-html-v1'):
+    if (spec.get('sourceId'), spec.get('pluginId'), spec.get('parser')) == (
+            'clowder', 'mrw.clowder', 'clowder-html-v1'):
         return 16
     return 8
 
