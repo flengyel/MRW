@@ -38,6 +38,18 @@ its [official lemma URL](https://stacks.math.columbia.edu/tag/05SG). Choose
 **Import source** to retain the tagged statement and its adjacent proof.
 Use **Original page** to see the published layout and numbering.
 
+The saved proof of [05SG](https://stacks.math.columbia.edu/tag/05SG) includes an
+Xy-pic square. The reader displays this kind of `\xymatrix` offline, with
+KaTeX rendering the objects and arrow labels. The reader displays matrices
+with straight arrows across the grid, including diagonal arrows, fractional
+label positions, and nonnegative row and column spacing.
+Basic two-cells between adjacent entries, such as `\rtwocell^F_G{t}` in
+[0013](https://stacks.math.columbia.edu/tag/0013), show the two functors and the
+natural transformation between them. Diagrams outside the preview's supported
+syntax show exact TeX. **TikZ code** exposes editable `tikzcd` wherever conversion
+is supported. **Exact retained TeX for this passage** includes the original
+diagram. [Convert Xy-pic to TikZ](TIKZ_WORKFLOW.md#convert-xy-pic-to-tikz)
+
 Reimporting the same tag at the same Git commit reopens its existing saved source
 and annotations. A different commit creates a separate retained source; earlier
 references and annotations retain their original revision and range.
@@ -105,10 +117,13 @@ Only an explicit import downloads material, including a reimport requested to
 check a newer revision.
 
 The adapter recognizes supported section, result and proof environments,
-nested lists, labels and explicit references. KaTeX uses the retained
-preamble's supported definitions of `\Ob`, `\Mor` and `\Hom`. The reader applies
-these definitions separately to each formula, including when reopening
-a saved source offline. Expansion is bounded and KaTeX trust is disabled.
+nested lists, labels and explicit references. Reference and history blocks
+retain their exact TeX beside the rest of the passage. The reader extracts simple,
+argument-free math definitions such as `\Ob`, `\Hom`, and `\Sh` from that
+revision's retained preamble. Standalone `\def`, `\newcommand`,
+`\renewcommand`, and `\providecommand` declarations supply the replacement
+text. KaTeX applies them separately to each formula, including when reopening a
+saved source offline. Expansion is bounded and KaTeX trust is disabled.
 
 Unsupported source organization offers **Retain source only**. Unsupported
 display constructs show their exact TeX with a warning. MRW treats downloaded

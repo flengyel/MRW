@@ -302,8 +302,12 @@ a bare tag or its official URL. Confirm the source, revision and saved-work
 destination. Stacks Project uses pinned Git/TeX; Kerodon retains one
 section/subsection HTML snapshot without importing linked subsections.
 
-The reader displays qualified IDs and local statement/proof links. **Open
-original source ↗** opens the current published page. **Show backlinks** searches
+The reader displays qualified IDs and local statement/proof links. Supported
+Xy-pic diagrams, such as the square in the proof of `05SG`, appear in the saved
+proof offline. Expand **TikZ code** for an editable version of a supported
+matrix. In a note, select the `\xymatrix` and run **Copy Xy-pic Selection as
+TikZ**. **Exact retained TeX for this passage** shows the original source code.
+**Open original source ↗** opens the current published page. **Show backlinks** searches
 the chosen notes folder for the qualified item, including retained citations.
 A live link such as `[[kerodon:0004]]` opens the current page; a retained citation
 also pins a revision and exact passage. Its prefix alone cannot do that.

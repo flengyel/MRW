@@ -49,6 +49,55 @@ def group(value, start):
     raise UnsupportedTex('Unclosed braced TeX argument')
 
 
+_PREAMBLE_TOKENS = re.compile(
+    r'^[ \t]*(?:\\def[ \t]*(\\[A-Za-z]{1,64})(?![A-Za-z])'
+    r'|\\(?:newcommand|renewcommand|providecommand)\*?[ \t]*\{\s*(\\[A-Za-z]{1,64})\s*\}[ \t]*(?:\[0\])?)'
+    r'|\\[A-Za-z]+|\\[\s\S]|[{}]', re.M)
+_MACRO_PARAMETER = re.compile(r'\\[\s\S]|#')
+
+
+def math_aliases(preamble):
+    """Extract bounded, argument-free math aliases from standalone preamble definitions."""
+    masked = comment_mask(preamble)
+    aliases, seen = {}, set()
+    depth = conditional = 0
+    for token in _PREAMBLE_TOKENS.finditer(masked):
+        word = token[0]
+        if word == '{':
+            depth += 1
+        elif word == '}':
+            depth = max(0, depth - 1)
+        elif not depth and word.startswith(r'\if'):
+            conditional += 1
+        elif not depth and word == r'\fi':
+            conditional = max(0, conditional - 1)
+        name = token[1] or token[2]
+        if depth or conditional or not name:
+            continue
+        if name in seen:
+            aliases.pop(name, None)
+            continue
+        if len(seen) >= 128:
+            continue
+        seen.add(name)
+        # The bounded TeX group scan uses masked comments. The actual body
+        # remains verbatim and goes to the per-formula KaTeX macro table.
+        at = token.end()
+        prefix = masked[at:at + 1026]
+        opening = len(prefix) - len(prefix.lstrip())
+        try:
+            body, end = group(prefix, opening)
+        except UnsupportedTex:
+            continue
+        line_end = masked.find('\n', at + end)
+        if line_end == -1:
+            line_end = len(masked)
+        if not masked[at + end:line_end].strip() and all(
+                mark[0] != '#' for mark in _MACRO_PARAMETER.finditer(body)):
+            aliases[name] = preamble[at + opening + 1:at + end - 1]
+    return aliases
+
+
 def display_tokens(raw, references):
     """An inert DOM recipe, not downloaded HTML, Markdown or executable TeX."""
     try:
@@ -106,6 +155,7 @@ class _Display:
                 continue
             if tail.startswith(r'\begin'):
                 flush()
+                opened = self.at
                 env, after = group(self.raw, self.at + len(r'\begin'))
                 self.at = after
                 closing = r'\end{' + env + '}'
@@ -134,6 +184,13 @@ class _Display:
                     children = child.parse(end=closing)
                     self.at += child.at
                     nodes.append({'kind': 'slogan', 'children': children})
+                elif env in ('reference', 'history'):
+                    masked = comment_mask(self.raw[self.at:])
+                    end_environment = re.search(r'\\end\s*\{' + re.escape(env) + r'\}', masked)
+                    if end_environment is None:
+                        raise UnsupportedTex('Unclosed source environment ' + env)
+                    self.at += end_environment.end()
+                    nodes.append({'kind': 'raw', 'text': self.raw[opened:self.at]})
                 else:
                     raise UnsupportedTex('Unsupported display environment ' + env)
                 continue

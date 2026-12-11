@@ -11,8 +11,8 @@
 
 MRW is an experimental VS Code extension for mathematical study and research. 
 
-[Download MRW 0.24.19 (VSIX)](https://github.com/flengyel/MRW/releases/download/v0.24.19/mrw-0.24.19.vsix)
-· [Release and checksums](https://github.com/flengyel/MRW/releases/tag/v0.24.19)
+[Download MRW 0.24.20 (VSIX)](https://github.com/flengyel/MRW/releases/download/v0.24.20/mrw-0.24.20.vsix)
+· [Release and checksums](https://github.com/flengyel/MRW/releases/tag/v0.24.20)
 · [Installation](docs/INSTALLATION.md) · [Guides](docs/README.md)
 
 The extension `flengyel.mrw` runs on Linux (locally, in WSL2, or over SSH).

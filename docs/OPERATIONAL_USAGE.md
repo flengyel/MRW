@@ -40,6 +40,8 @@ record `reader.render_diagram` with `bridge.outline_render_diagram` as a child
 operation. Markdown preview renders record `bridge.document_render_diagram`.
 Coverage tracks render actions across both formats. It does not infer
 availability from the button or count display of a cached image as a render.
+**Copy Xy-pic Selection as TikZ** records `mrw.copyXyPicAsTikz`. Opening the
+optional **TikZ code** disclosure in a saved source has no separate recording.
 
 Count one user action once at the feature level. Correlate nested commands,
 bridge calls and external operation IDs as children; retain them for diagnosis

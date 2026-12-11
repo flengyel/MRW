@@ -165,6 +165,7 @@ async function harness(root, state = new Map(), options = {}) {
   const requires = name => {
     if (name === 'vscode') return api;
     if (name === './navigation') return navigation;
+    if (name === './xyMatrix') return require('../src/xyMatrix');
     if (name === './assistance') return require('../src/assistance');
     if (['./companionTools','./inspection','./featureInspection','./readingOverview','./bookSampler','./mathNews'].includes(name)) return require('../src/'+name.slice(2));
     if (name === './notebookResults') return require('../src/notebookResults');
@@ -2305,6 +2306,29 @@ test('proof visibility uses only host-local UI preferences and survives reader r
   assert.equal(h.panels[0].webview.messages.findLast(v=>v.type==='outline').proofsHidden,true);
   const reopened=await harness(root,state);await reopened.commands.get('mrw.openOutline')();
   assert.equal(reopened.panels[0].webview.messages.findLast(v=>v.type==='outline').proofsHidden,true);
+});
+
+test('Copy Xy-pic Selection as TikZ preserves the document and clipboard on failure', async t => {
+  const root = await temporary(t), h = await harness(root);
+  const source = String.raw`\xymatrix{A \ar[r]_{f} & B}`;
+  const text = 'First line\n' + source + '\nLast line';
+  const doc = h.document(path.join(root, 'note.md'), text);
+  const editor = h.editor(doc);
+  editor.selection = new Selection(new Position(1, 0), new Position(1, source.length));
+  h.focus(editor);
+  const command = h.commands.get('mrw.copyXyPicAsTikz');
+  await command();
+  assert.deepEqual(h.errors, []);
+  const tikz = h.api.env.clipboard.value;
+  assert.equal(tikz, String.raw`\begin{tikzcd}
+  A \arrow[r, "{f}"{swap}] & B
+\end{tikzcd}`);
+  assert.equal(doc.getText(), text);
+  editor.selection = new Selection(new Position(0, 0), new Position(2, 9));
+  await command();
+  assert.equal(h.api.env.clipboard.value, tikz);
+  assert.match(h.errors.at(-1), /Select one Xy-pic matrix/);
+  assert.equal(doc.getText(), text);
 });
 
 test('diagram actions retain exact saved code, preserve notes, and reopen without rendering', async t => {

@@ -20,7 +20,7 @@ from .source_api import source_span
 from .source_outlines import (OutlineStore, BIBLIOGRAPHY, MAX_SOURCE, SCHEMA,
                               directory, encoded, fields, identity, item_by_id, now,
                               select_span, span_text, validate_state)
-from .stacks_tex import comment_mask, display_tokens, group, UnsupportedTex
+from .stacks_tex import comment_mask, display_tokens, group, math_aliases, UnsupportedTex
 from .workspace import strict_json
 
 REPOSITORY = 'https://github.com/stacks/stacks-project'
@@ -325,20 +325,12 @@ def prepare(request, downloader=None):
 
 
 def retained_math_macros(store, files):
-    """Supply reviewed math aliases only when the retained preamble defines them."""
+    """Supply supported math aliases from the same retained preamble revision."""
     record = files.get('preamble.tex', {})
     attached = item_by_id(store.state['artifacts'], record.get('artifact'))
     if attached is None:
         return {}
-    preamble = store.artifact(attached).decode('utf-8-sig')
-    lines = {line.strip() for line in comment_mask(preamble).splitlines()}
-    aliases = {
-        r'\Ob': r'\mathop{\mathrm{Ob}}\nolimits',
-        r'\Mor': r'\mathop{\mathrm{Mor}}\nolimits',
-        r'\Hom': r'\mathop{\mathrm{Hom}}\nolimits',
-    }
-    return {name: body for name, body in aliases.items()
-            if rf'\def{name}{{{body}}}' in lines}
+    return math_aliases(store.artifact(attached).decode('utf-8-sig'))
 
 
 def _manifest(store):

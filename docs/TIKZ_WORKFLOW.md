@@ -4,6 +4,9 @@ MRW renders fenced TikZ and Xy-pic diagrams in ordinary Markdown notes and in
 saved-source annotations. Choose **Render diagram** to typeset a block.
 Opening, saving and refreshing display the source and any available rendering.
 
+The Stacks Project reader also lays out supported Xy-pic diagrams directly
+from the retained proof. [Example and supported syntax](STACKS_WORKFLOW.md#stacks-project)
+
 ## Render a Markdown note
 
 1. Open a `.md` or `.markdown` file through **MRW: Open Document…**, then view
@@ -39,6 +42,33 @@ compiling. If the note has changed, use the refreshed preview. Ordinary-note
 light and dark views follow the VS Code theme. Extension workspace storage
 caches them by fence language and code. A failed render leaves the Markdown
 file and earlier cached views intact.
+
+## Convert Xy-pic to TikZ
+
+Select one `\xymatrix` expression or fenced `xymatrix` block in an editor and
+run **MRW: Copy Xy-pic Selection as TikZ**. Paste the resulting `tikzcd`
+environment into a TeX document that loads `tikz-cd` or into an MRW `tikz`
+fence. In the Stacks reader, expand **TikZ code** beside a supported matrix to
+copy the same editable environment. Conversion reads the selected text and
+keeps the source unchanged.
+
+The converter handles relative directions such as `drr` and `[1,2]`, common
+arrow tips and line styles, bends, dimensional shifts and matrix
+spacing. For curves, a compass pair such as `@(ur,ul)` sets the departure and
+arrival directions. Use an empty target `[]` with a compass pair for a self-loop.
+Basic Xy-pic two-cells such as `\rtwocell^F_G{t}` become two curved arrows
+joined by a double arrow. The export uses Quiver's curve style for the
+two-cell's default curvature. Two-cell orientation and placement switches
+require exact Xy-pic.
+An arrow can start or end in an explicitly empty matrix cell. Labels keep
+their sides and can specify a start, midpoint, end or fractional position
+such as `^(.3){f}`. The resulting diagram uses TikZ-cd's
+layout and fonts, and the destination supplies any macros used in the objects
+or labels. For a bend such as `@/^1pc/`, the converter preserves the midpoint
+displacement using Quiver's cubic curve style. MRW loads Quiver for these
+blocks. For a standalone TeX document, load `\usepackage{quiver}` in the
+preamble. Unsupported constructs such as named targets and custom decorations
+produce an error. [Xy-pic guide](https://ctan.org/pkg/xypic) · [TikZ-cd manual](https://tikz.dev/tikz-cd/diagram-options)
 
 ## Write, save and render
 

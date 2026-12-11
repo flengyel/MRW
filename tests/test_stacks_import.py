@@ -14,7 +14,7 @@ from mrw.artifact_storage import ArtifactStorage
 from mrw.source_outlines import OutlineStore, span_text
 from mrw.stacks_import import (REF, RAW, _NoRedirect, fetch, section_tag,
                                            extract, unpack)
-from mrw.stacks_tex import comment_mask, display_tokens
+from mrw.stacks_tex import comment_mask, display_tokens, math_aliases
 from mrw.source import SourceDocument
 from mrw.source_plugins import Acquisition
 
@@ -72,6 +72,7 @@ class StacksImportTests(unittest.TestCase):
         published = value['published']
         self.assertIsNone(published['error'])
         self.assertEqual(published['math_macros'][r'\Ob'], r'\mathop{\mathrm{Ob}}\nolimits')
+        self.assertEqual(published['math_macros'][r'\Sh'], r'\mathop{\mathit{Sh}}\nolimits')
         self.assertEqual((published['title'], published['chapter'], published['section_number']),
                          ('Hausdorff spaces', 'Topology', 3))
         self.assertEqual(published['chapter_tag'], '004C')
@@ -245,6 +246,65 @@ Text outside the selected result.
             self.assertEqual(retained['reference']['qualified_id'], 'stacks-project:05SG')
             self.assertEqual(retained['document']['text'].encode(), self.files['categories.tex'])
             self.assertEqual(retained['reference']['passage'], statement['span'])
+
+    def test_categories_section_reopens_with_retained_macros_and_two_cell(self):
+        self.files['tags/tags'] += (
+            b'\n0011,categories-section-phantom\n0013,categories-section-definition-categories\n'
+            b'001I,categories-definition-transformation-functors\n')
+        self.files['categories.tex'] = rb'''
+\begin{document}
+\title{Categories}
+\section{Definitions}
+\label{section-definition-categories}
+\begin{definition}
+\label{definition-transformation-functors}
+\begin{reference}
+\cite[Fixture chapter]{Fixture}
+\end{reference}
+The category $\Sh(X)$ and the two-cell
+$$\xymatrix{ \mathcal{A} \rtwocell^F_G{t} & \mathcal{B} }$$
+\end{definition}
+\end{document}
+'''
+        with patch('mrw.source_records.Acquisition', side_effect=lambda spec, _: Acquisition(spec, self.downloader)):
+            prepared = self.call('outline_source_prepare', source_id='stacks-project', input='stacks-project:0013')
+        loaded = self.call('outline_source_import', ticket=prepared['ticket'], section='whole')
+        with patch.object(Acquisition, 'fetch', side_effect=AssertionError('No network on reopen')):
+            reopened = self.call('outline_load', id=loaded['outline']['id'])
+        published = reopened['outline']['published']
+        self.assertEqual(published['qualified_tag'], 'stacks-project:0013')
+        self.assertEqual(published['math_macros'][r'\Sh'], r'\mathop{\mathit{Sh}}\nolimits')
+        self.assertEqual(published['math_macros'][r'\SheafHom'], r'\mathop{\mathcal{H}\!\mathit{om}}\nolimits')
+        statement = next(part for part in published['parts'].values() if part['role'] == 'statement')
+        self.assertTrue(any(token['kind'] == 'raw' and r'\cite[Fixture chapter]{Fixture}' in token['text']
+                            for token in statement['tokens']))
+        self.assertIn(dict(kind='math', text=r'\Sh(X)', display=False), statement['tokens'])
+        diagram = r'\xymatrix{ \mathcal{A} \rtwocell^F_G{t} & \mathcal{B} }'
+        self.assertIn(dict(kind='math', text=diagram, display=True), statement['tokens'])
+        self.assertIn(diagram, statement['exact_text'])
+
+    def test_preamble_aliases_skip_ambiguous_and_unsupported_definitions(self):
+        source = r'''
+% \def\Commented{\mathrm{C}}
+\IfFileExists{fixture.tex}{
+  \def\Implicit{\mathrm{I}}
+}{}
+\iftrue
+\def\Conditional{\mathrm{C}}
+\fi
+\def\Visible{
+  \mathop{\mathit{V}}\nolimits
+} % trailing comment
+\def\Repeated{\mathrm{A}}
+\def\Repeated{\mathrm{B}}
+\def\Parameterized#1{\mathrm{#1}}
+\newcommand{\Generic}{\mathfrak{g}_{\alpha} + \Visible}
+\newcommand{\HasArgument}[1]{\mathfrak{#1}}
+'''
+        self.assertEqual(math_aliases(source), {
+            r'\Visible': '\n  ' + r'\mathop{\mathit{V}}\nolimits' + '\n',
+            r'\Generic': r'\mathfrak{g}_{\alpha} + \Visible',
+        })
 
     def test_chapter_unknown_and_mismatched_source_tags_are_rejected(self):
         with self.assertRaisesRegex(ValueError, 'identifies a chapter'):

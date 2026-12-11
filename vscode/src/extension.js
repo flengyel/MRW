@@ -217,6 +217,13 @@ function activate(nativeContext) {
     return answer === undefined ? undefined : Number(answer);
   }
   register('mrw.mark', () => markEditor(ordinaryEditor()));
+  register('mrw.copyXyPicAsTikz', async () => {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor?.selection || editor.selection.isEmpty) throw new Error('Select an Xy-pic matrix in the editor.');
+    const tex = require('./xyMatrix').convert(editor.document.getText(editor.selection));
+    await vscode.env.clipboard.writeText(tex);
+    vscode.window.setStatusBarMessage('MRW copied editable TikZ code.', 5000);
+  });
   register('mrw.return', returnToMarker);
   register('mrw.clearMark', async () => {
     const selected = await chooseMarker();
