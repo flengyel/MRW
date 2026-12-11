@@ -41,13 +41,15 @@ test('bundled math code stays under the existing nonce policy without network/fo
   assert.doesNotMatch(html, /<script[^>]*src=|<link |unsafe-inline|unsafe-eval/);
 });
 
-function stacksDom() {
+function stacksDom(measure) {
   class Node {
     constructor(tag) { this.tag = tag; this.children = []; this.dataset = {}; this.listeners = {}; this.attrs = {}; this.style = {}; }
     append(n) { n.parent = this; this.children.push(n); }
     addEventListener(type, fn) { this.listeners[type] = fn; }
     setAttribute(name, value) { this.attrs[name] = value; }
     getBoundingClientRect() {
+      const measured = measure?.(this);
+      if (measured) return measured;
       if (this.className === 'xy-diagram-canvas') return { left: 10, top: 20, width: 180, height: 120 };
       if (this.className === 'xy-object') {
         return { left: 40 * Number(this.parent.style.gridColumn), top: 30 * Number(this.parent.style.gridRow),
@@ -209,11 +211,29 @@ test('the reader lays out long and diagonal arrows with matrix spacing and fract
   assert.equal(svg.attrs.viewBox, '0 0 180 120');
   assert.equal(svg.children.length, 2);
   assert.match(svg.children[0].attrs.d, /^M44 19 L108 19/);
-  assert.match(svg.children[1].attrs.d, /^M44 25 L68 43/);
+  assert.match(svg.children[1].attrs.d, /^M43\.6 24\.7 L68\.4 43\.3/);
   assert.deepEqual(mathTexts, ['X', 'Y', 'Z', 'f', 'g']);
   const placedLabels = figure.all().filter(n => n.className === 'xy-diagram-label');
   assert.equal(placedLabels[0].style.left, '68px');
   assert.ok(Number.parseFloat(placedLabels[0].style.top) < 19);
   assert.ok(all.some(n => n.tag === 'pre' && n.textContent === text));
+  assert.ok(all.every(n => n.className !== 'warning'));
+});
+
+test('wide matrix objects clip both ends of a horizontal arrow to the visible gap', () => {
+  const { Node, reader } = stacksDom(element => {
+    if (element.className !== 'xy-object') return;
+    const first = element.parent.style.gridColumn === '1';
+    return { left: first ? 20 : 95, top: 36, width: first ? 58 : 76, height: 20 };
+  });
+  const parent = new Node('section');
+  const text = String.raw`\xymatrix@C=15pt{\Ker(\gamma)\ar[r]^(.45){\delta} & \Coker(\alpha)}`;
+  reader.part(parent, { region: 'proof', exact_text: text, tokens: [{ kind: 'math', text, display: true }] },
+    () => assert.fail('Viewing the retained diagram requires no action'),
+    { '\\Ker': String.raw`\mathop{\mathrm{Ker}}`, '\\Coker': String.raw`\mathop{\mathrm{Coker}}` });
+  const all = parent.all();
+  const svg = all.find(n => n.attrs['class'] === 'xy-diagram-arrows');
+  // The object edges are x=68 and x=85 relative to the canvas.
+  assert.match(svg.children[0].attrs.d, /^M70 26 L83 26 /);
   assert.ok(all.every(n => n.className !== 'warning'));
 });

@@ -94,8 +94,13 @@
     const length = Math.hypot(dx, dy);
     if (!length) return;
     const x = dx / length, y = dy / length;
-    const inset = end => Math.min((end.halfWidth + 2) / Math.abs(x), (end.halfHeight + 2) / Math.abs(y), length / 4);
-    const start = inset(from), end = length - inset(to);
+    const inset = cell => Math.min(
+      x ? cell.halfWidth / Math.abs(x) : Infinity,
+      y ? cell.halfHeight / Math.abs(y) : Infinity);
+    const fromEdge = inset(from), toEdge = length - inset(to);
+    if (toEdge <= fromEdge) return;
+    const gap = Math.min(2, (toEdge - fromEdge) / 4);
+    const start = fromEdge + gap, end = toEdge - gap;
     const point = (along, across) => [from.x + along * x + across * y, from.y + along * y - across * x];
     const join = (along, across = 0) => point(along, across).join(' ');
     const tipLength = Math.min(5, (end - start) / 3);
