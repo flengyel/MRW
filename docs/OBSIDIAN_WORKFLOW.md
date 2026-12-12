@@ -14,8 +14,8 @@ work can remain in scans, PDFs or other attachments linked from a note.
 MRW also supports links between Obsidian notes and separately retained sources
 or passages. Those links are optional and are described below.
 
-To start a note from MRW, choose **New Note…** in the **Commands** view
-or document menu. The extension brings Obsidian forward and invokes your configured
+To start a note from MRW, choose **Reading and notes → New note in your authoring application…**,
+**New Note…** in the document menu, or **MRW: New Note…** in the Command Palette. The extension brings Obsidian forward and invokes your configured
 creation command; see [setup](#new-note). No format is imposed on existing notes.
 [Notes applications](NOTE_COMPANIONS.md) describes the supported routes and
 proposed adapters for other editors.
@@ -78,7 +78,7 @@ editor buffers. The current document stays open in MRW.
    For a Templater template called `Templates/NewFileTemplate.md`, use
    `templater-obsidian:create-Templates/NewFileTemplate.md`. Enable the template
    in Templater's template hotkeys so that this command is registered.
-3. Choose **New Note…** in the **Commands** view or Command Palette.
+3. Choose **Reading and notes → New note in your authoring application…**, **New Note…** in the document menu, or **MRW: New Note…** in the Command Palette.
    MRW brings Obsidian forward and runs the chosen command. Complete its prompts
    in Obsidian. Use the [return template](#open-the-current-note-from-obsidian) to bring the completed note back. Opening it
    adds it to **Recent Documents** in MRW; that list does not read Obsidian's

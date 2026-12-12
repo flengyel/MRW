@@ -3,7 +3,7 @@
   "displayName": "MRW Diagnostics",
   "description": "Optional read-only feature-use and integrity reports for MRW.",
   "publisher": "flengyel",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "icon": "media/mrw-icon.png",
   "license": "Apache-2.0",
   "engines": {

@@ -4,8 +4,7 @@ Start with **Open Document…** in MRW's **Commands** view, or press **F1** and 
 **Open Document…**. Choose a note or paper. Questions, solutions
 and commentary can stay in their notes, connected by ordinary links.
 
-To start a new note from MRW, choose **New Note…** in **Commands**, or run
-**New Note…** from the Command Palette. For a configured Obsidian vault,
+To start a new note from MRW, choose **Reading and notes → New note in your authoring application…** (or **New Note…** in the document menu or Command Palette). For a configured Obsidian vault,
 MRW brings Obsidian forward and runs your selected creation command. Other notes
 folders use a blank VS Code Markdown editor. Your current document stays open.
 See [Obsidian setup](https://github.com/flengyel/MRW/blob/main/docs/OBSIDIAN_WORKFLOW.md).
@@ -555,7 +554,7 @@ Reopen this active build's guide with **Open Tutorial**.
 ## Read a published source
 
 **Import Stacks Project…** and **Import Kerodon Section…** are available
-in Commands even with a document open. After importing, choose **Original
+under **Sources and references** (and in the Command Palette) even with a document open. After importing, choose **Original
 page** to read its current official page inside MRW, or **Saved text** to return
 to the retained revision and annotations. **Open in browser** opens the official
 page separately. The online page may have changed since import; switching views
@@ -636,10 +635,10 @@ for retention, comparison and export limits.
 
 ## When commands do not respond
 
-Version 0.23.22 fixes a startup failure that left several commands unregistered.
-After installing the update, save drafts before reloading when you are ready.
-If commands remain unavailable, check **Output → Log (Remote Extension Host)**
-for the activation error. Notes and saved research do not need to be recreated.
+If MRW commands are unavailable after installing an update, save open drafts and
+reload the window when ready. If commands still do not respond, check
+**Output → Log (Remote Extension Host)** for an activation error. Notes and saved
+research do not need to be recreated.
 
 ## Notes while reading
 

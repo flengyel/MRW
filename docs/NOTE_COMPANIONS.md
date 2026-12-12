@@ -13,8 +13,8 @@ revision.
 
 ## Start a note from MRW
 
-Choose **New Note…** in MRW's **Commands** view or **MRW Document** menu, or run
-**MRW: New Note…** from the Command Palette.
+Choose **Reading and notes → New note in your authoring application…**,
+**New Note…** in the **MRW Document** menu, or run **MRW: New Note…** from the Command Palette.
 
 - For a configured Obsidian vault, MRW brings Obsidian forward and runs your
   explicitly selected template creation command. An unset command stops with

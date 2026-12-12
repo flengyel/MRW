@@ -136,9 +136,11 @@ class VerifyVsixTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'package-lock.json'):
                     self.verifier.verify(dummy, ROOT)
 
+            current_version = json.loads((ROOT / 'vscode/package.json').read_text(encoding='utf-8'))['version']
+
             def fake_build_info(path: Path, *args, **kwargs):
                 if path.name == 'build-info.json':
-                    return json.dumps({'version': '0.24.20', 'commit': 'a' * 40, 'localChanges': True})
+                    return json.dumps({'version': current_version, 'commit': 'a' * 40, 'localChanges': True})
                 return real_read(path, *args, **kwargs)
 
             with patch.object(Path, 'read_text', autospec=True, side_effect=fake_build_info):

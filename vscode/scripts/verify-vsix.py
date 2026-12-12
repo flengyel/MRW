@@ -143,7 +143,6 @@ def verify(archive, repository: Path | None = None):
     expected = {'extension/package.json', 'extension/readme.md', 'extension/LICENSE.txt',
                 'extension.vsixmanifest', '[Content_Types].xml'}
     exact = {'extension/LICENSE.txt': repository / 'LICENSE',
-             'extension/readme.md': extension / 'README.md',
              'extension/python/bridge.py': extension / 'python/bridge.py'}
     js_files = _tracked_files(repository, 'vscode/src')
     if js_files is None:
@@ -211,6 +210,9 @@ def verify(archive, repository: Path | None = None):
         for name, source in exact.items():
             if package.read(name) != source.read_bytes():
                 raise ValueError(f'Packaged runtime bytes differ: {name}')
+        readme_text = package.read('extension/readme.md').decode('utf-8')
+        if manifest['version'] not in readme_text:
+            raise ValueError('Packaged extension/readme.md does not reference the package version')
         return dict(archive=str(archive.resolve()), sha256=sha256(archive.read_bytes()).hexdigest(),
                     extension_id=f'{packed["publisher"]}.{packed["name"]}', version=packed['version'],
                     files={n: sha256(package.read(n)).hexdigest() for n in sorted(names)},
