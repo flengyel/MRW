@@ -106,6 +106,29 @@ def display_tokens(raw, references):
         return [{'kind': 'raw', 'text': raw}], str(exc)
 
 
+_ITEM_RE = re.compile(r'\\item\b')
+_LINE_END_RE = re.compile(r'\r\n|\r|\n')
+_TEX_CMD_RE = re.compile(r'\\([A-Za-z]+|.)', re.S)
+_PAR_BREAK_RE = re.compile(r'(?:\r\n|\r|\n)(?:[ \t]*(?:\r\n|\r|\n))+')
+
+
+def find_unescaped(raw, closer, start=0):
+    """Find the next closer in raw[start:] preceded by an even number of backslashes."""
+    pos = start
+    while True:
+        idx = raw.find(closer, pos)
+        if idx < 0:
+            return -1
+        slashes = 0
+        back = idx - 1
+        while back >= start and raw[back] == '\\':
+            slashes += 1
+            back -= 1
+        if slashes % 2 == 0:
+            return idx
+        pos = idx + 1
+
+
 class _Display:
     def __init__(self, raw, references, depth=0):
         if depth > 20:
@@ -126,34 +149,33 @@ class _Display:
         while self.at < len(self.raw):
             if len(nodes) > 10000:
                 raise UnsupportedTex('TeX display exceeds 10,000 fragments')
-            tail = self.raw[self.at:]
-            if end and tail.startswith(end):
+            if end and self.raw.startswith(end, self.at):
                 flush()
                 self.at += len(end)
                 return nodes
-            if list_items and re.match(r'\\item\b', tail):
+            if list_items and _ITEM_RE.match(self.raw, self.at):
                 flush()
                 return nodes
             char = self.raw[self.at]
             if char == '%':
-                match = re.search(r'\r\n|\r|\n', tail)
-                self.at += match.end() if match else len(tail)
+                match = _LINE_END_RE.search(self.raw, self.at)
+                self.at = match.end() if match else len(self.raw)
                 continue
-            if char == '$' or tail.startswith((r'\(', r'\[')):
+            if char == '$' or self.raw.startswith((r'\(', r'\['), self.at):
                 flush()
-                opener = '$$' if tail.startswith('$$') else '$' if char == '$' else tail[:2]
+                opener = '$$' if self.raw.startswith('$$', self.at) else '$' if char == '$' else self.raw[self.at:self.at + 2]
                 closer = {'$$': '$$', '$': '$', r'\(': r'\)', r'\[': r'\]'}[opener]
                 start = self.at + len(opener)
-                match = re.search(r'(?<!\\)' + re.escape(closer), self.raw[start:])
-                if match is None:
+                found = find_unescaped(self.raw, closer, start)
+                if found < 0:
                     raise UnsupportedTex('Unclosed mathematical delimiter ' + opener)
-                math = self.raw[start:start + match.start()]
+                math = self.raw[start:found]
                 if len(math) > 65536:
                     raise UnsupportedTex('One mathematical expression exceeds 65,536 characters')
                 nodes.append({'kind': 'math', 'text': math, 'display': opener in ('$$', r'\[')})
-                self.at = start + match.end()
+                self.at = found + len(closer)
                 continue
-            if tail.startswith(r'\begin'):
+            if self.raw.startswith(r'\begin', self.at):
                 flush()
                 opened = self.at
                 env, after = group(self.raw, self.at + len(r'\begin'))
@@ -167,10 +189,10 @@ class _Display:
                         if self.raw.startswith(closing, self.at):
                             self.at += len(closing)
                             break
-                        match = re.match(r'\\item\b', self.raw[self.at:])
+                        match = _ITEM_RE.match(self.raw, self.at)
                         if not match:
                             raise UnsupportedTex('Expected an item or end in ' + env)
-                        self.at += match.end()
+                        self.at = match.end()
                         child = _Display(self.raw[self.at:], self.refs, self.depth + 1)
                         items.append(child.parse(end=closing, list_items=True))
                         consumed = child.at
@@ -195,11 +217,11 @@ class _Display:
                     raise UnsupportedTex('Unsupported display environment ' + env)
                 continue
             if char == '\\':
-                match = re.match(r'\\([A-Za-z]+|.)', tail, re.S)
+                match = _TEX_CMD_RE.match(self.raw, self.at)
                 if not match:
                     raise UnsupportedTex('Trailing backslash')
                 command = match[1]
-                self.at += match.end()
+                self.at = match.end()
                 if command in ('noindent', 'smallskip', 'medskip', 'bigskip', 'par'):
                     flush()
                     if command != 'noindent':
@@ -234,14 +256,14 @@ class _Display:
             if char == '}':
                 raise UnsupportedTex('Unmatched closing brace')
             if char in '\r\n':
-                match = re.match(r'(?:\r\n|\r|\n)(?:[ \t]*(?:\r\n|\r|\n))+', tail)
+                match = _PAR_BREAK_RE.match(self.raw, self.at)
                 if match:
                     flush()
                     nodes.append({'kind': 'paragraph'})
-                    self.at += match.end()
+                    self.at = match.end()
                 else:
                     text.append(' ')
-                    self.at += 2 if tail.startswith('\r\n') else 1
+                    self.at += 2 if self.raw.startswith('\r\n', self.at) else 1
                 continue
             text.append('\u00a0' if char == '~' else char)
             self.at += 1

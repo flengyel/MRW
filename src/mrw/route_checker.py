@@ -165,12 +165,13 @@ def check(cache, request):
     env={'PATH':'/usr/bin:/bin','LANG':'C.UTF-8','LC_ALL':'C.UTF-8','NO_COLOR':'1'}
     out,err=process([str(exe)],cwd=exe.parent,env=env,data=encode(request),timeout=30)
     verify(cache)
+    if err!=b'': raise ValueError('Recorded checker diagnostics are not empty')
     from .workspace import strict_json
     response=validate_output(strict_json(out),request)
     verification=dict(method='Lean bounded route search / checkCertificate',engine=registry()['current'],
         engine_fingerprint=fingerprint(current_engine()),input_sha256=digest(encode(request)),
         output_sha256=digest(encode(response)),checked_at=datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00','Z'),
-        outcome='checked_relative_to_admissions',stderr=err.decode('utf-8'))
+        outcome='checked_relative_to_admissions',stderr='')
     return response,verification
 
 

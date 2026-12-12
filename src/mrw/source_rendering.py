@@ -7,9 +7,13 @@ import xml.etree.ElementTree as ET
 MATH = set('math semantics annotation mrow mi mn mo mtext mspace ms mfrac msqrt mroot mstyle merror mpadded mphantom mfenced menclose msub msup msubsup munder mover munderover mmultiscripts mprescripts none mtable mlabeledtr mtr mtd maligngroup malignmark'.split())
 SVG = set('svg g defs symbol path use line polyline polygon rect circle ellipse text tspan title desc clipPath marker'.lower().split())
 ATTR = set('id width height viewbox display mathvariant mathsize mathcolor mathbackground stretchy fence separator accent accentunder lspace rspace minsize maxsize scriptlevel displaystyle rowspacing columnspacing rowalign columnalign columnlines rowlines frame framespacing side equalrows equalcolumns rowspan columnspan notation linethickness encoding d fill stroke stroke-width stroke-linecap stroke-linejoin stroke-miterlimit fill-rule clip-rule stroke-dasharray opacity fill-opacity stroke-opacity transform x y x1 y1 x2 y2 cx cy r rx ry points dx dy font-size text-anchor preserveaspectratio overflow href xlink:href refx refy markerwidth markerheight orient marker-start marker-mid marker-end clip-path'.split())
+NS = {'mathml': 'http://www.w3.org/1998/Math/MathML', 'svg': 'http://www.w3.org/2000/svg'}
+UNSAFE_ATTR_VALUE = re.compile(r'(?:javascript:|data:|https?:|file:|//|@|\\)', re.I)
+URL_REF = re.compile(r'url\s*\(', re.I)
 
 
 def safe_tree(node,kind,*,prefix=None):
+    if kind not in NS:raise ValueError('Unsupported display kind '+str(kind))
     allowed=MATH if kind=='mathml' else SVG
     prefix=prefix or ('mrw-'+sha256(str(node).encode()).hexdigest()[:12]+'-')
     def local_id(value):
@@ -28,20 +32,20 @@ def safe_tree(node,kind,*,prefix=None):
             key,value=map(str.strip,declaration.split(':',1))
             if kind!='svg' or key not in {'stroke','stroke-width','stroke-linecap','stroke-linejoin','stroke-miterlimit','stroke-dasharray','stroke-opacity','fill','fill-opacity','fill-rule','clip-rule','opacity','overflow'}:raise ValueError('Unsupported SVG style '+key)
             attributes[key]=value
-        if tag in ('math','svg'):attrs.append('xmlns="'+('http://www.w3.org/1998/Math/MathML' if kind=='mathml' else 'http://www.w3.org/2000/svg')+'"')
+        if tag in ('math','svg'):attrs.append('xmlns="'+NS[kind]+'"')
         for key,value in attributes.items():
             key=key.lower()
             if key in ('class','xml:lang','lang','version'):continue
             if key.startswith('on') or key=='style' or (key not in ATTR and not key.startswith('xmlns')):raise ValueError('Unsupported display attribute '+key)
             if key.startswith('xmlns'):continue
-            if len(value)>65536 or re.search(r'(?:javascript:|data:|https?:|@import)',value,re.I):raise ValueError('External or executable display attribute')
+            if len(value)>65536 or UNSAFE_ATTR_VALUE.search(value):raise ValueError('External or executable display attribute')
             if key in ('href','xlink:href'):
                 if kind!='svg' or not value.startswith('#'):raise ValueError('Only local SVG references are supported')
                 value='#'+local_id(value[1:]);key='href'
             elif key=='id':
                 value=local_id(value)
-            elif 'url(' in value:
-                match=re.fullmatch(r'url\(#([a-zA-Z0-9_.:-]+)\)',value)
+            elif URL_REF.search(value):
+                match=re.fullmatch(r'url\(#([a-zA-Z0-9_.:-]+)\)',value,re.I)
                 if kind!='svg' or not match:raise ValueError('Only local SVG paint references are supported')
                 value='url(#'+local_id(match[1])+')'
             if key in ('fill','stroke') and (value.lower() in ('black','#000','#000000') or re.fullmatch(r'rgb\(0%?,\s*0%?,\s*0%?\)',value,re.I)):value='currentColor'
@@ -55,21 +59,26 @@ def safe_tree(node,kind,*,prefix=None):
 
 
 def validate_xml(text,kind):
+    if kind not in NS:raise ValueError('Unsupported inert display kind')
     if not isinstance(text,str) or len(text)>512*1024 or '<!' in text:raise ValueError('Invalid inert display XML')
     try:root=ET.fromstring(text)
     except ET.ParseError as exc:raise ValueError('Malformed display XML') from exc
     allowed=MATH if kind=='mathml' else SVG
+    ns=NS[kind]
+    prefix='{'+ns+'}'
     def check(n,depth=0):
         if depth>100:raise ValueError('Display XML nesting exceeds its bound')
-        tag=n.tag.rsplit('}',1)[-1].lower()
+        if not isinstance(n.tag,str) or not n.tag.startswith(prefix):raise ValueError('Unsupported inert display namespace')
+        tag=n.tag[len(prefix):].lower()
         if tag not in allowed:raise ValueError('Unsupported inert display element '+tag)
         for k,v in n.attrib.items():
-            k=k.rsplit('}',1)[-1].lower()
-            if k not in ATTR or k.startswith('on') or k=='style' or re.search(r'javascript:|data:|https?:|@import',v,re.I):raise ValueError('Unsafe inert display attribute')
-            if (k=='href' and not re.fullmatch(r'#[\w.:-]+',v)) or ('url(' in v and not re.fullmatch(r'url\(#[\w.:-]+\)',v)):raise ValueError('External display reference')
+            if '{' in k:raise ValueError('Unsafe inert display attribute')
+            k=k.lower()
+            if k not in ATTR or k.startswith('on') or k=='style' or UNSAFE_ATTR_VALUE.search(v):raise ValueError('Unsafe inert display attribute')
+            if (k=='href' and not re.fullmatch(r'#[\w.:-]+',v)) or (URL_REF.search(v) and not re.fullmatch(r'url\(#[\w.:-]+\)',v)):raise ValueError('External display reference')
         for child in n:check(child,depth+1)
     check(root)
-    if root.tag.rsplit('}',1)[-1] != ('math' if kind=='mathml' else 'svg'):raise ValueError('Wrong inert display root')
+    if root.tag != prefix+('math' if kind=='mathml' else 'svg'):raise ValueError('Wrong inert display root')
 
 
 def validate_tokens(tokens,depth=0):

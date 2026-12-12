@@ -9,17 +9,7 @@ __pycache__/
 /vscode/LICENSE
 /vscode/*.vsix
 /vscode/node_modules/
-/.codex-work/vscode-host*/
-/.codex-work/proof-outline-recon*/
-/.codex-work/overview-*/
-/.codex-work/overview-*.log
-/.codex-work/obsidian-*/
-/.codex-work/artifact-storage-*/
-/.codex-work/stacks-*/
-/.codex-work/reading-outline-*/
-/.codex-work/tikz-*/
-/.codex-work/reader-ai-*/
-/.codex-work/folder-rename-*/
+/.codex-work/
 
 /diagnostics/*.vsix
 /vscode/media/route-engine/

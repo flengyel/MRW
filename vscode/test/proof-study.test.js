@@ -30,7 +30,7 @@ async function retained(t,tag){
   }
   return{root,source,text,selected,base,result};
 }
-async function host(data,state=new Map()){
+async function host(data,state=new Map(),options={}){
   const commands=new Map(),panels=[],docs=new Map(),saves=[],edits=[],calls=[],destinations=[];
   let eol='\n',selected=data.selected,answer='Which hypotheses make the section image closed?',clipboard='';
   const uri=file=>({scheme:'file',fsPath:file,toString:()=>file});
@@ -50,7 +50,8 @@ async function host(data,state=new Map()){
   const context={extensionPath:extension,subscriptions:[],workspaceState:{get:k=>state.get(k),update:async(k,v)=>state.set(k,v)}};
   registerProofStudy({vscode,context,register:(n,f)=>commands.set(n,f),bridge:async r=>{calls.push(r);return bridge(r);},
     projectRoot:async()=>data.root,choosePath:async()=>undefined,selectPassages:async()=>selected,
-    readPassage:async reference=>{const {context:c}=await bridge({method:'outline_assistance_context',...data.base,reference});return{text:c.text,source_revision:c.source_revision};}});
+    readPassage:async reference=>{const {context:c}=await bridge({method:'outline_assistance_context',...data.base,reference});return{text:c.text,source_revision:c.source_revision};},
+    startStudy:options.startStudy});
   return{commands,panels,docs,saves,edits,calls,destinations,state,vscode,
     setEol:v=>{eol=v;},setClipboard:v=>{clipboard=v;},clipboard:()=>clipboard,setSelection:v=>{selected=v;},setAnswer:v=>{answer=v;},
     uri,async prepare(){destinations.push(uri(path.join(data.root,'study.mrw-study.json')));await commands.get('mrw.prepareProofStudy')();const p=panels.at(-1);await p.receive({type:'ready'});return p;}};
@@ -129,4 +130,22 @@ test('the study title action opens its explicit file instead of the remembered s
   await h.commands.get('mrw.resumeProofStudy')(h.uri(other));
   const panel=h.panels.at(-1);await panel.receive({type:'ready'});
   assert.equal(panel.messages.find(m=>m.type==='study').title,'Another study');
+});
+
+test('launching active study passes the question through prepare and handles cancellation cleanly',async t=>{
+  const data=await retained(t,'08ZG');
+  const seen=[];
+  const h=await host(data,new Map(),{startStudy:async(_passages,_root,_title,prepare)=>{
+    if(seen.length===0){seen.push('cancelled');return undefined;}
+    const created={unresolved:''};
+    if(prepare)prepare(created);
+    seen.push(created.unresolved);
+    return created;
+  }});
+  const p=await h.prepare();
+  await p.receive({type:'active_study'});
+  assert.equal(p.messages.some(m=>m.type==='error'),false,JSON.stringify(p.messages.filter(m=>m.type==='error')));
+  await p.receive({type:'active_study'});
+  assert.equal(p.messages.some(m=>m.type==='error'),false,JSON.stringify(p.messages.filter(m=>m.type==='error')));
+  assert.deepEqual(seen,['cancelled','Which hypotheses make the section image closed?']);
 });

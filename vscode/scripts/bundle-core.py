@@ -11,7 +11,7 @@ for staged in destination.parent.iterdir():
         staged.unlink()
     elif staged.is_dir():
         shutil.rmtree(staged)
-shutil.copytree(source, destination, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+shutil.copytree(source, destination, ignore=shutil.ignore_patterns('__pycache__', '*.pyc', '*.pyo', '*.pyd'))
 shutil.copyfile(extension.parent / 'LICENSE', extension / 'LICENSE')
 print('Bundled repository Python core and license')
 
@@ -26,9 +26,14 @@ if route_assets.exists():
     if route_assets.is_symlink(): raise ValueError('Redirected route asset staging directory')
     shutil.rmtree(route_assets)
 route_assets.mkdir()
+resolved_route_assets = route_assets.resolve()
 for name, entry in engine['sources'].items():
-    target = route_assets/name
-    if target.is_absolute() and not target.is_relative_to(route_assets): raise ValueError('Unsafe runtime asset name')
+    rel = Path(name)
+    if rel.is_absolute() or '..' in rel.parts:
+        raise ValueError('Unsafe runtime asset name')
+    target = (route_assets / rel).resolve()
+    if not target.is_relative_to(resolved_route_assets):
+        raise ValueError('Unsafe runtime asset name')
     data = (extension.parent/entry['source']).read_bytes()
     if sha256(data).hexdigest() != entry['sha256']: raise ValueError('Route runtime pin differs: '+name)
     target.parent.mkdir(parents=True,exist_ok=True)

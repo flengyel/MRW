@@ -259,7 +259,7 @@ function citationList(citations, sources, passages, kind, language) {
 }
 
 function inferenceForm(nodes, sources, component, page, rule) {
-  const id = 'inference-' + (rule?.id || 'new');
+  const id = escape('inference-' + (rule?.id || 'new'));
   const premiseSet = new Set(rule?.premises || []);
   return `<details class="editor"><summary>${rule ? 'Edit reason and premises' : 'Add an inference'}</summary>
     <form data-change="${rule ? 'editInference' : 'addInference'}" data-component="${escape(component)}"

@@ -174,7 +174,13 @@ def _run(command, directory, deadline, logfile):
         try:
             while child.poll() is None:
                 files = [p for p in directory.rglob('*') if p.is_file()]
-                if time.monotonic() > deadline or len(files) > 128 or sum(p.stat().st_size for p in files) > 48 * 1024 * 1024:
+                total_bytes = 0
+                for p in files:
+                    try:
+                        total_bytes += p.stat().st_size
+                    except FileNotFoundError:
+                        continue
+                if time.monotonic() > deadline or len(files) > 128 or total_bytes > 48 * 1024 * 1024:
                     raise ValueError('Diagram rendering exceeded its time or output limit; no rendering was installed')
                 time.sleep(.03)
             if child.returncode:
@@ -182,7 +188,10 @@ def _run(command, directory, deadline, logfile):
                 raise ValueError('Diagram render failed; previous output is preserved. ' + tail)
         finally:
             if child.poll() is None:
-                os.killpg(child.pid, signal.SIGKILL)
+                try:
+                    os.killpg(child.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
             child.wait()
 
 
@@ -231,7 +240,8 @@ def compile_diagram(code, diagram_format='tikz'):
         _run(_sandbox(bwrap, directory, compiler, ['-interaction=nonstopmode', '-halt-on-error',
              '-no-shell-escape', '-no-parse-first-line', 'diagram.tex']), directory, deadline, directory / 'tex.log')
         _run(_sandbox(bwrap, directory, inspector, ['diagram.pdf']), directory, deadline, directory / 'pdf-info.log')
-        pages = re.findall(r'^Pages:\s+(\d+)\s*$', (directory / 'pdf-info.log').read_text(), re.M)
+        pdf_info = read_bounded(directory / 'pdf-info.log', MAX_SOURCE, 'diagram PDF metadata').decode('utf-8', 'replace')
+        pages = re.findall(r'^Pages:\s+(\d+)\s*$', pdf_info, re.M)
         if not pages or pages[-1] != '1':
             raise ValueError('Use one diagram page per block; split multiple pages into separate fenced blocks. No partial diagram was installed')
         _run(_sandbox(bwrap, directory, converter, ['-svg', 'diagram.pdf', 'diagram.svg']),

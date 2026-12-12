@@ -132,6 +132,46 @@ class RouteMetadataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'timed out'):
             process(['/usr/bin/python3','-c','import time;time.sleep(5)'],cwd='/tmp',env={'PATH':'/usr/bin:/bin'},timeout=.05)
 
+    def test_run_rejects_wrong_predecessor_project_and_nonempty_diagnostics_without_poisoning_store(self):
+        from mrw.route_checker import check as checker_check, fingerprint, registry
+        with tempfile.TemporaryDirectory(prefix='mrw-route-validate-') as temp:
+            base_dir=Path(temp);project=str(base_dir/'project');other=str(base_dir/'other');store=base_dir/'results'
+            engine=current_engine();engine_id=registry()['current'];fp=fingerprint(engine)
+            def fake_check(_cache,req,stderr=''):
+                by_id={a['id']:a for a in req['admissions']}
+                removed=set((req['withdrawal'] or {}).get('removed',[]))
+                admitted=[i for i in req['context']['admissions'] if i not in removed]
+                ctx=dict(id=(req['withdrawal'] or {}).get('successor_id',req['context']['id']),
+                         profile_id=req['context']['profile'],
+                         admissions=[dict(id=i,formula=by_id[i]['formula']) for i in admitted])
+                resp=dict(schema='mrw.route-response',version=1,request_id=req['id'],
+                          request=req,context=ctx,goal=req['goal'],routes=[],
+                          statistics=dict(known_routes=0,attempted_pairs=0,
+                                          completed_rounds=1,limits_hit=[]))
+                ver=dict(method='Lean bounded route search / checkCertificate',engine=engine_id,
+                         engine_fingerprint=fp,input_sha256=sha256(encode(req)).hexdigest(),
+                         output_sha256=sha256(encode(resp)).hexdigest(),
+                         checked_at='2026-09-01T00:00:00Z',
+                         outcome='checked_relative_to_admissions',stderr=stderr)
+                return resp,ver
+            with patch('mrw.route_checker.check',side_effect=lambda c,r:fake_check(c,r)):
+                first=run(store,project,self.request,base_dir/'cache')
+            self.assertEqual(len(list(list_records(store,project))),1)
+            succ=successor(store,project,first['revision'],['bezout-proof-bridge'],str(uuid4()))
+            with patch('mrw.route_checker.check',side_effect=AssertionError('must reject wrong project before checking')):
+                with self.assertRaisesRegex(ValueError,'another project|Wrong workspace project'):
+                    run(store,other,succ,base_dir/'cache')
+            self.assertEqual(len(list(list_records(store,project))),1)
+            with patch('mrw.route_checker.check',side_effect=lambda c,r:fake_check(c,r,stderr='unexpected warning')):
+                with self.assertRaisesRegex(ValueError,'diagnostics are not empty'):
+                    run(store,project,succ,base_dir/'cache')
+            self.assertEqual(len(list(list_records(store,project))),1)
+            resp,_=fake_check(None,self.request)
+            with patch('mrw.route_checker.verify',return_value=base_dir/'fake-exe'), \
+                 patch('mrw.route_checker.process',return_value=(encode(resp),b'unexpected stderr\n')):
+                with self.assertRaisesRegex(ValueError,'diagnostics are not empty'):
+                    checker_check(base_dir/'cache',self.request)
+
 
 @unittest.skipUnless(CACHE,'Set MRW_ROUTE_CHECKER_CACHE to a verified disposable runtime cache')
 class RetainedRouteTests(unittest.TestCase):

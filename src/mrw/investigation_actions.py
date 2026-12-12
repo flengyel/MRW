@@ -290,7 +290,8 @@ def prepare_continuation(project_root, *, parent, passage_numbers, contexts, que
         pass
     else:
         raise WorkspaceError(f'Assistance output already exists: {output}')
-    if not output.parent.is_dir():
+    from .artifact_context import managed_output_parent_ready
+    if not output.parent.is_dir() and not managed_output_parent_ready(output.parent):
         raise WorkspaceError('Assistance output parent directory does not exist')
     context_refs = [{
         'kind': 'VersionedSpan',

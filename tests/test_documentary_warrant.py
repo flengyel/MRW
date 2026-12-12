@@ -353,6 +353,96 @@ class DocumentaryWarrantTests(unittest.TestCase):
         self.assertEqual(run.stdout, b"")
         self.assertIn(b"canonical compact JSON", run.stderr)
 
+    def test_package_creation_enforces_mode_0600_fsync_and_rejects_symlink_destination(self) -> None:
+        import os
+        import stat
+        from mrw.documentary_warrant import _write_package_file
+        projection_raw, request_raw = self.make_artifacts()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            dangling = root / "dangling-package"
+            dangling.symlink_to(root / "nonexistent-target")
+            with patch(
+                "mrw.documentary_warrant.run_lean_documentary_checker",
+                side_effect=AssertionError("must reject symlink destination before running checker"),
+            ):
+                with self.assertRaisesRegex(DocumentaryWarrantError, "symlink"):
+                    create_documentary_warrant_package(
+                        dangling,
+                        projection_raw,
+                        request_raw,
+                        lean_root=LEAN_ROOT,
+                    )
+            self.assertFalse((root / "nonexistent-target").exists())
+
+            sample = root / "sample.json"
+            fsynced: list[int] = []
+            real_fsync = os.fsync
+
+            def track_fsync(fd: int) -> None:
+                fsynced.append(fd)
+                real_fsync(fd)
+
+            with patch("mrw.documentary_warrant.os.fsync", side_effect=track_fsync):
+                _write_package_file(sample, b'{"ok":true}\n')
+            self.assertEqual(len(fsynced), 1)
+            self.assertEqual(stat.S_IMODE(sample.lstat().st_mode), 0o600)
+            self.assertEqual(sample.read_bytes(), b'{"ok":true}\n')
+            with self.assertRaises(FileExistsError):
+                _write_package_file(sample, b'{"overwrite":false}\n')
+
+    @unittest.skipUnless(CHECKER.is_file(), "pinned Lean checker has not been built")
+    def test_real_package_creation_syncs_files_and_directories_with_mode_0600(self) -> None:
+        import os
+        import stat
+        from mrw import documentary_warrant as dw
+        projection_raw, request_raw = self.make_artifacts()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            destination = root / "synced-package"
+            file_fsyncs = 0
+            dir_fsyncs = 0
+            synced_dirs: list[Path] = []
+            real_fsync = os.fsync
+            real_sync_dir = dw.sync_directory
+
+            def track_fsync(fd: int) -> None:
+                nonlocal file_fsyncs, dir_fsyncs
+                mode = os.fstat(fd).st_mode
+                if stat.S_ISDIR(mode):
+                    dir_fsyncs += 1
+                else:
+                    file_fsyncs += 1
+                real_fsync(fd)
+
+            def track_sync_dir(path: Path) -> None:
+                synced_dirs.append(Path(path))
+                real_sync_dir(path)
+
+            with patch(
+                "mrw.documentary_warrant.os.fsync",
+                side_effect=track_fsync,
+            ), patch(
+                "mrw.documentary_warrant.sync_directory",
+                side_effect=track_sync_dir,
+            ):
+                package = create_documentary_warrant_package(
+                    destination,
+                    projection_raw,
+                    request_raw,
+                    lean_root=LEAN_ROOT,
+                    clock=lambda: datetime(2026, 9, 1, 0, 0, 1, tzinfo=timezone.utc),
+                )
+            self.assertEqual(file_fsyncs, 4)
+            self.assertEqual(dir_fsyncs, 2)
+            self.assertEqual(len(synced_dirs), 2)
+            self.assertEqual(synced_dirs[-1], root.resolve())
+            for filename in ("projection.json", "request.json", "bundle.json", "verification.json"):
+                mode = stat.S_IMODE((destination / filename).lstat().st_mode)
+                self.assertEqual(mode, 0o600, f"{filename} mode was {oct(mode)}")
+            reloaded = load_documentary_warrant_package(destination)
+            self.assertEqual(reloaded.bundle.digest, package.bundle.digest)
+
 
 if __name__ == "__main__":
     unittest.main()

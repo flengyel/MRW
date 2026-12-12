@@ -28,3 +28,18 @@ test('named source imports remain in the native Sources and References route',()
  assert.equal(m.contributes.viewsWelcome.find(v=>v.view==='mrw.commands').when,undefined);
  for(const id of ['mrw.importStacksSection','mrw.importKerodonSection','mrw.importNlabPage','mrw.importClowder'])assert.ok(m.contributes.commands.some(c=>c.command===id));
 });
+test('source rendering rejects uppercase URL(), file:, protocol-relative // and backslash escapes',()=>{
+ const svgNs='http://www.w3.org/2000/svg';
+ function renderWithAttr(name,value){
+  const el={localName:'path',namespaceURI:svgNs,attributes:[{name,localName:name,namespaceURI:null,value}],children:[]};
+  const root={localName:'svg',namespaceURI:svgNs,attributes:[{name:'xmlns',localName:'xmlns',namespaceURI:'http://www.w3.org/2000/xmlns/',value:svgNs}],children:[el],classList:{add(){}}};
+  const globals={window:{},DOMParser:class{parseFromString(){return{documentElement:root,querySelector:()=>null};}},document:{importNode:n=>n}};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../src/sourceRendering'),'utf8'),globals);
+  const appended=[];
+  globals.window.MRWSourceRendering.render({append:n=>appended.push(n)},'<svg xmlns="'+svgNs+'"/>','svg');
+  return appended;
+ }
+ for(const value of ['URL(//attacker.invalid/x#a)','URL(file:///etc/passwd)','URL (/relative)','\\75rl(#a)','url(https://evil.invalid/x)'])
+  assert.throws(()=>renderWithAttr('fill',value),/Unsafe|External/);
+ assert.equal(renderWithAttr('fill','url(#local-id)').length,1);
+});

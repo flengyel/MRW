@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from hashlib import sha256
 from html import unescape
 from html.parser import HTMLParser
+import http.client
 from pathlib import Path
 import re
 from urllib.error import URLError
@@ -55,8 +56,9 @@ def fetch(url, limit):
             if size and (not size.isdecimal() or int(size) > limit):
                 raise ValueError('Kerodon page exceeds its byte limit')
             raw = response.read(limit + 1)
-    except URLError as exc:
-        raise ValueError('Kerodon download failed: ' + str(exc.reason)) from exc
+    except (URLError, http.client.HTTPException, TimeoutError, OSError) as exc:
+        detail = getattr(exc, 'reason', exc)
+        raise ValueError('Kerodon download failed: ' + str(detail)) from exc
     if len(raw) > limit:
         raise ValueError('Kerodon page exceeds its byte limit')
     return raw

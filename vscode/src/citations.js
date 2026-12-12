@@ -18,13 +18,14 @@ function candidates(text){
  });md.parse(text,{});return [...new Set(found)];
 }
 function run(executable,args,input){if(Buffer.byteLength(input)>LIMIT)return Promise.reject(Error('Citation processor input exceeds 4 MiB'));return new Promise((resolve,reject)=>{
- const child=spawn(executable,args,{shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']}),out=[],err=[];let size=0,done=false;
- const finish=(e,v)=>{if(done)return;done=true;clearTimeout(timer);if(e){child.kill();reject(e);}else resolve(v);};
- const timer=setTimeout(()=>{child.kill();finish(Error('Citation processor timed out'));},15000);
- child.on('error',e=>finish(e));child.stdin.on('error',e=>finish(e));
- child.stdout.on('data',b=>{size+=b.length;if(size>LIMIT){child.kill();finish(Error('Citation output exceeds 4 MiB'));}else out.push(b);});
+ const child=spawn(executable,args,{shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']}),out=[],err=[];let size=0,done=false,killTimer;
+ const terminate=()=>{try{child.kill();}catch{}if(!killTimer){killTimer=setTimeout(()=>{try{child.kill('SIGKILL');}catch{}},1500);killTimer.unref?.();}};
+ const finish=(e,v)=>{if(done)return;done=true;clearTimeout(timer);if(e){terminate();reject(e);}else resolve(v);};
+ const timer=setTimeout(()=>{terminate();finish(Error('Citation processor timed out'));},15000);
+ child.on('error',e=>{clearTimeout(killTimer);finish(e);});child.stdin.on('error',e=>{if(e.code==='EPIPE'||e.code==='ERR_STREAM_DESTROYED')return;finish(e);});
+ child.stdout.on('data',b=>{size+=b.length;if(size>LIMIT){terminate();finish(Error('Citation output exceeds 4 MiB'));}else out.push(b);});
  child.stderr.on('data',b=>{if(err.reduce((n,x)=>n+x.length,0)<8192)err.push(b);});
- child.on('close',code=>code?finish(Error('Pandoc citation rendering failed: '+Buffer.concat(err).toString().slice(0,600))):finish(null,Buffer.concat(out).toString()));child.stdin.end(input);
+ child.on('close',code=>{clearTimeout(killTimer);code?finish(Error('Pandoc citation rendering failed: '+Buffer.concat(err).toString().slice(0,600))):finish(null,Buffer.concat(out).toString());});child.stdin.end(input);
  });}
 function hostPath(p){if(process.platform!=='win32'&&/^[A-Za-z]:[\\/]/.test(p))return '/mnt/'+p[0].toLowerCase()+'/'+p.slice(3).replaceAll('\\','/');return p;}
 function metaString(m){return m?.t==='MetaString'?m.c:m?.t==='MetaInlines'?m.c.map(v=>v.t==='Str'?v.c:v.t==='Space'?' ':'').join(''):'';}
@@ -101,31 +102,34 @@ async function prepare({text,file,root,configuration={},execute=run,resolveZoter
  return {citations,bibliography:chunks.at(-1).trim(),status:warning+sourceStatus,readAt};
 }
 function registerCitations({vscode,context,documents,prepareNote=prepare}){
- const cache=new Map(),pending=new Set(),watchers=[],aborter=new AbortController();let timer,tail=Promise.resolve(),disposed=false;
- async function perform(doc){if(disposed||!doc||doc.isClosed||doc.uri?.scheme!=='file'||! /\.(md|markdown)$/i.test(doc.uri.fsPath)||vscode.workspace.isTrusted===false)return;
-  const key=doc.uri.toString(),text=doc.getText();if(text.length>LIMIT||Buffer.byteLength(text)>LIMIT){cache.set(key,{text:'',citations:{},status:'Note exceeds citation limit'});return;}if(!candidates(text).length){cache.delete(key);return;}
-  const version=doc.version;
+ const cache=new Map(),pending=new Set(),watchers=[],aborter=new AbortController(),docTimers=new Map();let timer,tail=Promise.resolve(),disposed=false,epoch=0;
+ async function perform(doc,force=true){if(disposed||!doc||doc.isClosed||doc.uri?.scheme!=='file'||! /\.(md|markdown)$/i.test(doc.uri.fsPath)||vscode.workspace.isTrusted===false)return;
+  const key=doc.uri.toString(),text=doc.getText();if(text.length>LIMIT||Buffer.byteLength(text)>LIMIT){cache.set(key,{text:'',citations:{},status:'Note exceeds citation limit',epoch});return;}if(!candidates(text).length){cache.delete(key);return;}
+  const previous=cache.get(key);
+  if(!force&&previous&&previous.text===text&&previous.epoch===epoch)return;
+  const version=doc.version,runEpoch=epoch;
   let value;
   try{await documents.check(doc.uri);const c=vscode.workspace.getConfiguration('mrw');const roots=[c.get('notesFolder',''),...vscode.workspace.workspaceFolders?.map(f=>f.uri.fsPath)||[]].filter(Boolean);const root=roots.find(r=>{const rel=path.relative(r,doc.uri.fsPath);return rel!== '..'&&!rel.startsWith('..'+path.sep)&&!path.isAbsolute(rel);});if(!root)return;
    value=await prepareNote({text,file:doc.uri.fsPath,root,configuration:{executable:c.get('citationExecutable',''),bibliography:c.get('citationBibliography',''),style:c.get('citationStyle',''),source:c.get('citationSource','auto'),zoteroLibraries:c.get('citationZoteroLibraries',[]),zoteroConnection:context.workspaceState?.get('mrw.zotero.v1',{})?.connection,host:vscode.env?.remoteName},signal:aborter.signal});
   }catch(e){value={citations:{},bibliography:'',status:e.message};}
   if(disposed||doc.isClosed||doc.version!==version)return;
-  const next={text,readAt:undefined,...value},previous=cache.get(key);
+  const next={text,readAt:undefined,...value,epoch:runEpoch};
   // Retain the read time of the snapshot shown until the rendered result changes.
-  if(previous&&isDeepStrictEqual(previous,{...next,readAt:previous.readAt}))return;
+  if(previous&&isDeepStrictEqual({...previous,epoch:runEpoch},{...next,readAt:previous.readAt})){cache.set(key,{...previous,epoch:runEpoch});return;}
   cache.set(key,next);
   pending.delete(key);
   await vscode.commands.executeCommand('markdown.preview.refresh');
  }
- function update(doc){const key=doc?.uri?.toString();if(disposed||!key||pending.has(key))return tail;pending.add(key);const job=tail.then(()=>perform(doc)).finally(()=>pending.delete(key));tail=job.catch(()=>{});return job;}
- const refresh=()=>{clearTimeout(timer);timer=setTimeout(()=>{for(const doc of (vscode.workspace.textDocuments||[]).slice(0,16))void update(doc);},300);timer.unref?.();};
- if(vscode.window?.onDidChangeWindowState)context.subscriptions.push(vscode.window.onDidChangeWindowState(state=>{if(state.focused)refresh();}));
- if(vscode.workspace.onDidCloseTextDocument)context.subscriptions.push(vscode.workspace.onDidCloseTextDocument(doc=>cache.delete(doc.uri.toString())));
- if(vscode.workspace.onDidChangeTextDocument)context.subscriptions.push(vscode.workspace.onDidChangeTextDocument(refresh));
- if(vscode.workspace.onDidChangeConfiguration)context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(()=>{attachWatchers();refresh();}));
+ function update(doc,force=true){const key=doc?.uri?.toString();if(disposed||!key||pending.has(key))return tail;pending.add(key);const job=tail.then(()=>perform(doc,force)).finally(()=>pending.delete(key));tail=job.catch(()=>{});return job;}
+ const refresh=(bump=false)=>{if(bump)epoch++;clearTimeout(timer);timer=setTimeout(()=>{for(const doc of (vscode.workspace.textDocuments||[]).slice(0,16))void update(doc,true);},300);timer.unref?.();};
+ const scheduleDoc=doc=>{if(disposed||!doc||doc.uri?.scheme!=='file'||!/\.(md|markdown)$/i.test(doc.uri.fsPath))return;const key=doc.uri.toString();clearTimeout(docTimers.get(key));const handle=setTimeout(()=>{docTimers.delete(key);void update(doc,false);},300);handle.unref?.();docTimers.set(key,handle);};
+ if(vscode.window?.onDidChangeWindowState)context.subscriptions.push(vscode.window.onDidChangeWindowState(state=>{if(state.focused)refresh(false);}));
+ if(vscode.workspace.onDidCloseTextDocument)context.subscriptions.push(vscode.workspace.onDidCloseTextDocument(doc=>{const key=doc.uri.toString();clearTimeout(docTimers.get(key));docTimers.delete(key);cache.delete(key);}));
+ if(vscode.workspace.onDidChangeTextDocument)context.subscriptions.push(vscode.workspace.onDidChangeTextDocument(event=>{if(event?.document)scheduleDoc(event.document);else refresh(false);}));
+ if(vscode.workspace.onDidChangeConfiguration)context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(()=>{attachWatchers();refresh(true);}));
  // Watch only the explicitly scoped roots' citation files; no recursive vault read.
- function attachWatchers(){if(!vscode.workspace.createFileSystemWatcher)return;for(const w of watchers.splice(0))w.dispose();const roots=[vscode.workspace.getConfiguration('mrw').get('notesFolder',''),...vscode.workspace.workspaceFolders?.map(f=>f.uri.fsPath)||[]].filter(Boolean);for(const root of roots){const pattern=vscode.RelativePattern?new vscode.RelativePattern(root,'**/*.{bib,bibtex,csl,json,yaml,yml}'): '**/*.{bib,bibtex,csl,json,yaml,yml}';const watcher=vscode.workspace.createFileSystemWatcher?.(pattern);if(watcher){watchers.push(watcher);for(const method of ['onDidChange','onDidCreate','onDidDelete'])watcher[method]?.(refresh);}}}attachWatchers();
- context.subscriptions.push({dispose(){disposed=true;aborter.abort();clearTimeout(timer);for(const w of watchers)w.dispose();cache.clear();}});
+ function attachWatchers(){if(!vscode.workspace.createFileSystemWatcher)return;for(const w of watchers.splice(0))w.dispose();const roots=[vscode.workspace.getConfiguration('mrw').get('notesFolder',''),...vscode.workspace.workspaceFolders?.map(f=>f.uri.fsPath)||[]].filter(Boolean);for(const root of roots){const pattern=vscode.RelativePattern?new vscode.RelativePattern(root,'**/*.{bib,bibtex,csl,json,yaml,yml}'): '**/*.{bib,bibtex,csl,json,yaml,yml}';const watcher=vscode.workspace.createFileSystemWatcher?.(pattern);if(watcher){watchers.push(watcher);for(const method of ['onDidChange','onDidCreate','onDidDelete'])watcher[method]?.(()=>refresh(true));}}}attachWatchers();
+ context.subscriptions.push({dispose(){disposed=true;aborter.abort();clearTimeout(timer);for(const h of docTimers.values())clearTimeout(h);docTimers.clear();for(const w of watchers)w.dispose();cache.clear();}});
  const notice=value=>value?.readAt?`${value.status} · Read ${value.readAt}`:value?.status;
  function extendMarkdownIt(md){
   if(md.inline.ruler.__rules__.some(r=>r.name==='mrw_citation'))return md;

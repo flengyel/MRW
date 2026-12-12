@@ -7,7 +7,7 @@ from .kerodon_import import Page, compact_paragraphs, plain
 from .source_api import source_span
 from .source_plugins import CLOWDER_ALIAS, CLOWDER_ORIGIN, page_url, resource_limit
 from .source_rendering import safe_tree, validate_xml
-from .stacks_tex import display_tokens
+from .stacks_tex import display_tokens, find_unescaped
 
 
 LICENSE = ('https://raw.githubusercontent.com/The-Clowder-Project/'
@@ -18,7 +18,6 @@ TITLE = re.compile(r'(.+?) \(([A-Z0-9]{4})\)(?:: (.+?))? — The Clowder Project
 DIAGRAM_PATH = re.compile(r'/static/(?:tikzcd-images/tikzcd|webcompile-images/webcompile)-[0-9]{1,12}\.svg')
 SECTION = re.compile(r'tex-(?:part|chapter|section|subsection|subsubsection|paragraph)')
 ENV = re.compile(r'env-[a-z][a-z-]*')
-MATH = re.compile(r'(?<!\\)(?:\$\$.+?(?<!\\)\$\$|\\\[.+?\\\]|\\\(.+?\\\)|\$(?!\$)[^$\n]+?(?<!\\)\$)', re.S)
 IGNORED = {'script', 'style', 'template', 'noscript', 'head'}
 
 
@@ -102,16 +101,47 @@ def acquire(item, host, spec):
                 canonicalUrl=url, identityKey=url + '@' + sha256(captured.encode()).hexdigest())
 
 
+def _iter_math_spans(text):
+    at = 0
+    n = len(text)
+    while at < n:
+        if text[at] == '\\':
+            if at + 1 < n and text[at + 1] in '([':
+                closer = r'\)' if text[at + 1] == '(' else r'\]'
+                end = find_unescaped(text, closer, at + 2)
+                if end > at + 2:
+                    yield at, end + 2
+                    at = end + 2
+                    continue
+            at += 2
+            continue
+        if text[at] == '$':
+            if at + 1 < n and text[at + 1] == '$':
+                end = find_unescaped(text, '$$', at + 2)
+                if end > at + 2:
+                    yield at, end + 2
+                    at = end + 2
+                    continue
+                at += 2
+                continue
+            end = find_unescaped(text, '$', at + 1)
+            if end > at + 1 and '\n' not in text[at + 1:end]:
+                yield at, end + 1
+                at = end + 1
+                continue
+        at += 1
+
+
 def math_tokens(text, warnings):
     offset = 0
-    for math in MATH.finditer(text):
-        if offset < math.start():
-            yield dict(kind='text', text=text[offset:math.start()])
-        tokens, warning = display_tokens(math[0], {})
+    for start, end in _iter_math_spans(text):
+        if offset < start:
+            yield dict(kind='text', text=text[offset:start])
+        tokens, warning = display_tokens(text[start:end], {})
         if warning:
             warnings.add(warning)
         yield from tokens
-        offset = math.end()
+        offset = end
     if offset < len(text):
         yield dict(kind='text', text=text[offset:])
 

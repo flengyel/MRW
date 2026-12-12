@@ -7,6 +7,7 @@ following are entirely offline. No TeX, remote script or provider is executed.
 import base64
 from datetime import datetime, timedelta
 from hashlib import sha256
+import http.client
 from pathlib import Path
 import re
 from urllib.error import URLError
@@ -70,8 +71,9 @@ def fetch(url, limit):
             if length and (not length.isdecimal() or int(length) > limit):
                 raise ValueError('Stacks download exceeds its byte limit')
             raw = response.read(limit + 1)
-    except URLError as exc:
-        raise ValueError('Stacks download failed; existing work is unchanged: ' + str(exc.reason)) from exc
+    except (URLError, http.client.HTTPException, TimeoutError, OSError) as exc:
+        detail = getattr(exc, 'reason', exc)
+        raise ValueError('Stacks download failed; existing work is unchanged: ' + str(detail)) from exc
     if len(raw) > limit:
         raise ValueError('Stacks download exceeds its byte limit')
     return raw

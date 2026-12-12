@@ -47,10 +47,10 @@ function session(vscode,nativeContext){
     if(!values){const job=mementoTail.then(async()=>{await ready;assertWritable();return nativeContext.workspaceState.update(key,encode(captured));});mementoTail=job.catch(()=>{});return job;}
     const job=mementoTail.then(async()=>{await ready;assertWritable();const next={...values};if(captured===undefined)delete next[key];else next[key]=captured;await write(path.join(record.destination,DATA,'workspace-state.json'),encode(next));values=next;});mementoTail=job.catch(()=>{});return job;
   }};
-  const route=async target=>{const result={...target};const all=records(registry||'').filter(r=>r.phase==='committed');
+  const route=async target=>{const result={...target};
     for(let step=0;step<32;step++){
       const source=typeof result.workspace==='string'?decodeURIComponent(new URL(result.workspace).pathname):undefined;
-      const r=all.find(r=>r.sourceWorkspace===source);if(!r)return result;
+      const r=source?lookup(registry||'',source):undefined;if(!r||r.phase!=='committed'||r.destinationWorkspace===source)return result;
       const u=new URL(result.workspace);u.pathname=r.destinationWorkspace;result.workspace=u.href;
       if(result.project)result.project=rebase(result.project,r.mappings);
       if(result.notes)result.notes=rebase(result.notes,[[r.source,r.destination]]);
@@ -114,19 +114,26 @@ function session(vscode,nativeContext){
   };
   return api;
 }
+function guardPanel(panel,owner){
+  owner.panels.add(panel);panel.onDidDispose(()=>owner.panels.delete(panel));
+  const webview=hostFacade(panel.webview,{get(w,k){if(k==='onDidReceiveMessage')return(fn,...rest)=>w.onDidReceiveMessage(m=>{
+    if(['storageStatus','lifecycle_checkpoint'].includes(m?.type))return fn(m);
+    if(owner.frozen)return;
+    return owner.run(()=>fn(m)).catch(e=>w.postMessage({type:'error',message:e.message,writesBlocked:true}));
+  },...rest);const v=w[k];return typeof v==='function'?v.bind(w):v;},set(w,k,value){
+    if(k==='html'&&typeof value==='string'){const nonce=/<script nonce="([^"]+)"/.exec(value)?.[1],close=value.lastIndexOf('</body>');if(nonce&&close>=0)value=value.slice(0,close)+`<script nonce="${nonce}">window.addEventListener('message',e=>{if(e.origin!==window.origin)return;if(e.data?.type==='workspace_freeze')document.body.inert=!!e.data.frozen;});</script>`+value.slice(close);}
+    w[k]=value;return true;
+  }});
+  return hostFacade(panel,{get(p,k){if(k==='webview')return webview;if(typeof p[k]==='function'&&String(k).startsWith('onDid'))return(fn,...args)=>p[k](owner.guardEvent(fn),...args);const v=p[k];return typeof v==='function'?v.bind(p):v;}});
+}
 function guardWindow(window,owner){return hostFacade(window,{get(target,key){
   if(key==='registerUriHandler')return handler=>target.registerUriHandler({handleUri:uri=>owner.run(()=>handler.handleUri(uri)).catch(e=>target.showErrorMessage('MRW: '+e.message))});
-  if(key==='createWebviewPanel')return (...args)=>{
-    const panel=target.createWebviewPanel(...args);owner.panels.add(panel);panel.onDidDispose(()=>owner.panels.delete(panel));
-    const webview=hostFacade(panel.webview,{get(w,k){if(k==='onDidReceiveMessage')return(fn,...rest)=>w.onDidReceiveMessage(m=>{
-      if(['storageStatus','lifecycle_checkpoint'].includes(m?.type))return fn(m);
-      if(owner.frozen)return;
-      return owner.run(()=>fn(m)).catch(e=>w.postMessage({type:'error',message:e.message,writesBlocked:true}));
-    },...rest);const v=w[k];return typeof v==='function'?v.bind(w):v;},set(w,k,value){
-      if(k==='html'&&typeof value==='string'){const nonce=/<script nonce="([^"]+)"/.exec(value)?.[1];if(nonce)value=value.replace('</body>',`<script nonce="${nonce}">window.addEventListener('message',e=>{if(e.data?.type==='workspace_freeze')document.body.inert=!!e.data.frozen;});</script></body>`);}
-      w[k]=value;return true;
-    }});
-    return hostFacade(panel,{get(p,k){if(k==='webview')return webview;if(typeof p[k]==='function'&&String(k).startsWith('onDid'))return(fn,...args)=>p[k](owner.guardEvent(fn),...args);const v=p[k];return typeof v==='function'?v.bind(p):v;}});
+  if(key==='createWebviewPanel')return (...args)=>guardPanel(target.createWebviewPanel(...args),owner);
+  if(key==='registerCustomEditorProvider'&&typeof target.registerCustomEditorProvider==='function')return (viewType,provider,options)=>{
+    const wrapped={...provider};
+    if(typeof provider.resolveCustomEditor==='function')wrapped.resolveCustomEditor=(document,panel,token)=>provider.resolveCustomEditor(document,guardPanel(panel,owner),token);
+    if(typeof provider.resolveCustomTextEditor==='function')wrapped.resolveCustomTextEditor=(document,panel,token)=>provider.resolveCustomTextEditor(document,guardPanel(panel,owner),token);
+    return target.registerCustomEditorProvider(viewType,wrapped,options);
   };
   const v=target[key];if(typeof v==='function'&&String(key).startsWith('onDid'))return(fn,...args)=>v.call(target,owner.guardEvent(fn),...args);
   return typeof v==='function'?v.bind(target):v;

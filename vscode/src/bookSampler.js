@@ -92,9 +92,12 @@ function registerBookSampler({ vscode, context, register, bridge, projectRoot, c
         { enableScripts: true, localResourceRoots: [] });
       const owner = { panel };
       view = owner;
-      context.subscriptions.push(panel);
-      panel.onDidDispose(() => { if (view === owner) view = undefined; });
-      panel.webview.onDidReceiveMessage(async action => {
+      const disposables = [];
+      disposables.push(panel.onDidDispose(() => {
+        if (view === owner) view = undefined;
+        for (const d of disposables.splice(0)) d?.dispose?.();
+      }));
+      disposables.push(panel.webview.onDidReceiveMessage(async action => {
         if (busy || view !== owner) return;
         busy = true;
         try {
@@ -120,7 +123,7 @@ function registerBookSampler({ vscode, context, register, bridge, projectRoot, c
           }
         } catch (error) { void vscode.window.showErrorMessage('MRW: ' + error.message); }
         finally { busy = false; }
-      });
+      }));
     }
     Object.assign(view, { root, item, pool, origin });
     view.panel.title = 'Book Sample · ' + item.book.title;
@@ -128,6 +131,7 @@ function registerBookSampler({ vscode, context, register, bridge, projectRoot, c
     view.panel.reveal(view.panel.viewColumn);
     return item;
   }
+  context.subscriptions.push({ dispose() { view?.panel.dispose?.(); view = undefined; } });
 
   async function sourceDocument(editor) {
     const active = vscode.window.tabGroups?.activeTabGroup?.activeTab?.input?.uri || editor?.document.uri;

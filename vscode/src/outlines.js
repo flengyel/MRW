@@ -203,6 +203,7 @@ ${diagramStyle}
 
 function registerOutlines({ vscode, context, register, bridge, sourcePlugins, show, projectRoot, ordinaryEditor, choosePath, changed, artifactClients, askRetained, compareWithLean, recorder, onMaterial, checkDocument, readingDestination, handleDocumentUri, relocateRoute = async value=>value }) {
   const panels = new Map(), retainedViews = new Map(), blockedStores = new Set();
+  context.subscriptions.push({ dispose() { for (const c of [...panels.values()]) c.panel.dispose?.(); panels.clear(); } });
   context.subscriptions.push(vscode.workspace.onDidCloseTextDocument(document => {
     if (document.isClosed) retainedViews.delete(document.uri.toString());
   }));
@@ -273,10 +274,21 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
     c.panel.title = `Source: ${result.outline.source.bibliography.title || path.basename(result.outline.source.path)}`;
     const citationViews={};
     const citationConfig=vscode.workspace.getConfiguration('mrw'),citationRoot=citationConfig.get('notesFolder','');
-    if(citationRoot&&vscode.workspace.isTrusted!==false)for(const note of [...result.outline.annotations,...result.outline.regions.flatMap(r=>r.annotations)]){
-      if(!require('./citations').candidates(note.text).length)continue;
-      try{citationViews[note.id]=await require('./citations').prepare({text:note.text,file:path.join(citationRoot,'MRW-source-annotation.md'),root:citationRoot,configuration:{executable:citationConfig.get('citationExecutable',''),bibliography:citationConfig.get('citationBibliography',''),style:citationConfig.get('citationStyle',''),source:citationConfig.get('citationSource','auto'),zoteroLibraries:citationConfig.get('citationZoteroLibraries',[]),zoteroConnection:context.workspaceState.get('mrw.zotero.v1',{})?.connection,host:vscode.env.remoteName}});}
-      catch(e){citationViews[note.id]={citations:{},status:e.message};}
+    if(citationRoot&&vscode.workspace.isTrusted!==false){
+      const cfg={executable:citationConfig.get('citationExecutable',''),bibliography:citationConfig.get('citationBibliography',''),style:citationConfig.get('citationStyle',''),source:citationConfig.get('citationSource','auto'),zoteroLibraries:citationConfig.get('citationZoteroLibraries',[]),zoteroConnection:context.workspaceState.get('mrw.zotero.v1',{})?.connection,host:vscode.env.remoteName};
+      const cfgKey=JSON.stringify([citationRoot,cfg]);
+      c.citationCache||=new Map();
+      if(c.citationCacheKey!==cfgKey){c.citationCache.clear();c.citationCacheKey=cfgKey;}
+      const citationsMod=require('./citations');
+      for(const note of [...result.outline.annotations,...result.outline.regions.flatMap(r=>r.annotations)]){
+        if(!citationsMod.candidates(note.text).length)continue;
+        const cacheKey=note.id+':'+digest(note.text);
+        if(c.citationCache.has(cacheKey)){citationViews[note.id]=c.citationCache.get(cacheKey);continue;}
+        try{citationViews[note.id]=await citationsMod.prepare({text:note.text,file:path.join(citationRoot,'MRW-source-annotation.md'),root:citationRoot,configuration:cfg});}
+        catch(e){citationViews[note.id]={citations:{},status:e.message};}
+        if(c.citationCache.size>=256)c.citationCache.clear();
+        c.citationCache.set(cacheKey,citationViews[note.id]);
+      }
     }
     await c.panel.webview.postMessage({ type: 'outline', citationViews, model: result, selected: c.selected, clearDraft, annotationSaved, deletedAnnotation,
       proofsHidden: context.workspaceState.get('mrw.readerProofsHidden.v1', false) === true,
@@ -556,27 +568,44 @@ function registerOutlines({ vscode, context, register, bridge, sourcePlugins, sh
       const panel = vscode.window.createWebviewPanel('mrw.sourceOutline', 'Saved source', column,
         { enableScripts: true, retainContextWhenHidden: true,
           localResourceRoots: [] });
-      c = { panel, result, store, root, selected: result.outline.regions.at(-1)?.id, pending: 0 };
+      c = { panel, result, store, root, selected: result.outline.regions.at(-1)?.id, pending: 0, disposed: false };
       panels.set(id, c);
-      context.subscriptions.push(panel, panel.webview.onDidReceiveMessage(value => {const action=()=>message(c,value);return recorder?.operations&&['ask_ai','edit','continue_annotation','delete_annotation','link_note','reading_return','render_diagram','stacks_citation'].includes(value?.type)?recorder.operations.run('reader.'+value.type,action):action();}),
+      const disposables = [
+        panel.webview.onDidReceiveMessage(value => {const action=()=>message(c,value);return recorder?.operations&&['ask_ai','edit','continue_annotation','delete_annotation','link_note','reading_return','render_diagram','stacks_citation'].includes(value?.type)?recorder.operations.run('reader.'+value.type,action):action();}),
         panel.onDidChangeViewState(event => {
           if (event.webviewPanel.active) active = id;
           if (event.webviewPanel.visible && !c.pending) void panel.webview.postMessage({ type: 'idle' });
         }),
-        panel.onDidDispose(() => { c.returnContext?.release(); panels.delete(id); if (active === id) active = undefined; changed.fire(); }));
+      ];
+      disposables.push(panel.onDidDispose(() => {
+        c.disposed = true;
+        c.storageCheck?.(false);
+        c.returnContext?.release();
+        panels.delete(id);
+        if (active === id) active = undefined;
+        for (const d of disposables.splice(0)) d?.dispose?.();
+        changed.fire();
+      }));
       // Trusted bundled code only: no source/annotation text enters this HTML.
       // Inline the nonce script so offline WSL use needs no resource fetch.
-      const support = [];
-      for (const name of ['media/markdown-it/markdown-it.js', 'media/katex/katex.min.js', 'media/katex/auto-render.min.js', 'src/mathNegation.js', 'src/annotationView.js', 'src/atlasPreview.js']) {
-        support.push(await fs.readFile(path.join(context.extensionPath, name), 'utf8'));
+      try {
+        const support = [];
+        for (const name of ['media/markdown-it/markdown-it.js', 'media/katex/katex.min.js', 'media/katex/auto-render.min.js', 'src/mathNegation.js', 'src/annotationView.js', 'src/atlasPreview.js']) {
+          support.push(await fs.readFile(path.join(context.extensionPath, name), 'utf8'));
+        }
+        for(const name of ['sourceReader.js','sourceRendering.js'])support.push(await fs.readFile(path.join(context.extensionPath, 'src',name), 'utf8'));
+        if (result.outline.published) {
+          support.push(await fs.readFile(path.join(context.extensionPath, 'src/xyMatrix.js'), 'utf8'));
+          support.push(await fs.readFile(path.join(context.extensionPath, 'src/stacksView.js'), 'utf8'));
+        }
+        const diagramStyle = await fs.readFile(path.join(context.extensionPath, 'media', 'diagram-theme.css'), 'utf8');
+        const viewScript = await fs.readFile(path.join(context.extensionPath, 'src', 'outlineView.js'), 'utf8');
+        if (c.disposed) return c;
+        panel.webview.html = outlineHtml(viewScript, support, diagramStyle, { frameOrigins: result.outline.published?.online?.origins || [] });
+      } catch (error) {
+        panel.dispose?.();
+        throw error;
       }
-      for(const name of ['sourceReader.js','sourceRendering.js'])support.push(await fs.readFile(path.join(context.extensionPath, 'src',name), 'utf8'));
-      if (result.outline.published) {
-        support.push(await fs.readFile(path.join(context.extensionPath, 'src/xyMatrix.js'), 'utf8'));
-        support.push(await fs.readFile(path.join(context.extensionPath, 'src/stacksView.js'), 'utf8'));
-      }
-      const diagramStyle = await fs.readFile(path.join(context.extensionPath, 'media', 'diagram-theme.css'), 'utf8');
-      panel.webview.html = outlineHtml(await fs.readFile(path.join(context.extensionPath, 'src', 'outlineView.js'), 'utf8'), support, diagramStyle, { frameOrigins: result.outline.published?.online?.origins || [] });
     } else c.panel.reveal(c.panel.viewColumn);
     c.returnContext?.release();
     c.returnContext = presentation.returnContext;

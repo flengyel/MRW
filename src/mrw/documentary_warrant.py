@@ -29,6 +29,7 @@ import threading
 from types import MappingProxyType
 from typing import Any, Callable, Mapping, Sequence
 
+from .mutable_files import sync_directory
 from .justification import (
     ExactBinding,
     JustificationBundleError,
@@ -724,14 +725,17 @@ def parse_lean_request(
             "request.claim.representation_refs does not match request.basis_refs"
         )
     try:
-        payload = json.loads(str(claim["assertion"]))
-    except json.JSONDecodeError as exc:
+        payload = json.loads(
+            str(claim["assertion"]),
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_nonstandard_json_constant,
+        )
+    except (_DuplicateKeyError, _NonstandardJsonConstantError, json.JSONDecodeError, RecursionError) as exc:
         raise DocumentaryWarrantError("request.claim.assertion is not JSON") from exc
     if (
         not isinstance(payload, list)
         or len(payload) != 7
         or payload[0] != "model-produced-v1"
-        or _encode(payload)[:-1].decode("utf-8") != claim["assertion"]
     ):
         raise DocumentaryWarrantError(
             "request.claim.assertion is not the canonical model-produced payload"
@@ -746,6 +750,10 @@ def parse_lean_request(
         )
     _string(payload[5], "request.claim.assertion.representation_id")
     _digest(payload[6], "request.claim.assertion.representation_content_hash")
+    if _encode(payload)[:-1].decode("utf-8") != claim["assertion"]:
+        raise DocumentaryWarrantError(
+            "request.claim.assertion is not the canonical model-produced payload"
+        )
     if sha256(str(claim["assertion"]).encode("utf-8")).hexdigest() != claim["content_hash"]:
         raise DocumentaryWarrantError(
             "request.claim.content_hash does not match the canonical assertion bytes"
@@ -802,20 +810,42 @@ def parse_lean_request(
 def _hash_regular_file(path: Path, description: str) -> str:
     try:
         metadata = path.lstat()
+        resolved = path.resolve(strict=True)
     except OSError as exc:
         raise DocumentaryWarrantError(f"{description} is unavailable: {exc}") from exc
-    if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISREG(metadata.st_mode):
+    if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISREG(metadata.st_mode) or resolved != path:
         raise DocumentaryWarrantError(
             f"{description} must be a regular non-symlink file"
         )
     if metadata.st_size > 128 * 1024 * 1024:
         raise DocumentaryWarrantError(f"{description} is unexpectedly large")
     digest = sha256()
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     try:
-        with path.open("rb") as stream:
+        descriptor = os.open(path, flags)
+    except OSError as exc:
+        raise DocumentaryWarrantError(f"could not read {description}: {exc}") from exc
+    try:
+        opened = os.fstat(descriptor)
+        if (
+            not stat.S_ISREG(opened.st_mode)
+            or (opened.st_dev, opened.st_ino) != (metadata.st_dev, metadata.st_ino)
+            or opened.st_size > 128 * 1024 * 1024
+        ):
+            raise DocumentaryWarrantError(
+                f"{description} changed or is not a regular file"
+            )
+        with os.fdopen(descriptor, "rb") as stream:
+            descriptor = -1
             while chunk := stream.read(1024 * 1024):
                 digest.update(chunk)
+    except DocumentaryWarrantError:
+        if descriptor >= 0:
+            os.close(descriptor)
+        raise
     except OSError as exc:
+        if descriptor >= 0:
+            os.close(descriptor)
         raise DocumentaryWarrantError(f"could not read {description}: {exc}") from exc
     return digest.hexdigest()
 
@@ -1019,6 +1049,12 @@ def run_lean_documentary_checker(
         for reader in readers:
             reader.join(timeout=2.0)
         raise DocumentaryWarrantError("Lean checker timed out") from exc
+    except BaseException:
+        _terminate_checker(process)
+        process.wait()
+        for reader in readers:
+            reader.join(timeout=2.0)
+        raise
     for reader in readers:
         reader.join(timeout=2.0)
     if any(reader.is_alive() for reader in readers):
@@ -1414,6 +1450,20 @@ def _parse_verification(raw: bytes) -> Mapping[str, object]:
     return _freeze(verification)
 
 
+def _write_package_file(path: Path, data: bytes) -> None:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(path, flags, 0o600)
+    try:
+        os.fchmod(descriptor, 0o600)
+        view = memoryview(data)
+        written = 0
+        while written < len(view):
+            written += os.write(descriptor, view[written:])
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
 def create_documentary_warrant_package(
     destination: Path,
     projection_raw: bytes,
@@ -1431,8 +1481,20 @@ def create_documentary_warrant_package(
     all cross-checks have succeeded.
     """
 
-    target = destination.resolve(strict=False)
-    parent = target.parent.resolve(strict=True)
+    if destination.is_symlink():
+        raise DocumentaryWarrantError(
+            "documentary warrant destination must not be a symlink"
+        )
+    if destination.name in ("", ".", ".."):
+        raise DocumentaryWarrantError(
+            "documentary warrant destination must name a package directory"
+        )
+    parent = destination.parent.resolve(strict=True)
+    target = parent / destination.name
+    if target.is_symlink():
+        raise DocumentaryWarrantError(
+            "documentary warrant destination must not be a symlink"
+        )
     if target.exists():
         raise DocumentaryWarrantError("documentary warrant destination already exists")
     projection = parse_documentary_projection(projection_raw)
@@ -1462,8 +1524,8 @@ def create_documentary_warrant_package(
     try:
         projection_path = temporary / "projection.json"
         request_path = temporary / "request.json"
-        projection_path.write_bytes(projection_raw)
-        request_path.write_bytes(checked_request_raw)
+        _write_package_file(projection_path, projection_raw)
+        _write_package_file(request_path, checked_request_raw)
         run = run_lean_documentary_checker(
             lean_root,
             request_path,
@@ -1488,9 +1550,11 @@ def create_documentary_warrant_package(
             verification,
             run.stdout,
         )
-        (temporary / "bundle.json").write_bytes(run.stdout)
-        (temporary / "verification.json").write_bytes(verification_raw)
+        _write_package_file(temporary / "bundle.json", run.stdout)
+        _write_package_file(temporary / "verification.json", verification_raw)
+        sync_directory(temporary)
         _rename_no_replace(temporary, target)
+        sync_directory(parent)
     except BaseException:
         if temporary.exists():
             shutil.rmtree(temporary)

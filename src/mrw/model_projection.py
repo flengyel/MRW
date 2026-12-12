@@ -206,9 +206,11 @@ def _require_reference(
     return reference
 
 
-def _validate_json_strings(value: object, path: str) -> None:
-    """Reject Unicode values that cannot be encoded as exact UTF-8."""
+def _validate_json_strings(value: object, path: str, depth: int = 0) -> None:
+    """Reject Unicode values that cannot be encoded as exact UTF-8 and excessive nesting."""
 
+    if depth > 100:
+        raise ModelProjectionError("model-call JSON nesting is excessive")
     if isinstance(value, str):
         try:
             value.encode("utf-8", errors="strict")
@@ -216,11 +218,11 @@ def _validate_json_strings(value: object, path: str) -> None:
             raise ModelProjectionError(f"{path} is not strict Unicode") from exc
     elif isinstance(value, dict):
         for key, item in value.items():
-            _validate_json_strings(key, f"{path}.<key>")
-            _validate_json_strings(item, f"{path}.{key}")
+            _validate_json_strings(key, f"{path}.<key>", depth + 1)
+            _validate_json_strings(item, f"{path}.{key}", depth + 1)
     elif isinstance(value, list):
         for index, item in enumerate(value):
-            _validate_json_strings(item, f"{path}[{index}]")
+            _validate_json_strings(item, f"{path}[{index}]", depth + 1)
 
 
 @dataclass(frozen=True)

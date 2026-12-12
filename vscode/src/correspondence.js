@@ -195,21 +195,24 @@ function registerCorrespondence({ vscode, context, register, bridge, rawBridge, 
       { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] });
     const c = { root, store, ...state, panel, busy: false, generation: 0, clear: [], disposed: false };
     views.add(c);
-    context.subscriptions.push(panel,
-      panel.onDidDispose(() => {
-        c.disposed = true;
-        c.storageCheck?.finish(false);
-        c.readController?.abort();
-        if (!c.busy) views.delete(c);
-      }),
+    const disposables = [
       panel.webview.onDidReceiveMessage(value => message(c, value)),
       panel.onDidChangeViewState(event => {
         if (event.webviewPanel.visible) send(c);
-      }));
+      }),
+    ];
+    disposables.push(panel.onDidDispose(() => {
+      c.disposed = true;
+      c.storageCheck?.finish(false);
+      c.readController?.abort();
+      if (!c.busy) views.delete(c);
+      for (const d of disposables.splice(0)) d?.dispose?.();
+    }));
     panel.webview.html = correspondenceShell();
     send(c);
     return c;
   }
+  context.subscriptions.push({ dispose() { for (const c of [...views]) c.panel.dispose?.(); views.clear(); } });
 
   async function begin({ root, source }) {
     const packet = sourcePacket(source);

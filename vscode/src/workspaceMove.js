@@ -108,11 +108,14 @@ function records(registry) {
     const r=JSON.parse(fs.readFileSync(path.join(registry,n),'utf8'));
     if(r.version!==1||!['preparing','committed','aborted'].includes(r.phase)||r.id+'.json'!==n||!path.isAbsolute(r.source)||!path.isAbsolute(r.destination))throw Error('Workspace move authority is invalid; no session was opened.');
     if(r.manifest&&r.manifest!==path.join(registry,'manifests',r.id+'.json'))throw Error('Workspace move manifest location is invalid.');return r;
-  });
+  }).sort((a,b)=>(Number.isInteger(a.sequence)?a.sequence:0)-(Number.isInteger(b.sequence)?b.sequence:0)||a.id.localeCompare(b.id));
 }
 function lookup(registry,workspace) {
   const matches=records(registry).filter(r=>(r.phase!=='aborted'&&r.sourceWorkspace===workspace||r.destinationWorkspace===workspace));
-  // A destination can subsequently move again; its later source record wins.
+  if(!matches.length)return undefined;
+  // Monotonic sequence ordering resolves chained and round-trip moves cleanly;
+  // legacy unordered records fall back to preferring a later source record.
+  if(matches.some(r=>Number.isInteger(r.sequence)))return matches.at(-1);
   return matches.findLast(r=>r.sourceWorkspace===workspace)||matches.at(-1);
 }
 async function canonical(p) {if(!path.isAbsolute(p)||await fsp.realpath(p)!==p)throw Error('Choose a canonical Linux path without symlink components.');}
@@ -128,6 +131,8 @@ class WorkspaceMove {
     if(inside(privateHome,destination))throw Error('Destination cannot be inside MRW private storage.');
     const unlock=await lockRegistry(this.registry);
     try{
+    const existing=records(this.registry);
+    const sequence=existing.reduce((max,item)=>Math.max(max,Number.isInteger(item.sequence)?item.sequence:0),0)+1;
     const id=randomUUID(),file=path.join(this.registry,id+'.json');
     const destinationWorkspace=path.join(destination,path.basename(workspace));
     const data=path.join(destination,DATA),newHome=path.join(data,'state');
@@ -135,7 +140,7 @@ class WorkspaceMove {
     const mappings=[[source,destination],[privateHome,newHome],...(previous?.mappings||[]).map(([a,b])=>[a,rebase(b,[[source,destination],[privateHome,newHome]])])];
     const excludes=[MARKER,DATA+'/workspace-state.json',DATA+'/tabs.json'];
     if(inside(source,privateHome))excludes.push(path.relative(source,privateHome));
-    let r={version:1,id,phase:'preparing',pid:process.pid,source,destination,sourceWorkspace:workspace,destinationWorkspace,privateHome,newHome,mappings,opened:false};
+    let r={version:1,sequence,id,phase:'preparing',pid:process.pid,source,destination,sourceWorkspace:workspace,destinationWorkspace,privateHome,newHome,mappings,opened:false};
       if(lookup(this.registry,workspace)?.phase==='preparing'||lookup(this.registry,workspace)?.sourceWorkspace===workspace)throw Error('Recover the earlier workspace move first.');
       if(!previous&&(fs.existsSync(path.join(source,MARKER))||fs.existsSync(path.join(source,DATA))))throw Error('The source contains reserved workspace move files without an authority record.');
       await this.publish(file,r);await this.checkpoint('intent');

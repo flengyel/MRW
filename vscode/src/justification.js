@@ -154,17 +154,21 @@ function registerJustification({vscode,context,register,bridge,rawBridge,project
   if(generation!==opening||frozen)return;
   const panel=vscode.window.createWebviewPanel('mrw.justification','Grounds: '+(prepared?prepared.material.sources[0].title:goalLabel(result?.effective||request)),vscode.ViewColumn.Active||vscode.ViewColumn.One,{enableScripts:true,retainContextWhenHidden:true,localResourceRoots:[]});
   const c={...scope,panel,request,value:result,origin,originState:state,intent,busy:false,generation:0,disposed:false,material:prepared?.material,materialRevision:prepared?.material_revision,proposalRevision};current=c;views.add(c);
-  context.subscriptions.push(panel,panel.onDidDispose(()=>{c.disposed=true;if(!c.busy)views.delete(c);if(current===c)current=undefined;}),
-   panel.webview.onDidReceiveMessage(value=>{const action=()=>message(c,value);const known=['search','build','return','record','predecessor','withdraw','cancel_successor','copy_material','import_material','edit_material','write_material','accept_material','open_material','proposal_record'];void (recorder?.operations&&known.includes(value?.type)?recorder.operations.run('justification.'+value.type,action):action());}),panel.onDidChangeViewState(event=>{if(event.webviewPanel.visible)send(c);}));
+  const disposables=[
+   panel.webview.onDidReceiveMessage(value=>{const action=()=>message(c,value);const known=['search','build','return','record','predecessor','withdraw','cancel_successor','copy_material','import_material','edit_material','write_material','accept_material','open_material','proposal_record'];void (recorder?.operations&&known.includes(value?.type)?recorder.operations.run('justification.'+value.type,action):action());}),
+   panel.onDidChangeViewState(event=>{if(event.webviewPanel.visible)send(c);}),
+  ];
+  disposables.push(panel.onDidDispose(()=>{c.disposed=true;if(!c.busy)views.delete(c);if(current===c)current=undefined;for(const d of disposables.splice(0))d?.dispose?.();}));
   try{
    const support=[];
    for(const name of ['media/markdown-it/markdown-it.js','media/katex/katex.min.js','media/katex/auto-render.min.js','src/mathNegation.js','src/annotationView.js'])support.push(await fs.readFile(path.join(context.extensionPath,name),'utf8'));
    if(c.disposed)return;
    const formStyle='input[type=checkbox]{width:auto;margin-inline-end:.5em}form fieldset{min-inline-size:0}';
    panel.webview.html=outlineHtml(await fs.readFile(path.join(context.extensionPath,'src/justificationView.js'),'utf8'),support,formStyle,{kind:'justification'});
-  }catch(error){panel.dispose();throw error;}
+  }catch(error){panel.dispose?.();throw error;}
   send(c);return c;
  }
+ context.subscriptions.push({dispose(){for(const c of [...views])c.panel.dispose?.();views.clear();}});
  register('mrw.openJustification',async()=>{
   if([...views].some(c=>c.busy)||frozen)throw Error('Wait for the current justification action to finish.');
   const generation=++opening,editor=vscode.window.activeTextEditor,selected=materialTools.capture(editor);

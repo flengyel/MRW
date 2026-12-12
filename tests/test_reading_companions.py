@@ -14,7 +14,9 @@ FIXTURES = Path(__file__).resolve().parents[1] / 'vscode/test/fixtures/reading-w
 
 class ReadingCompanions(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
+        test_root = Path(__file__).resolve().parents[1] / '.codex-work/reading-companions-tests'
+        test_root.mkdir(parents=True, exist_ok=True)
+        temporary = tempfile.TemporaryDirectory(dir=test_root)
         self.addCleanup(temporary.cleanup)
         self.base = Path(temporary.name)
         self.project = self.base / 'project'

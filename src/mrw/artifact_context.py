@@ -17,6 +17,14 @@ def lock_location(root):
     return context.runtime / 'publication-locks' if context else root
 
 
+def managed_output_parent_ready(parent: Path) -> bool:
+    context = CURRENT.get()
+    return (context is not None and context.payload is not None
+            and parent == context.payload / 'model-calls'
+            and not parent.is_symlink() and not parent.exists()
+            and context.payload.is_dir())
+
+
 def reference_scopes(store):
     context = CURRENT.get()
     if context and context.identity:

@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
 const {WorkspaceMove,scan,lookup,rebase,jsonc,DATA,hash}=require('../src/workspaceMove');
-async function fixture(t){const temp=await fs.mkdtemp(path.join(os.tmpdir(),'mrw-move-'));t.after(()=>fs.rm(temp,{recursive:true,force:true}));const source=path.join(temp,'source'),privateHome=path.join(temp,'private');await fs.mkdir(source);await fs.mkdir(privateHome);const workspace=path.join(source,'MRW.code-workspace');await fs.writeFile(workspace,JSON.stringify({folders:[{path:'.',name:'MRW'},{path:'../external',name:'notes'}],settings:{'mrw.notesFolder':'/outside/notes','mrw.leanStudyParent':source}}));await fs.writeFile(path.join(source,'proof.md'),'# Proof\nExact mathematical text.\n');await fs.mkdir(path.join(privateHome,'active-studies-v1'));await fs.writeFile(path.join(privateHome,'active-studies-v1','deleted.json'),'tombstone\n');await fs.mkdir(path.join(privateHome,'study-history-v1'));await fs.writeFile(path.join(privateHome,'study-history-v1','batch.json'),'immutable history\n');const registry=path.join(temp,'registry'),destination=path.join(temp,'destination');return {source,privateHome,workspace,destination,registry,state:{lean:{root:source,question:'Do not edit /source in prose'},recent:['file://'+source+'/proof.md']},tabs:[{uri:'file://'+source+'/proof.md'}],bridge:async()=>{throw Error('Unexpected source store call');}};}
+async function fixture(t){const testRoot=path.resolve(__dirname,'../../.codex-work/workspace-move-tests');await fs.mkdir(testRoot,{recursive:true});const temp=await fs.mkdtemp(path.join(testRoot,'mrw-move-'));t.after(()=>fs.rm(temp,{recursive:true,force:true}));const source=path.join(temp,'source'),privateHome=path.join(temp,'private');await fs.mkdir(source);await fs.mkdir(privateHome);const workspace=path.join(source,'MRW.code-workspace');await fs.writeFile(workspace,JSON.stringify({folders:[{path:'.',name:'MRW'},{path:'../external',name:'notes'}],settings:{'mrw.notesFolder':'/outside/notes','mrw.leanStudyParent':source}}));await fs.writeFile(path.join(source,'proof.md'),'# Proof\nExact mathematical text.\n');await fs.mkdir(path.join(privateHome,'active-studies-v1'));await fs.writeFile(path.join(privateHome,'active-studies-v1','deleted.json'),'tombstone\n');await fs.mkdir(path.join(privateHome,'study-history-v1'));await fs.writeFile(path.join(privateHome,'study-history-v1','batch.json'),'immutable history\n');const registry=path.join(temp,'registry'),destination=path.join(temp,'destination');return {source,privateHome,workspace,destination,registry,state:{lean:{root:source,question:'Do not edit /source in prose'},recent:['file://'+source+'/proof.md']},tabs:[{uri:'file://'+source+'/proof.md'}],bridge:async()=>{throw Error('Unexpected source store call');}};}
 test('complete move preserves documents, study deletion markers, history and external notes; restart selects destination',async t=>{const f=await fixture(t),before=await scan(f.source),privateBefore=await scan(f.privateHome);const r=await new WorkspaceMove(f.registry).move(f);assert.equal(r.phase,'committed');assert.deepEqual(await scan(f.source),before);assert.deepEqual(await scan(r.newHome),privateBefore);assert.equal(lookup(f.registry,f.workspace).destinationWorkspace,r.destinationWorkspace);assert.equal(lookup(f.registry,r.destinationWorkspace).phase,'committed');const encoded=JSON.parse(await fs.readFile(path.join(f.destination,DATA,'workspace-state.json')));assert.equal(encoded.lean.root.$mrwPath,'workspace');const s=require('../src/workspacePaths').decode(encoded,f.destination);assert.equal(s.lean.root,f.destination);assert.equal(s.recent[0],'file://'+f.destination+'/proof.md');const w=JSON.parse(await fs.readFile(r.destinationWorkspace));assert.equal(w.settings['mrw.notesFolder'],'/outside/notes');assert.equal(w.folders[1].path,path.join(path.dirname(f.source),'external'));assert.equal((await new WorkspaceMove(f.registry).recover(r.id)).phase,'committed');});
 for(const checkpoint of ['intent','copied','verified','committed'])test('interruption at '+checkpoint+' has one recoverable authority',async t=>{const f=await fixture(t),before=await scan(f.source),prior=await scan(f.privateHome);await assert.rejects(new WorkspaceMove(f.registry,{checkpoint:async p=>{if(p===checkpoint)throw Error('interrupted');}}).move(f),/interrupted/);const r=lookup(f.registry,f.workspace),out=await new WorkspaceMove(f.registry).recover(r.id);assert.equal(out.phase,checkpoint==='committed'?'committed':'aborted');assert.deepEqual(await scan(f.source),before);assert.deepEqual(await scan(f.privateHome),prior);assert.equal((await new WorkspaceMove(f.registry).recover(r.id)).phase,out.phase);});
 test('changed source aborts before commit and never overwrites source',async t=>{const f=await fixture(t);await assert.rejects(new WorkspaceMove(f.registry,{checkpoint:async p=>{if(p==='copied')await fs.writeFile(path.join(f.source,'proof.md'),'new work');}}).move(f),/Source changed/);assert.equal(lookup(f.registry,f.workspace).phase,'preparing');assert.equal(await fs.readFile(path.join(f.source,'proof.md'),'utf8'),'new work');});
@@ -134,4 +134,71 @@ for(const phase of ['verified','committed'])test('kernel releases the lock after
  const record=lookup(f.registry,f.workspace);let result;
  for(let retry=0;retry<20;retry++){try{result=await new WorkspaceMove(f.registry).recover(record.id);break;}catch(e){if(!/running/.test(e.message))throw e;await new Promise(r=>setTimeout(r,25));}}
  assert.equal(result?.phase,phase==='committed'?'committed':'aborted');assert.equal(await fs.readFile(path.join(f.source,'proof.md'),'utf8'),'# Proof\nExact mathematical text.\n');
+});
+
+test('guarded webview freeze listener checks message origin and injects before the final closing body tag',()=>{
+ const vm=require('node:vm');
+ const {guardWindow}=require('../src/workspaceMoveHost');
+ const rawPanel={onDidDispose(){},webview:{html:'',onDidReceiveMessage(){},postMessage(){}}};
+ const owner={panels:new Set(),frozen:false,run:async fn=>fn(),guardEvent:fn=>fn};
+ const guarded=guardWindow({createWebviewPanel:()=>rawPanel},owner).createWebviewPanel('mrw.test','Test',1,{});
+ const input='<!doctype html><body><script nonce="abc123">const literal="</body>";</script></body>';
+ guarded.webview.html=input;
+ const html=rawPanel.webview.html;
+ assert.ok(html.includes('const literal="</body>";'),html);
+ const marker='<script nonce="abc123">window.addEventListener';
+ assert.ok(html.indexOf(marker)>html.indexOf('const literal="</body>";'),html);
+ const script=html.slice(html.indexOf(marker)+'<script nonce="abc123">'.length,html.lastIndexOf('</script></body>'));
+ const listeners=[];
+ const sandbox={window:{origin:'vscode-webview://mrw-panel',addEventListener(type,fn){if(type==='message')listeners.push(fn);}},document:{body:{inert:false}}};
+ vm.runInNewContext(script,sandbox);
+ assert.equal(listeners.length,1);
+ listeners[0]({origin:'https://stacks.math.columbia.edu',data:{type:'workspace_freeze',frozen:true}});
+ assert.equal(sandbox.document.body.inert,false);
+ listeners[0]({origin:'vscode-webview://mrw-panel',data:{type:'workspace_freeze',frozen:true}});
+ assert.equal(sandbox.document.body.inert,true);
+ listeners[0]({origin:'https://stacks.math.columbia.edu',data:{type:'workspace_freeze',frozen:false}});
+ assert.equal(sandbox.document.body.inert,true);
+ listeners[0]({origin:'vscode-webview://mrw-panel',data:{type:'workspace_freeze',frozen:false}});
+ assert.equal(sandbox.document.body.inert,false);
+});
+
+test('custom editor panels are registered and frozen through guardWindow',async()=>{
+ const {guardWindow}=require('../src/workspaceMoveHost');
+ let registeredProvider,received=0,onMessage;
+ const rawPanel={onDidDispose(){},webview:{html:'',onDidReceiveMessage(fn){onMessage=fn;},postMessage(){}}};
+ const owner={panels:new Set(),frozen:false,run:async fn=>fn(),guardEvent:fn=>fn};
+ const gw=guardWindow({registerCustomEditorProvider(_vt,provider){registeredProvider=provider;return{dispose(){}};},createWebviewPanel:()=>rawPanel},owner);
+ gw.registerCustomEditorProvider('mrw.atlasEditor',{resolveCustomEditor(_doc,panel){
+  panel.webview.html='<!doctype html><body><script nonce="n1"></script></body>';
+  panel.webview.onDidReceiveMessage(()=>{received++;});
+ }});
+ registeredProvider.resolveCustomEditor({},rawPanel,{});
+ assert.ok(owner.panels.has(rawPanel));
+ assert.match(rawPanel.webview.html,/workspace_freeze/);
+ onMessage({type:'edit'});assert.equal(received,1);
+ owner.frozen=true;
+ onMessage({type:'edit'});assert.equal(received,1);
+});
+
+test('round-trip move A -> B -> A uses monotonic sequence and keeps A active without routing cycles',async t=>{
+ const f=await fixture(t);f.registry=path.join(path.dirname(f.registry),'workspace-moves-v1');
+ const first=await new WorkspaceMove(f.registry).move(f);
+ assert.equal(first.sequence,1);
+ await fs.rm(f.source,{recursive:true});
+ const second=await new WorkspaceMove(f.registry).move({...f,workspace:first.destinationWorkspace,privateHome:first.newHome,destination:f.source});
+ assert.equal(second.sequence,2);
+ assert.equal(lookup(f.registry,f.workspace).id,second.id);
+ assert.equal(lookup(f.registry,first.destinationWorkspace).id,second.id);
+ const hA=host(f,second.destinationWorkspace),sessA=session(hA.api,hA.context);
+ await sessA.ready;t.after(()=>{for(const d of hA.context.subscriptions)d.dispose();});
+ assert.equal(sessA.blocked,false);
+ assert.equal(sessA.defaultWorkspace(f.workspace),undefined);
+ assert.equal(sessA.defaultWorkspace(first.destinationWorkspace).workspace,f.workspace);
+ const routedA=await sessA.rebaseRoute({workspace:'file://'+f.workspace,project:f.source});
+ assert.equal(routedA.workspace,'file://'+f.workspace);
+ const routedB=await sessA.rebaseRoute({workspace:'file://'+first.destinationWorkspace,project:f.destination});
+ assert.equal(routedB.workspace,'file://'+f.workspace);
+ const hB=host(f,first.destinationWorkspace),sessB=session(hB.api,hB.context);
+ assert.equal(sessB.blocked,true);
 });

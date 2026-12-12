@@ -164,5 +164,21 @@ class NlabTests(unittest.TestCase):
     def test_numbered_revision_requires_exact_footer_evidence_and_xml_rejects_active_content(self):
         item=normalize(self.spec,'https://ncatlab.org/nlab/revision/adjoint+functor/156');verify_revision(NLAB.encode(),item,self.spec)
         with self.assertRaisesRegex(ValueError,'verify'):verify_revision(NLAB.replace('/156/cite','/155/cite').encode(),item,self.spec)
-        for xml,kind in [('<svg><script>bad()</script></svg>','svg'),('<math><mi onclick="bad()">x</mi></math>','mathml'),('<svg><use href="https://evil.invalid/x"/></svg>','svg')]:
+        for xml,kind in [
+            ('<svg xmlns="http://www.w3.org/2000/svg"><script>bad()</script></svg>','svg'),
+            ('<math xmlns="http://www.w3.org/1998/Math/MathML"><mi onclick="bad()">x</mi></math>','mathml'),
+            ('<svg xmlns="http://www.w3.org/2000/svg"><use href="https://evil.invalid/x"/></svg>','svg'),
+            ('<svg xmlns="http://www.w3.org/2000/svg"><path fill="URL(//attacker.invalid/x#a)"/></svg>','svg'),
+            ('<svg xmlns="http://www.w3.org/2000/svg"><path clip-path="URL(file:///etc/passwd)"/></svg>','svg'),
+            ('<svg xmlns="http://www.w3.org/2000/svg"><path marker-end="URL (/relative)"/></svg>','svg'),
+            ('<svg xmlns="http://www.w3.org/2000/svg"><path fill="\\75rl(#a)"/></svg>','svg'),
+            ('<svg xmlns="http://www.w3.org/1999/xhtml"><path d="M0 0"/></svg>','svg'),
+            ('<svg><path d="M0 0"/></svg>','svg'),
+        ]:
             with self.assertRaises(ValueError):validate_xml(xml,kind)
+        from mrw.source_rendering import safe_tree
+        for bad_attr in ('URL(//attacker.invalid/x#a)','URL(file:///etc/passwd)','URL (/relative)','\\75rl(#a)'):
+            with self.assertRaises(ValueError):
+                safe_tree({'name':'svg','attrs':{},'children':[{'name':'path','attrs':{'fill':bad_attr},'children':[]}]},'svg')
+        clean_svg=safe_tree({'name':'svg','attrs':{},'children':[{'name':'defs','attrs':{},'children':[{'name':'path','attrs':{'id':'g1','d':'M0 0'},'children':[]}]},{'name':'path','attrs':{'fill':'URL(#g1)'},'children':[]}]},'svg',prefix='p-')
+        validate_xml(clean_svg,'svg')

@@ -106,3 +106,18 @@ test('bibliography notice lists every file actually read by its scoped relative 
  const r=await prepare({...f,text:'---\nbibliography: [media/first.json, second.json]\n---\n[@a] [@b]'});
  assert.match(r.status,/"media[/\\]first.json", "second.json"/);assert.match(r.status,/freshness relative to Zotero is unknown/);assert.doesNotMatch(r.status,new RegExp(f.root));
 });
+
+test('non-markdown text edits do not trigger citation preparation on open markdown notes',async()=>{
+ let onChange,calls=0;
+ const mdDoc={uri:{scheme:'file',fsPath:'/fixture/n.md',toString:()=> 'file:///fixture/n.md'},version:1,getText:()=> '[@a]'};
+ const pyDoc={uri:{scheme:'file',fsPath:'/fixture/app.py',toString:()=> 'file:///fixture/app.py'},version:1,getText:()=> 'x = 1'};
+ const context={subscriptions:[]};
+ registerCitations({vscode:{workspace:{isTrusted:true,textDocuments:[mdDoc,pyDoc],workspaceFolders:[{uri:{fsPath:'/fixture'}}],getConfiguration:()=>({get:(_,d)=>d}),onDidChangeTextDocument:fn=>{onChange=fn;return {dispose(){}};}},commands:{executeCommand:async()=>{}}},context,documents:{check:async()=>{}},prepareNote:async()=>{calls++;return {citations:{'[@a]':{text:'A'}},bibliography:'',status:'Fixture'};}});
+ onChange({document:pyDoc});
+ await new Promise(r=>setTimeout(r,360));
+ assert.equal(calls,0);
+ onChange({document:mdDoc});
+ await new Promise(r=>setTimeout(r,360));
+ assert.equal(calls,1);
+ for(const sub of context.subscriptions)sub.dispose();
+});

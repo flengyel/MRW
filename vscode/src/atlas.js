@@ -633,18 +633,19 @@ function registerAtlas({ vscode, context, register, bridge, projectRoot, chooseP
     if (suppliedPanel) c.savedAtlas = structuredClone(atlas);
     if (file) sessions.set(file, c);
     reader.set(uri.toString(), c);
-    panel.webview.onDidReceiveMessage(m => message(c, m));
-    panel.onDidDispose(() => {
+    const disposables = [panel.webview.onDidReceiveMessage(m => message(c, m))];
+    disposables.push(panel.onDidDispose(() => {
       c.disposed = true;
       if (c.file && sessions.get(c.file) === c) sessions.delete(c.file);
       reader.delete(uri.toString());
       for (const [key, value] of sourceBefore) if (value.owner === c) sourceBefore.delete(key);
+      for (const d of disposables.splice(0)) d?.dispose?.();
       updateCitationCommands();
-    });
-    context.subscriptions.push(panel);
+    }));
     render(c, notice);
     return c;
   }
+  context.subscriptions.push({ dispose() { for (const c of [...reader.values()]) if (!c.customEditor) c.panel.dispose?.(); } });
 
   async function open(uri) {
     const active = vscode.window.activeTextEditor?.document.uri;

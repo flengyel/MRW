@@ -347,22 +347,29 @@ class Store:
 
     def _validate_reading(self, item):
         required = {'schema', 'version', 'project_root', 'id', 'at', 'review', 'prior', 'stage'}
-        stage = item['stage']
+        stage = item.get('stage')
         if stage not in STAGES:
             raise ValueError('Invalid second-reading stage')
         index = STAGES.index(stage)
         if index >= 1:
             required |= {'reviewer', 'reconstruction', 'saved_at'}
-            string(item['reviewer'], 'second reader', 512)
-            reconstruction_text(item['reconstruction'])
         if index >= 2:
             required.add('facts_revealed_at')
         if index >= 3:
             required.add('revealed_at')
         if index >= 4:
             required.add('reconciliation')
-            reconciliation_text(item['reconciliation'])
         check_keys(item, required)
+        if index >= 1:
+            string(item['reviewer'], 'second reader', 512)
+            reconstruction_text(item['reconstruction'])
+            string(item['saved_at'], 'second-reading saved timestamp', 64)
+        if index >= 2:
+            string(item['facts_revealed_at'], 'facts reveal timestamp', 64)
+        if index >= 3:
+            string(item['revealed_at'], 'first-review reveal timestamp', 64)
+        if index >= 4:
+            reconciliation_text(item['reconciliation'])
         self.event('review', item['review'])
         if index:
             parent = self.event('reading', item['prior'])

@@ -232,18 +232,30 @@ function registerProofGraph({ vscode, context, register, bridge, projectRoot, ch
     await bridge({ method: 'proof_graph_parse', text: snapshot.text });
     const panel = vscode.window.createWebviewPanel('mrw.proofGraph', 'Proof outline', vscode.ViewColumn.Active,
       { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] });
-    const c = { panel, root, file, atlasRoute, busy: false }; panels.set(file, c);
-    panel.onDidDispose(() => panels.delete(file));
-    panel.webview.onDidReceiveMessage(m => {const action=()=>message(c,m);return recorder?.operations&&['inspect','delete','restore','restore_all','update_summary','proposal','edit','ask','stacks_page','stacks_citation','source','published','upstream'].includes(m?.type)?recorder.operations.run('proofGraph.'+m.type,action):action();});
-    if (panel.onDidChangeViewState) context.subscriptions.push(panel.onDidChangeViewState(event => {
+    const c = { panel, root, file, atlasRoute, busy: false, disposed: false }; panels.set(file, c);
+    const disposables = [
+      panel.webview.onDidReceiveMessage(m => {const action=()=>message(c,m);return recorder?.operations&&['inspect','delete','restore','restore_all','update_summary','proposal','edit','ask','stacks_page','stacks_citation','source','published','upstream'].includes(m?.type)?recorder.operations.run('proofGraph.'+m.type,action):action();}),
+    ];
+    if (panel.onDidChangeViewState) disposables.push(panel.onDidChangeViewState(event => {
       if (event.webviewPanel.visible && !c.busy) void panel.webview.postMessage({ type: 'idle' });
     }));
-    const support = await Promise.all(['media/katex/katex.min.js', 'media/katex/auto-render.min.js', 'src/mathNegation.js', 'src/annotationView.js', 'src/xyMatrix.js', 'src/stacksView.js', 'src/proofGraphMap.js', 'src/sourceReader.js'].map(f => fs.readFile(path.join(context.extensionPath, f), 'utf8')));
-    const script = await fs.readFile(path.join(context.extensionPath, 'src/proofGraphView.js'), 'utf8');
-    const style = await fs.readFile(path.join(context.extensionPath, 'media/proof-graph.css'), 'utf8');
-    panel.webview.html = outlineHtml(script, support, style, { frameOrigins: ['https://stacks.math.columbia.edu'], kind: 'proof' });
-    context.subscriptions.push(panel);
+    disposables.push(panel.onDidDispose(() => {
+      c.disposed = true;
+      panels.delete(file);
+      for (const d of disposables.splice(0)) d?.dispose?.();
+    }));
+    try {
+      const support = await Promise.all(['media/katex/katex.min.js', 'media/katex/auto-render.min.js', 'src/mathNegation.js', 'src/annotationView.js', 'src/xyMatrix.js', 'src/stacksView.js', 'src/proofGraphMap.js', 'src/sourceReader.js'].map(f => fs.readFile(path.join(context.extensionPath, f), 'utf8')));
+      const script = await fs.readFile(path.join(context.extensionPath, 'src/proofGraphView.js'), 'utf8');
+      const style = await fs.readFile(path.join(context.extensionPath, 'media/proof-graph.css'), 'utf8');
+      if (c.disposed) return;
+      panel.webview.html = outlineHtml(script, support, style, { frameOrigins: ['https://stacks.math.columbia.edu'], kind: 'proof' });
+    } catch (error) {
+      panel.dispose?.();
+      throw error;
+    }
   }
+  context.subscriptions.push({ dispose() { for (const c of [...panels.values()]) c.panel.dispose?.(); panels.clear(); } });
   register('mrw.openProofOutline', uri => open(uri));
   return open;
 }

@@ -5,11 +5,13 @@ core supplies bounded fetching and owns all retained storage and citations.
 """
 from copy import deepcopy
 from dataclasses import dataclass
+import http.client
 import importlib.metadata
 import json
 import os
 from pathlib import Path
 import re
+from urllib.error import URLError
 from urllib.parse import quote, unquote, urlsplit
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 
@@ -231,8 +233,12 @@ class Acquisition:
             raise ValueError(f'At most {limit_count} acquired resources per snapshot')
         if self.downloader:raw=self.downloader(url,limit)
         else:
-            with build_opener(ProxyHandler({}),NoRedirect()).open(Request(url,headers={'User-Agent':'MRW-Source-Importer/1','Accept-Encoding':'identity'}),timeout=25) as r:
-                if r.status!=200 or r.headers.get('Content-Encoding','identity')!='identity':raise ValueError('Unsupported source response')
-                raw=r.read(limit+1)
+            try:
+                with build_opener(ProxyHandler({}),NoRedirect()).open(Request(url,headers={'User-Agent':'MRW-Source-Importer/1','Accept-Encoding':'identity'}),timeout=25) as r:
+                    if r.status!=200 or r.headers.get('Content-Encoding','identity')!='identity':raise ValueError('Unsupported source response')
+                    raw=r.read(limit+1)
+            except (URLError,http.client.HTTPException,TimeoutError,OSError) as exc:
+                detail=getattr(exc,'reason',exc)
+                raise ValueError('Source download failed: '+str(detail)) from exc
         if not isinstance(raw,bytes) or len(raw)>limit or sum(len(r['bytes']) for r in self.resources.values())+len(raw)>LIMIT:raise ValueError('Source acquisition exceeds the combined 2 MiB limit')
         raw.decode('utf-8');self.resources[name]=dict(url=url,bytes=raw);return raw

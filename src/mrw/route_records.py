@@ -255,7 +255,7 @@ def view(revision, record):
 
 def run(store, project_root, request, checker):
     request=parse_request(encode(request));folder=base(store)
-    from .route_checker import check
+    from .route_checker import check, verify_record_identity
     with publication_guard(folder/'result.json'):
         private_directory(folder)
         with file_lock(folder,folder.parent/'route-locks'):
@@ -269,6 +269,7 @@ def run(store, project_root, request, checker):
                     return view(revision,record)
             if request['withdrawal']:
                 parent=read_record(folder,request['withdrawal']['predecessor'])
+                if parent['project_root']!=project_root: raise ValueError('Wrong workspace project')
                 prior=effective_request(parent)
                 for key in ('profile','context','claims','sources','admissions','goal','limits'):
                     if request[key]!=prior[key]: raise ValueError('Successor request changed prior context or sources')
@@ -276,6 +277,7 @@ def run(store, project_root, request, checker):
             if request["withdrawal"]:lineage_depth(folder,request["withdrawal"]["predecessor"])
             response,verification=check(checker,request)
             validate_output(response,request)
+            verify_record_identity(verification,request,response)
             record=dict(schema='mrw.route-result',version=1,project_root=project_root,
                         request=request,response=response,verification=verification)
             raw=encode(record)

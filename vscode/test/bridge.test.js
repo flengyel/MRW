@@ -67,3 +67,31 @@ test('navigation state is typed and proof viewer URLs cannot execute commands', 
   assert.equal(protectedText('{"schema":"mrw.model-call"}'), true);
   assert.equal(protectedText('ordinary mathematical prose'), false);
 });
+
+test('bridge rejects pre-aborted signal without spawning and preserves stderr when stdin emits EPIPE', async () => {
+  const { EventEmitter } = require('node:events');
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(runBridge(extension, 'python3', { method: 'review' }, {
+    signal: controller.signal,
+    spawn() { throw new Error('must not spawn when already aborted'); },
+  }), /interrupted/);
+
+  await assert.rejects(runBridge(extension, 'python3', { method: 'review' }, {
+    spawn() {
+      const child = new EventEmitter();
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
+      child.stdin = new EventEmitter();
+      child.kill = () => {};
+      child.stdin.end = () => {
+        setImmediate(() => {
+          child.stdin.emit('error', Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }));
+          child.stderr.emit('data', Buffer.from('real python diagnostic'));
+          child.emit('close', 1);
+        });
+      };
+      return child;
+    },
+  }), /real python diagnostic/);
+});

@@ -15,8 +15,8 @@
    for(const a of n.attributes){
     if(a.name==='xmlns')continue;
     const key=a.localName.toLowerCase(),value=a.value;
-    if(a.namespaceURI||!attrs.has(key)||/javascript:|data:|https?:|@import/i.test(value)||key.startsWith('on')||key==='style')throw Error('Unsafe source display attribute');
-    if((key==='href'&&!/^#[\w.:-]+$/.test(value))||(value.includes('url(')&&!/^url\(#[\w.:-]+\)$/.test(value)))throw Error('External source display resource');
+    if(a.namespaceURI||!attrs.has(key)||/javascript:|data:|https?:|file:|\/\/|@|\\/i.test(value)||key.startsWith('on')||key==='style')throw Error('Unsafe source display attribute');
+    if((key==='href'&&!/^#[\w.:-]+$/.test(value))||(/url\s*\(/i.test(value)&&!/^url\(#[\w.:-]+\)$/.test(value)))throw Error('External source display resource');
    }
    for(const c of n.children)check(c,depth+1);
   }

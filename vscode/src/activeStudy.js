@@ -162,16 +162,23 @@ function registerActiveStudy({vscode,context,register,recorder,projectRoot,show,
     if(active&&active.id!==s.id){await persist(active);recorder.record('source.change',{from:active.id,to:s.id,unfinished:!!active.current&&!active.current.finished});}
     if(['deleted','deleting'].includes(stateOf(s)))throw Error('This study was deleted.');
     active=s;syncContext();recorder.record(reason==='resume'?'study.resume':'study.open',{restored_attempt:s.current?.id,has_draft:!!s.current?.draft});
-    if(!panel){panel=vscode.window.createWebviewPanel('mrw.proofStudy','Study: '+s.title,vscode.ViewColumn.Active||1,{enableScripts:true,retainContextWhenHidden:true,localResourceRoots:[]});
-      panel.onDidDispose(()=>{stopTimers();if(active){recorder.record('session.pause',{reason:'study-view-closed'});dirty.add(active.id);}panel=undefined;void enqueue(flushDirty).catch(e=>recorder.failure(e));});
-      panel.onDidChangeViewState?.(e=>{if(!active)return;recorder.record(e.webviewPanel.active?'navigation.study_return':'navigation.study_away',{exposure_opportunity:!!e.webviewPanel.active});});
-      panel.webview.onDidReceiveMessage(m=>{const job=receive(m).catch(async e=>{await panel?.webview.postMessage({type:'study_error',message:e.message});}).finally(()=>{if(!['draft','form_draft','report_draft','help_draft'].includes(m?.type))return panel?.webview.postMessage({type:'study_idle'});});return job;});
-      const support=await Promise.all(['media/katex/katex.min.js','media/katex/auto-render.min.js','src/mathNegation.js','src/annotationView.js'].map(f=>fs.readFile(path.join(context.extensionPath,f),'utf8')));
-      panel.webview.html=outlineHtml(await io.readFile(path.join(context.extensionPath,'src/activeStudyView.js'),'utf8'),support,'',{kind:'study'});
-      context.subscriptions.push(panel);
+    if(!panel){const created=vscode.window.createWebviewPanel('mrw.proofStudy','Study: '+s.title,vscode.ViewColumn.Active||1,{enableScripts:true,retainContextWhenHidden:true,localResourceRoots:[]});
+      panel=created;
+      const disposables=[
+        created.onDidChangeViewState?.(e=>{if(!active)return;recorder.record(e.webviewPanel.active?'navigation.study_return':'navigation.study_away',{exposure_opportunity:!!e.webviewPanel.active});}),
+        created.webview.onDidReceiveMessage(m=>{const job=receive(m).catch(async e=>{await panel?.webview.postMessage({type:'study_error',message:e.message});}).finally(()=>{if(!['draft','form_draft','report_draft','help_draft'].includes(m?.type))return panel?.webview.postMessage({type:'study_idle'});});return job;}),
+      ];
+      disposables.push(created.onDidDispose(()=>{stopTimers();if(active){recorder.record('session.pause',{reason:'study-view-closed'});dirty.add(active.id);}if(panel===created)panel=undefined;for(const d of disposables.splice(0))d?.dispose?.();void enqueue(flushDirty).catch(e=>recorder.failure(e));}));
+      try{
+        const support=await Promise.all(['media/katex/katex.min.js','media/katex/auto-render.min.js','src/mathNegation.js','src/annotationView.js'].map(f=>fs.readFile(path.join(context.extensionPath,f),'utf8')));
+        const viewScript=await io.readFile(path.join(context.extensionPath,'src/activeStudyView.js'),'utf8');
+        if(panel!==created)return;
+        created.webview.html=outlineHtml(viewScript,support,'',{kind:'study'});
+      }catch(error){created.dispose?.();throw error;}
     }else panel.reveal();
     panel.title=(s.document?'Saved work: ':'Study: ')+s.title;await send();
   }
+  context.subscriptions.push({dispose(){panel?.dispose?.();panel=undefined;}});
   async function startStudy(passages,root,title,prepare){
     await load();const created=model.createStudy(passages,identityRoot(root),title),key=created.id;created.root=root;
     const matches=[...studies.values()].filter(s=>sourceKey(s)===key);

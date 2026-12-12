@@ -83,8 +83,10 @@ function createReports({directory,locks,scope,api,now=()=>Date.now(),historyLimi
       }
       report.ended=new Date(now()).toISOString();report.status=signal?.aborted?'cancelled':(report.inspection?.status||'feature-use-only');report.changes=changes(report,previous);
       const file=id+'.json';await write(path.join(directory,file),report);
-      const completed=['completed-supported-checks','failures'].includes(report.status) || kind==='usage'&&!signal?.aborted&&report.usage?.status!=='unchecked'&&report.usage?.status!=='unsupported'&&(!report.usageComparison||!['unchecked','unsupported'].includes(report.usageComparison.status));
-      await write(path.join(directory,'schedule.json'),{version:1,nextDue:now()+WEEK,lastCompleted:completed?report.ended:s.lastCompleted,lastRun:report.ended,lastReport:file,lastStatus:report.status,lastInterrupted:s.pending||s.lastInterrupted||null,pending:null});
+      const inspectionDone=kind!=='usage'&&['completed-supported-checks','failures'].includes(report.status);
+      const completed=inspectionDone || kind==='usage'&&!signal?.aborted&&report.usage?.status!=='unchecked'&&report.usage?.status!=='unsupported'&&(!report.usageComparison||!['unchecked','unsupported'].includes(report.usageComparison.status));
+      const nextDue=inspectionDone?now()+WEEK:(kind!=='usage'&&origin==='scheduled'?Math.max(s.nextDue||0,now()+60*60*1000):(s.nextDue||0));
+      await write(path.join(directory,'schedule.json'),{version:1,nextDue,lastCompleted:completed?report.ended:s.lastCompleted,lastRun:report.ended,lastReport:file,lastStatus:report.status,lastInterrupted:s.pending||s.lastInterrupted||null,pending:null});
       // Only this plugin's own old reports are subject to bounded retention.
       const names=(await fs.readdir(directory)).filter(n=>/^[a-f0-9-]{36}\.json$/.test(n));const rows=[];for(const name of names){const st=await fs.stat(path.join(directory,name));rows.push({name,at:st.mtimeMs});}rows.sort((a,b)=>b.at-a.at);for(const row of rows.slice(Math.max(1,Math.min(20,historyLimit))))if(row.name!==file)await fs.unlink(path.join(directory,row.name));
       return report;

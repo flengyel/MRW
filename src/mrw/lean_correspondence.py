@@ -420,15 +420,22 @@ def validate(facts):
             not 0 < len(origin["inputs"]) <= MAX_INPUTS):
         raise ValueError("Invalid Lean declaration provenance.")
     project = Path(facts["project"])
-    seen = set()
-    local_configuration = {project / name for name in ("lakefile.toml", "lake-manifest.json", "lean-toolchain")}
+    seen = {}
+    local_configuration = {project / name for name in ("lakefile.toml", "lakefile.lean", "lake-manifest.json", "lean-toolchain")}
     for item in origin["inputs"]:
         if (not isinstance(item, dict) or set(item) != {"path", "digest"} or not _path_ok(item["path"]) or
                 not Path(item["path"]).is_relative_to(project) or
                 (Path(item["path"]).suffix != ".lean" and Path(item["path"]) not in local_configuration) or
                 not _matches(DIGEST, item["digest"]) or item["path"] in seen):
             raise ValueError("Invalid Lean declaration input.")
-        seen.add(item["path"])
+        seen[item["path"]] = item["digest"]
+    toolchain_path = str(project / "lean-toolchain")
+    manifest_path = str(project / "lake-manifest.json")
+    lakefile_paths = (str(project / "lakefile.toml"), str(project / "lakefile.lean"))
+    if (toolchain_path not in seen or manifest_path not in seen
+            or not any(path in seen for path in lakefile_paths)
+            or seen[manifest_path] != origin["manifest_digest"]):
+        raise ValueError("Invalid Lean declaration provenance.")
     if missing:
         return facts
     rendered = facts["declaration_type"]

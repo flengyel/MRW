@@ -52,3 +52,22 @@ test('comparison cancellation stops before the second read and invalid period wr
  await assert.rejects(f.r.run({kind:'usage',period:'infinite'}),/supported/);await assert.rejects(fs.stat(f.opts.directory),{code:'ENOENT'});
  const report=await f.r.run({kind:'usage',period:'compare30',signal:controller.signal});assert.equal(calls,1);assert.equal(report.status,'cancelled');assert.equal(report.usageComparison,undefined);
 });
+test('manual Feature Use and cancelled integrity runs do not postpone weekly integrity checks by a week',async t=>{
+ const f=await fixture(t);
+ assert.equal(await f.r.due(true),true);
+ await f.r.run({kind:'usage',origin:'human'});
+ assert.equal(await f.r.due(true),true);
+ const c=new AbortController();c.abort();
+ await f.r.run({kind:'all',origin:'human',signal:c.signal});
+ assert.equal(await f.r.due(true),true);
+ await f.r.run({kind:'all',origin:'scheduled',signal:c.signal});
+ assert.equal(await f.r.due(true),false);
+ f.advance(60*60*1000);
+ assert.equal(await f.r.due(true),true);
+ await f.r.run({kind:'all',origin:'scheduled'});
+ assert.equal(await f.r.due(true),false);
+ f.advance(WEEK-1000);
+ assert.equal(await f.r.due(true),false);
+ f.advance(1000);
+ assert.equal(await f.r.due(true),true);
+});

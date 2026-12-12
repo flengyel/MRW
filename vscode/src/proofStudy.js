@@ -159,13 +159,18 @@ function registerProofStudy({ vscode, context, register, bridge, projectRoot, ch
     }
     const panel = vscode.window.createWebviewPanel('mrw.proofStudy', 'Proof work: ' + study.title, vscode.ViewColumn.Active,
       { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] });
-    const c = { file, root, study, doc, raw, panel, busy: false }; sessions.set(file, c);
-    panel.onDidDispose(() => sessions.delete(file));
-    panel.webview.onDidReceiveMessage(async m => {
+    const c = { file, root, study, doc, raw, panel, busy: false, disposed: false }; sessions.set(file, c);
+    const disposables = [];
+    disposables.push(panel.onDidDispose(() => {
+      c.disposed = true;
+      sessions.delete(file);
+      for (const d of disposables.splice(0)) d?.dispose?.();
+    }));
+    disposables.push(panel.webview.onDidReceiveMessage(async m => {
       if (c.busy || !m || typeof m !== 'object') return; c.busy = true;
       try {
         if(m.type!=='ready')recorder?.record('navigation.proof_study_action',{action:m.type,study_revision:digest(c.raw)});
-        if(m.type==='active_study'&&startStudy){const s=await startStudy(c.study.passages,c.root,c.study.title);if(!s.unresolved)s.unresolved=c.study.question;}
+        if(m.type==='active_study'&&startStudy){await startStudy(c.study.passages,c.root,c.study.title,s=>{if(!s.unresolved&&c.study.question)s.unresolved=c.study.question;});}
         else if (m.type === 'ready') await send(c);
         else if (m.type === 'save_question') { await update(c, { ...c.study, question: m.question }); await send(c, 'Question saved.'); }
         else if (m.type === 'copy') { await current(c); await vscode.env.clipboard.writeText(handoff(c.study, await schema())); await send(c, 'Handoff copied. Paste it into Codex.'); }
@@ -173,10 +178,17 @@ function registerProofStudy({ vscode, context, register, bridge, projectRoot, ch
         else if (m.type === 'outline' && c.study.outline) await vscode.commands.executeCommand('mrw.openProofOutline', vscode.Uri.file(path.join(path.dirname(file), c.study.outline)));
       } catch (error) { recorder?.record('operation.error',{operation:'proof-study.'+m.type,message:error.message});await panel.webview.postMessage({ type: 'error', message: error.message }); }
       finally { c.busy = false; await panel.webview.postMessage({ type: 'idle' }); }
-    });
-    panel.webview.html = outlineHtml(await fs.readFile(path.join(context.extensionPath, 'src/proofStudyView.js'), 'utf8'), [], '', { kind: 'proofStudy' });
-    context.subscriptions.push(panel);
+    }));
+    try {
+      const viewScript = await fs.readFile(path.join(context.extensionPath, 'src/proofStudyView.js'), 'utf8');
+      if (c.disposed) return;
+      panel.webview.html = outlineHtml(viewScript, [], '', { kind: 'proofStudy' });
+    } catch (error) {
+      panel.dispose?.();
+      throw error;
+    }
   }
+  context.subscriptions.push({ dispose() { for (const c of [...sessions.values()]) c.panel.dispose?.(); sessions.clear(); } });
   register('mrw.prepareProofStudy', async () => {
     const root = await projectRoot(vscode.window.activeTextEditor), selected = await selectPassages(root);
     if (!selected) return;

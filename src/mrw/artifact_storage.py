@@ -139,7 +139,7 @@ def filesystem(path):
         if path.is_relative_to(Path(mount)):
             matches.append((len(Path(mount).parts),dict(type=kind,mount=mount)))
     if not matches: raise ValueError('Cannot identify the selected artifact mount')
-    return max(matches,key=lambda x:x[0])[1]
+    return max(enumerate(matches),key=lambda item:(item[1][0],item[0]))[1][1]
 
 
 def probe(parent):
@@ -691,12 +691,15 @@ class ArtifactStorage:
             self.journal_save(dict(version=1,operation='publish',before_hash=digest(access.head_raw),after_hash=digest(raw)))
         save_mutable(Path(self.binding()[0]['location'])/'HEAD.json',raw,previous=access.head_raw,lock_root=self.runtime/'heads')
         self.journal_clear()
-        if access.parent_files:
-            leftovers=safe_cleanup(access.parent_payload,access.parent_files)
-            if not leftovers:
-                try:
-                    access.parent_payload.rmdir();access.parent_payload.parent.rmdir();sync_directory(access.parent_payload.parent.parent)
-                except OSError: pass
+        leftovers=safe_cleanup(access.parent_payload,access.parent_files) if access.parent_files else []
+        if not leftovers:
+            try:
+                for dirpath, _dirs, files in os.walk(access.parent_payload, topdown=False):
+                    current = Path(dirpath)
+                    if current != access.parent_payload and not files:
+                        current.rmdir()
+                access.parent_payload.rmdir();access.parent_payload.parent.rmdir();sync_directory(access.parent_payload.parent.parent)
+            except OSError: pass
         access.head_raw=raw
         access.parent_payload=access.payload
         access.parent_files=inventory(access.payload)
@@ -827,8 +830,8 @@ class ArtifactStorage:
                 out=canonical(req['draft']['output'])
                 if out.parent != self.home/'model-calls': raise ValueError('Unexpected ModelCall output locator')
                 req['draft']['output']=str(active_payload/'model-calls'/out.name)
-                # Preview/read requests need an existing output parent but write no artifact.
-                directory(active_payload/'model-calls')
+                if copying:
+                    directory(active_payload/'model-calls')
             result=dispatch(req)
             if method=='send_assistance' and result.get('status')=='not_sent':
                 return stable_paths(result)
