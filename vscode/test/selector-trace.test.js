@@ -287,10 +287,28 @@ test('projectStep tracks stepwise construction and reversible intermediate-verte
     hiddenProj.derivations['line:11'].omittedNodes.map(n => n.id).sort(),
     ['line:4', 'line:5']
   );
-  // Transitive edge from line:1 to line:11 must now exist with via containing omitted vertices.
+  // Transitive edge from line:1 to line:11 must now exist with via containing omitted vertices in step order.
   const projected = hiddenProj.edges.find(e => e.from === 'line:1' && e.to === 'line:11');
   assert.ok(projected);
-  assert.ok(projected.via.includes('line:5'));
+  assert.deepEqual(projected.via, ['line:4', 'line:5']);
+
+  // Path-specific omitted vertex attribution when hiding line:5 and line:10 into line:11.
+  const branchProj = projectStep(trace, 37, ['line:5', 'line:10']);
+  const incoming11 = branchProj.edges.filter(e => e.to === 'line:11');
+  assert.deepEqual(
+    Object.fromEntries(incoming11.map(e => [e.from, e.via])),
+    { 'line:4': ['line:5'], 'line:8': [], 'line:9': ['line:10'] }
+  );
+  // Original ordered and repeated premises are preserved on expansion.
+  assert.deepEqual(branchProj.derivations['line:11'].directPremises, ['line:5', 'line:8', 'line:10']);
+  const omitted5 = branchProj.derivations['line:11'].omittedNodes.find(n => n.id === 'line:5');
+  const omitted10 = branchProj.derivations['line:11'].omittedNodes.find(n => n.id === 'line:10');
+  assert.deepEqual(omitted5.premises, ['line:4', 'line:4']);
+  assert.deepEqual(omitted10.premises, ['line:9', 'line:9']);
+  const expanded = projectStep(trace, 37, []);
+  assert.deepEqual(expanded.derivations['line:5'].directPremises, ['line:4', 'line:4']);
+  assert.deepEqual(expanded.derivations['line:10'].directPremises, ['line:9', 'line:9']);
+  assert.deepEqual(expanded.derivations['line:11'].directPremises, ['line:5', 'line:8', 'line:10']);
 });
 
 test('renderSelectorTraceHtml enforces nonce CSP and escapes hostile strings safely', () => {

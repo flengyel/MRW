@@ -97,43 +97,108 @@
 
     function resolveVisiblePremises(nodeId) {
       const node = byId.get(nodeId);
-      const result = new Set();
-      const omitted = new Set();
+      const hiddenReachable = new Set();
       const stack = [...node.premises];
-      const visited = new Set();
-      let routeCount = 0;
+      let work = 0;
       while (stack.length) {
         const current = stack.pop();
-        if (visited.has(current)) continue;
-        visited.add(current);
-        if (++routeCount > MAX_PROJECTED_ROUTES) {
+        if (++work > MAX_PROJECTED_ROUTES) {
           throw new Error('Hiding these vertices exceeds the projected derivation bound.');
         }
-        if (visibleIds.has(current)) {
-          result.add(current);
-        } else {
-          omitted.add(current);
-          for (const p of byId.get(current)?.premises || []) stack.push(p);
+        if (visibleIds.has(current) || hiddenReachable.has(current)) continue;
+        if (!byId.has(current)) continue;
+        hiddenReachable.add(current);
+        for (const p of byId.get(current).premises) stack.push(p);
+      }
+
+      const orderedHidden = [...hiddenReachable].sort((a, b) => byId.get(a).step - byId.get(b).step);
+      // Map each hidden node h -> Map(visibleSourceId -> Set(hidden intermediate ids on paths from visibleSourceId to h))
+      const viaByHidden = new Map();
+      for (const h of orderedHidden) {
+        const map = new Map();
+        for (const p of byId.get(h).premises) {
+          if (++work > MAX_PROJECTED_ROUTES) {
+            throw new Error('Hiding these vertices exceeds the projected derivation bound.');
+          }
+          if (visibleIds.has(p)) {
+            let set = map.get(p);
+            if (!set) {
+              set = new Set();
+              map.set(p, set);
+            }
+            set.add(h);
+          } else if (viaByHidden.has(p)) {
+            for (const [src, upstream] of viaByHidden.get(p)) {
+              let set = map.get(src);
+              if (!set) {
+                set = new Set();
+                map.set(src, set);
+              }
+              for (const mid of upstream) {
+                if (++work > MAX_PROJECTED_ROUTES) {
+                  throw new Error('Hiding these vertices exceeds the projected derivation bound.');
+                }
+                set.add(mid);
+              }
+              set.add(h);
+            }
+          }
+        }
+        viaByHidden.set(h, map);
+      }
+
+      const visibleOrder = [];
+      const viaBySource = new Map();
+      const touchSource = src => {
+        if (!viaBySource.has(src)) {
+          viaBySource.set(src, new Set());
+          visibleOrder.push(src);
+        }
+        return viaBySource.get(src);
+      };
+
+      for (const p of node.premises) {
+        if (visibleIds.has(p)) {
+          touchSource(p);
+        } else if (viaByHidden.has(p)) {
+          for (const [src, mids] of viaByHidden.get(p)) {
+            const set = touchSource(src);
+            for (const mid of mids) {
+              if (++work > MAX_PROJECTED_ROUTES) {
+                throw new Error('Hiding these vertices exceeds the projected derivation bound.');
+              }
+              set.add(mid);
+            }
+          }
         }
       }
-      return { visible: [...result], omitted: [...omitted] };
+
+      const edgeVia = new Map();
+      for (const src of visibleOrder) {
+        edgeVia.set(
+          src,
+          [...viaBySource.get(src)].sort((a, b) => byId.get(a).step - byId.get(b).step)
+        );
+      }
+
+      return { visible: visibleOrder, omitted: orderedHidden, edgeVia };
     }
 
     for (const node of visibleNodes) {
-      const { visible, omitted } = resolveVisiblePremises(node.id);
+      const { visible, omitted, edgeVia } = resolveVisiblePremises(node.id);
       derivations[node.id] = {
-        directPremises: node.premises,
+        directPremises: [...node.premises],
         visiblePremises: visible,
         omittedNodes: omitted.map(id => {
           const item = byId.get(id);
-          return { id, rule: item.rule, formula: item.formula, premises: item.premises };
+          return { id, rule: item.rule, formula: item.formula, premises: [...item.premises] };
         }),
       };
       for (const from of visible) {
         const key = `${from}->${node.id}`;
         if (edgeKeys.has(key)) continue;
         edgeKeys.add(key);
-        const via = omitted.length && !node.premises.includes(from) ? omitted : [];
+        const via = edgeVia.get(from) || [];
         edges.push({
           from,
           to: node.id,
