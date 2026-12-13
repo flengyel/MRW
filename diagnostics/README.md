@@ -58,8 +58,8 @@ npm run package --prefix diagnostics
 Packaging reuses the core's pinned VSCE installation; it does not publish or
 install either extension.
 
-The [MRW 0.24.25 release](https://github.com/flengyel/MRW/releases/tag/v0.24.25) includes
-`mrw-diagnostics-0.1.7.vsix`. Install it through **Extensions: Install from VSIX…**
+The [MRW 0.24.26 release](https://github.com/flengyel/MRW/releases/tag/v0.24.26) includes
+`mrw-diagnostics-0.1.8.vsix`. Install it through **Extensions: Install from VSIX…**
 on the same workspace host as MRW.
 This requires core 0.23.32 or a later compatible inspection API 1 implementation.
 Manual Feature Use offers the last seven days, the last or previous thirty days,
