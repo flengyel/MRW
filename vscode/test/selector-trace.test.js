@@ -400,3 +400,193 @@ test('selectorPlayback UI supports Play/Pause, stepping, milestones, vertex hidi
 
   ui.dispose();
 });
+
+test('structural validator and receipt consistency reject single-field contradictions on both new and legacy receipts', () => {
+  function makeReceipt({ legacy = false } = {}) {
+    const r = createReceipt({
+      binaryPath: '/opt/ask-kernel',
+      binarySha256: 'a'.repeat(64),
+      kernelInfo: sampleKernelInfo(),
+      inputFiles: FIXTURE_OBJ.inputs.map(i => ({
+        role: i.role,
+        path: `/tmp/${i.role}.buss`,
+        sha256: i.sha256,
+        bytes: i.bytes,
+      })),
+      rawTraceText: FIXTURE_RAW,
+      trace: clone(FIXTURE_OBJ),
+      exitCode: 0,
+      capturedAt: '2026-12-13T12:00:00.000Z',
+    });
+    if (legacy) delete r.raw_trace_utf8;
+    return r;
+  }
+
+  // New receipt verifies exact captured stdout; legacy v1 receipt still opens but flags unverifiable digest.
+  const newParsed = parseSavedDocument(JSON.stringify(makeReceipt({ legacy: false })));
+  assert.equal(newParsed.originMode, 'saved_receipt');
+  assert.equal(newParsed.rawTraceBinding.status, 'verified_exact_stdout');
+
+  const legacyParsed = parseSavedDocument(JSON.stringify(makeReceipt({ legacy: true })));
+  assert.equal(legacyParsed.originMode, 'saved_receipt');
+  assert.equal(legacyParsed.rawTraceBinding.status, 'legacy_unverifiable');
+
+  // Strict UTF-8 rejects invalid byte sequences.
+  assert.throws(() => parseSavedDocument(Buffer.from([0x7b, 0xff, 0x7d])), /not valid UTF-8/);
+
+  // Tampering raw_trace_utf8 or trace out-of-sync fails.
+  const tamperedRaw = makeReceipt({ legacy: false });
+  tamperedRaw.raw_trace_utf8 = tamperedRaw.raw_trace_utf8 + ' ';
+  assert.throws(() => validateReceipt(tamperedRaw), /does not match raw_trace_sha256/);
+
+  const mutations = [
+    ['exit_code 3 on accepted receipt', r => { r.exit_code = 3; }],
+    ['conflicting kernel profile', r => { r.kernel_info.kernel.profile = 'debug'; }],
+    ['missing literal_replay with renumbered verdict', r => {
+      r.trace.steps.splice(-2, 1);
+      r.trace.steps.at(-1).step -= 1;
+    }],
+    ['modus ponens cites line:25 instead of minor theorem line:26', r => {
+      r.trace.steps[33].premises = ['line:11', 'line:25'];
+    }],
+    ['swapped modus ponens premises [line:26, line:11]', r => {
+      r.trace.steps[33].premises = ['line:26', 'line:11'];
+    }],
+    ['result conclusion disagrees with goal', r => {
+      r.trace.result.conclusion = 'eq(num(0), num(1))';
+    }],
+    ['result line_count disagrees with constructed proof', r => {
+      r.trace.result.line_count = 30;
+    }],
+    ['sentence closure cites wrong closure premise', r => {
+      r.trace.steps[34].premises = ['line:21', 'line:30'];
+    }],
+  ];
+
+  for (const legacy of [false, true]) {
+    for (const [label, mutate] of mutations) {
+      const candidate = makeReceipt({ legacy });
+      mutate(candidate);
+      assert.throws(
+        () => parseSavedDocument(JSON.stringify(candidate)),
+        `Expected rejection (legacy=${legacy}) for: ${label}`
+      );
+    }
+  }
+
+  // Genuine partial rejections (early parse failure before imports, and post-replay failure) still validate cleanly.
+  const earlyReject = clone(FIXTURE_OBJ);
+  earlyReject.inputs[0].bits = null;
+  earlyReject.inputs[0].records = null;
+  earlyReject.inputs[0].line_count = null;
+  earlyReject.inputs[0].conclusion = null;
+  earlyReject.inputs[1].bits = null;
+  earlyReject.inputs[1].records = null;
+  earlyReject.inputs[1].line_count = null;
+  earlyReject.inputs[1].conclusion = null;
+  earlyReject.inputs[2].bits = null;
+  earlyReject.inputs[2].records = null;
+  earlyReject.inputs[2].conclusion = null;
+  earlyReject.common_antecedent = null;
+  earlyReject.result = null;
+  earlyReject.verification = {
+    replay_checked: false,
+    verdict: 'rejected',
+    error: 'invalid major .buss',
+    scope: 'concrete_instance_only',
+  };
+  earlyReject.steps = [
+    {
+      step: 1,
+      kind: 'verdict',
+      node_id: null,
+      formula: null,
+      rule: null,
+      premises: [],
+      detail: 'Rejected: invalid major .buss',
+    },
+  ];
+  assert.equal(validateApplyFlatTrace(earlyReject).verification.verdict, 'rejected');
+
+  const postReplayReject = clone(FIXTURE_OBJ);
+  postReplayReject.result = null;
+  postReplayReject.verification = {
+    replay_checked: true,
+    verdict: 'rejected',
+    error: 'goal mismatch at replay',
+    scope: 'concrete_instance_only',
+  };
+  postReplayReject.steps[35].detail = 'Literal replay rejected constructed proof: goal mismatch';
+  postReplayReject.steps[36].detail = 'Rejected: goal mismatch at replay';
+  assert.equal(validateApplyFlatTrace(postReplayReject).verification.verdict, 'rejected');
+});
+
+test('selectorPlayback distinguishes live verification, saved receipt (verified/legacy), and raw trace as historical', () => {
+  const trace = validateApplyFlatTrace(clone(FIXTURE_OBJ));
+  const receipt = createReceipt({
+    binaryPath: '/opt/ask-kernel',
+    binarySha256: 'c'.repeat(64),
+    kernelInfo: sampleKernelInfo(),
+    inputFiles: FIXTURE_OBJ.inputs.map(i => ({
+      role: i.role,
+      path: `/tmp/${i.role}.buss`,
+      sha256: i.sha256,
+      bytes: i.bytes,
+    })),
+    rawTraceText: FIXTURE_RAW,
+    trace,
+    exitCode: 0,
+    capturedAt: '2026-12-13T12:00:00.000Z',
+  });
+  const legacyReceipt = clone(receipt);
+  delete legacyReceipt.raw_trace_utf8;
+
+  for (const scenario of [
+    {
+      originMode: 'live',
+      receipt,
+      rawTraceBinding: { status: 'verified_exact_stdout' },
+      expectBanner: /Live verification: Accepted/,
+      expectDrawer: /Verified exact captured stdout bytes/,
+    },
+    {
+      originMode: 'saved_receipt',
+      receipt: legacyReceipt,
+      rawTraceBinding: { status: 'legacy_unverifiable' },
+      expectBanner: /Historical recorded verdict: Accepted/,
+      expectDrawer: /Unverifiable legacy v1 digest/,
+    },
+    {
+      originMode: 'raw_trace',
+      receipt: null,
+      rawTraceBinding: { status: 'raw_trace_only' },
+      expectBanner: /Historical imported raw trace/,
+      expectDrawer: /Imported raw ask\.apply-flat-trace JSON/,
+    },
+  ]) {
+    const { document, byId } = makeFakeDom();
+    const window = {
+      document,
+      matchMedia: () => ({ matches: true }),
+      setInterval: () => 1,
+      clearInterval: () => {},
+      performance: { now: () => 0 },
+    };
+    vm.runInNewContext(`${PROJECTION_SOURCE}\n${PLAYBACK_SOURCE}`, { window, document });
+    const ui = window.MRWSelectorPlayback.mount(
+      {
+        trace,
+        receipt: scenario.receipt,
+        originMode: scenario.originMode,
+        rawTraceBinding: scenario.rawTraceBinding,
+        initialStep: 37,
+      },
+      document,
+      window
+    );
+    assert.match(byId.get('verdict-banner').textContent, scenario.expectBanner);
+    assert.match(byId.get('verdict-banner').textContent, /cannot authenticate external authorship/);
+    assert.match(byId.get('receipt-inspector').textContent, scenario.expectDrawer);
+    ui.dispose();
+  }
+});

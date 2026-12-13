@@ -33,10 +33,18 @@ function escapeHtml(text) {
     .replace(/'/g, '&#39;');
 }
 
-function renderSelectorTraceHtml({ trace, receipt = null, title = 'Selector Kernel Proof Playback', initialStep = 1 }) {
+function renderSelectorTraceHtml({
+  trace,
+  receipt = null,
+  originMode = null,
+  rawTraceBinding = null,
+  title = 'Selector Kernel Proof Playback',
+  initialStep = 1,
+}) {
   const nonce = crypto.randomBytes(16).toString('base64');
   const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'`;
-  const payload = safeJsonForScript({ trace, receipt, initialStep });
+  const effectiveOrigin = originMode || (receipt ? 'saved_receipt' : 'raw_trace');
+  const payload = safeJsonForScript({ trace, receipt, originMode: effectiveOrigin, rawTraceBinding, initialStep });
   const scriptBody = playbackScriptSource();
 
   return `<!DOCTYPE html>
@@ -319,7 +327,16 @@ ${scriptBody}
 </html>`;
 }
 
-function createSelectorTracePanel({ vscode, title, trace, receipt = null, initialStep = 1, onSaveReceipt = null }) {
+function createSelectorTracePanel({
+  vscode,
+  title,
+  trace,
+  receipt = null,
+  originMode = null,
+  rawTraceBinding = null,
+  initialStep = 1,
+  onSaveReceipt = null,
+}) {
   const panel = vscode.window.createWebviewPanel(
     'mrw.selectorTrace',
     title || 'Selector Kernel Playback',
@@ -330,7 +347,7 @@ function createSelectorTracePanel({ vscode, title, trace, receipt = null, initia
       localResourceRoots: [],
     }
   );
-  panel.webview.html = renderSelectorTraceHtml({ trace, receipt, title, initialStep });
+  panel.webview.html = renderSelectorTraceHtml({ trace, receipt, originMode, rawTraceBinding, title, initialStep });
   if (typeof onSaveReceipt === 'function') {
     panel.webview.onDidReceiveMessage(async message => {
       if (message?.type === 'save_receipt' && receipt) {

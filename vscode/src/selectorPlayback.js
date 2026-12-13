@@ -48,6 +48,8 @@
     const vscodeApi = typeof win.acquireVsCodeApi === 'function' ? win.acquireVsCodeApi() : null;
     const trace = payload.trace;
     const receipt = payload.receipt || null;
+    const originMode = payload.originMode || (receipt ? 'saved_receipt' : 'raw_trace');
+    const rawTraceBinding = payload.rawTraceBinding || null;
     const milestones = computeMilestones(trace);
 
     let currentStep = Math.max(1, Math.min(trace.steps.length, payload.initialStep || 1));
@@ -330,20 +332,33 @@
       if (!manualCamera || !camera) fitCamera(Boolean(camera));
     }
 
+    function originLabel() {
+      if (originMode === 'live') return 'Live Rust verification';
+      if (originMode === 'saved_receipt') return 'Historical saved receipt (offline — no kernel run)';
+      return 'Historical imported raw trace (offline — no kernel run, no receipt)';
+    }
+
     function renderBanner(proj) {
       clearChildren(verdictBanner);
+      const isLive = originMode === 'live';
+      verdictBanner.appendChild(
+        el('span', { class: isLive ? 'pill pill-inference' : 'pill pill-minor', 'data-origin': originMode }, originLabel())
+      );
       let badgeText = `Step ${proj.step} / ${proj.totalSteps} · ${proj.activeStep.kind.replace(/_/g, ' ')}`;
       let badgeClass = 'badge badge-progress';
       if (proj.verdictReached) {
+        const prefix = isLive ? 'Live verification: ' : 'Historical recorded verdict: ';
         if (trace.verification.verdict === 'accepted') {
-          badgeText = 'Accepted after complete literal replay (concrete instance only)';
+          badgeText = `${prefix}Accepted after complete literal replay (concrete instance only)`;
           badgeClass = 'badge badge-accepted';
         } else {
-          badgeText = `Rejected (concrete instance only)${trace.verification.error ? ': ' + trace.verification.error : ''}`;
+          badgeText = `${prefix}Rejected (concrete instance only)${trace.verification.error ? ': ' + trace.verification.error : ''}`;
           badgeClass = 'badge badge-rejected';
         }
       } else if (proj.replayed) {
-        badgeText = 'Complete literal replay checked (concrete instance only)';
+        badgeText = isLive
+          ? 'Live verification: Complete literal replay checked (concrete instance only)'
+          : 'Historical recorded step: Complete literal replay checked (concrete instance only)';
         badgeClass = 'badge badge-replay';
       }
       verdictBanner.appendChild(el('span', { class: badgeClass }, badgeText));
@@ -351,7 +366,7 @@
         el(
           'span',
           { class: 'scope-note' },
-          'Scope: concrete_instance_only — replay verifies this concrete Hilbert proof only (not the open uniform PA theorem; creates no PremiseAdmission).'
+          'Scope: concrete_instance_only — replay verifies this concrete Hilbert proof only (not the open uniform PA theorem; creates no PremiseAdmission). Local hashes cannot authenticate external authorship.'
         )
       );
     }
@@ -527,6 +542,7 @@
       };
 
       const k = trace.kernel;
+      addRow('Origin', originLabel());
       addRow('Kernel', `${k.name} ${k.version} (${k.profile})`);
       addRow('Crate', k.crate);
       if (k.git_commit) addRow('Git commit', k.git_commit);
@@ -535,8 +551,15 @@
         addRow('Exit code', receipt.exit_code);
         addRow('Captured', receipt.captured_at);
         addRow('Raw trace SHA-256', shortHash(receipt.raw_trace_sha256));
+        const bindingStatus = rawTraceBinding?.status || (receipt.raw_trace_utf8 ? 'verified_exact_stdout' : 'legacy_unverifiable');
+        addRow(
+          'Stdout binding',
+          bindingStatus === 'verified_exact_stdout'
+            ? 'Verified exact captured stdout bytes (local integrity only; cannot authenticate authorship)'
+            : 'Unverifiable legacy v1 digest (original stdout bytes not embedded)'
+        );
       } else {
-        addRow('Source', 'Raw ask.apply-flat-trace JSON (offline view)');
+        addRow('Source', 'Imported raw ask.apply-flat-trace JSON (offline historical view; no receipt metadata)');
       }
 
       for (const inp of trace.inputs) {

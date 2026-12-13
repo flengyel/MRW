@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { MAX_TRACE_BYTES, parseSavedDocument } = require('./selectorTrace');
+const { MAX_TRACE_BYTES, decodeStrictUtf8, parseSavedDocument } = require('./selectorTrace');
 const { resolveKernelExecutable, inspectKernel, runApplyFlat, writeReceiptFile } = require('./selectorKernel');
 const { createSelectorTracePanel } = require('./selectorTraceView');
 
@@ -33,7 +33,8 @@ async function readBoundedUtf8File(filePath, maxBytes = MAX_TRACE_BYTES, label =
       }
       chunks.push(Buffer.from(buf.subarray(0, bytesRead)));
     }
-    return { realPath, text: Buffer.concat(chunks, total).toString('utf8') };
+    const rawBytes = Buffer.concat(chunks, total);
+    return { realPath, bytes: rawBytes, text: decodeStrictUtf8(rawBytes, label) };
   } finally {
     if (handle) await handle.close().catch(() => {});
   }
@@ -139,12 +140,14 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
     return saved;
   }
 
-  function openPlayback({ title, trace, receipt = null, initialStep = 1 }) {
+  function openPlayback({ title, trace, receipt = null, originMode = null, rawTraceBinding = null, initialStep = 1 }) {
     const panel = createSelectorTracePanel({
       vscode,
       title,
       trace,
       receipt,
+      originMode,
+      rawTraceBinding,
       initialStep,
       onSaveReceipt: receipt ? saveReceiptInteractive : null,
     });
@@ -220,11 +223,13 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
 
     const verdict = runResult.receipt.trace.verification.verdict;
     const label = verdict === 'accepted' ? 'Accepted' : 'Rejected';
-    const title = `Selector Proof Playback (${label})`;
+    const title = `Selector Proof Playback (Live · ${label})`;
     openPlayback({
       title,
       trace: runResult.receipt.trace,
       receipt: runResult.receipt,
+      originMode: 'live',
+      rawTraceBinding: runResult.rawTraceBinding || null,
       initialStep: 1,
     });
 
@@ -255,16 +260,27 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
     }
     if (!targetPath) return null;
 
-    const { realPath, text } = await readBoundedUtf8File(targetPath, MAX_TRACE_BYTES);
-    const parsed = parseSavedDocument(text);
+    const { realPath, bytes } = await readBoundedUtf8File(targetPath, MAX_TRACE_BYTES);
+    const parsed = parseSavedDocument(bytes);
     const baseName = path.basename(realPath);
+    const modeLabel = parsed.originMode === 'saved_receipt' ? 'Saved Receipt' : 'Imported Trace';
     const panel = openPlayback({
-      title: `Selector Playback · ${baseName}`,
+      title: `Selector Playback (${modeLabel}) · ${baseName}`,
       trace: parsed.trace,
       receipt: parsed.receipt,
+      originMode: parsed.originMode,
+      rawTraceBinding: parsed.rawTraceBinding,
       initialStep: 1,
     });
-    return { kind: parsed.kind, filePath: realPath, panel, trace: parsed.trace, receipt: parsed.receipt };
+    return {
+      kind: parsed.kind,
+      originMode: parsed.originMode,
+      rawTraceBinding: parsed.rawTraceBinding,
+      filePath: realPath,
+      panel,
+      trace: parsed.trace,
+      receipt: parsed.receipt,
+    };
   });
 
   return { openPlayback, saveReceiptInteractive };

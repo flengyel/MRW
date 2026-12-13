@@ -7,8 +7,11 @@ const { spawn } = require('child_process');
 const {
   MAX_INPUT_BYTES,
   MAX_TRACE_BYTES,
+  decodeStrictUtf8,
   validateKernelInfo,
+  assertKernelIdentityMatch,
   validateApplyFlatTrace,
+  inspectRawTraceBinding,
   createReceipt,
 } = require('./selectorTrace');
 
@@ -269,13 +272,14 @@ function spawnKernel(
         finish(abortReason);
         return;
       }
-      const stdout = Buffer.concat(stdoutChunks, stdoutBytes).toString('utf8');
+      const stdoutBuffer = Buffer.concat(stdoutChunks, stdoutBytes);
       const stderrText = Buffer.concat(stderrChunks, stderrBytes).toString('utf8');
       const stderr = stderrTruncated ? `${stderrText}\n[stderr truncated]` : stderrText;
       finish(null, {
         exitCode,
         exitSignal,
-        stdout,
+        stdoutBuffer,
+        stdout: stdoutBuffer.toString('utf8'),
         stderr: stderr.trim(),
         durationMs: Date.now() - started,
       });
@@ -307,9 +311,9 @@ async function inspectKernel(
   }
   let parsed;
   try {
-    parsed = JSON.parse(run.stdout);
+    parsed = JSON.parse(decodeStrictUtf8(run.stdoutBuffer, 'selector kernel identity stdout'));
   } catch (error) {
-    throw new Error(`Selector kernel identity output is not valid JSON: ${error.message}`);
+    throw new Error(`Selector kernel identity output is not valid UTF-8 JSON: ${error.message}`);
   }
   const kernelInfo = validateKernelInfo(parsed);
   return {
@@ -319,20 +323,6 @@ async function inspectKernel(
     kernelInfo,
     durationMs: run.durationMs,
   };
-}
-
-function assertKernelConsistency(kernelInfo, trace) {
-  const info = kernelInfo.kernel;
-  const tk = trace.kernel;
-  if (
-    info.name !== tk.name ||
-    info.crate !== tk.crate ||
-    info.version !== tk.version ||
-    info.profile !== tk.profile ||
-    info.git_commit !== tk.git_commit
-  ) {
-    throw new Error('Selector kernel trace metadata does not match the inspected kernel identity.');
-  }
 }
 
 async function runApplyFlat({
@@ -377,15 +367,17 @@ async function runApplyFlat({
     throw new Error(`Selector kernel terminated unexpectedly (${why})${detail}`);
   }
 
+  let stdoutText;
   let parsed;
   try {
-    parsed = JSON.parse(run.stdout);
+    stdoutText = decodeStrictUtf8(run.stdoutBuffer, 'selector kernel trace stdout');
+    parsed = JSON.parse(stdoutText);
   } catch (error) {
     const detail = run.stderr ? ` (stderr: ${run.stderr})` : '';
     throw new Error(`Selector kernel did not emit valid UTF-8 JSON trace: ${error.message}${detail}`);
   }
   const trace = validateApplyFlatTrace(parsed);
-  assertKernelConsistency(identity.kernelInfo, trace);
+  assertKernelIdentityMatch(identity.kernelInfo, trace);
 
   if (run.exitCode === 0 && trace.verification.verdict !== 'accepted') {
     throw new Error('Selector kernel exited 0 but reported a non-accepted verdict.');
@@ -433,7 +425,7 @@ async function runApplyFlat({
     kernelInfo: identity.kernelInfo,
     inputFiles: verifiedInputs,
     outputPath: outputFile ? outputFile.realPath : null,
-    rawTraceText: run.stdout,
+    rawTraceBytes: run.stdoutBuffer,
     trace,
     exitCode: run.exitCode,
     capturedAt: capturedAt || new Date().toISOString(),
@@ -441,6 +433,8 @@ async function runApplyFlat({
 
   return {
     receipt,
+    originMode: 'live',
+    rawTraceBinding: inspectRawTraceBinding(receipt),
     identity,
     stderr: run.stderr,
     durationMs: run.durationMs,

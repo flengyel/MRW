@@ -86,12 +86,13 @@ if (args[0] === 'apply-flat' && args[1] === '--trace-json') {
       step: 34,
       kind: 'verdict',
       node_id: null,
-      formula: null,
+      formula: trace.inputs[2].conclusion,
       rule: null,
       premises: [],
       detail: 'Rejected: antecedent mismatch.',
     });
     trace.common_antecedent.matched = false;
+    trace.common_antecedent.minor_merged_record_index = trace.common_antecedent.merged_record_index + 1;
     trace.result = null;
     trace.verification = {
       replay_checked: false,
@@ -102,6 +103,17 @@ if (args[0] === 'apply-flat' && args[1] === '--trace-json') {
     process.stdout.write(JSON.stringify(trace));
     process.stderr.write('invalid: antecedent mismatch\\n');
     process.exit(1);
+  }
+
+  if (mode === 'bad-trace') {
+    trace.steps[33].premises = ['line:11', 'line:25'];
+    process.stdout.write(JSON.stringify(trace));
+    process.exit(0);
+  }
+
+  if (mode === 'bad-utf8') {
+    process.stdout.write(Buffer.from([0x7b, 0xff, 0xfe, 0x7d]));
+    process.exit(0);
   }
 
   if (outPath) {
@@ -211,6 +223,18 @@ test('runApplyFlat rejects exit 2 CLI errors, concurrent input mutation, timeout
     await assert.rejects(
       () => runApplyFlat({ executable: sleepBin, majorPath, minorPath, goalPath, timeoutMs: 120 }),
       /timed out/
+    );
+
+    const badTraceBin = writeFakeKernelScript(dir, 'bad-trace');
+    await assert.rejects(
+      () => runApplyFlat({ executable: badTraceBin, majorPath, minorPath, goalPath }),
+      /Modus ponens premises/
+    );
+
+    const badUtf8Bin = writeFakeKernelScript(dir, 'bad-utf8');
+    await assert.rejects(
+      () => runApplyFlat({ executable: badUtf8Bin, majorPath, minorPath, goalPath }),
+      /not valid UTF-8/
     );
 
     const ac = new AbortController();
