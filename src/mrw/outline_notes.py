@@ -5,36 +5,16 @@ import re
 from urllib.parse import parse_qsl, urlencode, urlsplit, quote
 from uuid import uuid4
 
+from .annotation_continuations import obsidian_url
 from .local_files import read_bounded
 from .mutable_files import save_mutable
 from .outline_references import parse_reference, reference_action, matches_scope
-from .source_outlines import OutlineStore, encoded, fields, identity, revision, text
+from .outline_primitives import encoded, fields, identity, revision, text
+from .outline_view import EnrichedOutlineStore as OutlineStore
 from .workspace import strict_json
 
 SCHEMA = 'mrw.outline-note-links'
 MAX_BYTES = 512 * 1024
-
-
-def obsidian_url(value):
-    """Accept only opening a named existing note, never a writing/callback action."""
-    text(value, 'Obsidian URL', 4096)
-    if (not value.startswith('obsidian://open?') or re.search(r'[\s\x00-\x1f\x7f]', value)
-            or re.search(r'%(?![0-9a-fA-F]{2})', value)):
-        raise ValueError('Use Copy Obsidian URL for current file: obsidian://open?vault=…&file=…')
-    parsed = urlsplit(value)
-    pairs = parse_qsl(parsed.query, keep_blank_values=True, strict_parsing=True, errors='strict')
-    params = dict(pairs)
-    if (parsed.fragment or parsed.path or len(params) != len(pairs)
-            or set(params) != {'vault', 'file'} or any(not v.strip() for v in params.values())
-            or any(any(ord(c) < 32 or ord(c) == 127 for c in v) for v in params.values())):
-        raise ValueError('Only Obsidian open with exactly one vault and file is supported; no write or callback parameters')
-    file = params['file'].split('#', 1)[0]
-    if any(c in params['vault'] for c in '/\\:#?') or any(c in params['file'] for c in '#?'):
-        raise ValueError('Link a whole note using its vault name or ID; path-form vaults and heading/block selectors are unsupported')
-    if (not file or file.startswith(('/', '\\')) or '\\' in file or ':' in file
-            or any(p in ('', '.', '..') for p in file.split('/'))):
-        raise ValueError('Obsidian file must name a note relative to its vault')
-    return 'obsidian://open?' + urlencode(params, quote_via=quote)
 
 
 def note_action(request):

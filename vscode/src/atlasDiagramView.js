@@ -4,26 +4,40 @@
 // positions. Source strings enter through escaped text/attributes, never code.
 const { createHash } = require('node:crypto');
 const { NODE_WIDTH, NODE_HEIGHT } = require('./atlasDiagram');
-const finite = (value, fallback = 0) => Number.isFinite(value) ? value : fallback;
+
+const finite = (value, fallback = 0) => (Number.isFinite(value) ? value : fallback);
+
 const short = (value, length) => {
   const text = Array.from(String(value ?? ''));
   return text.length > length ? text.slice(0, length - 1).join('') + '…' : text.join('');
 };
 
 function edgePath(from, to) {
-  const ax = finite(from.x) + NODE_WIDTH / 2, ay = finite(from.y) + NODE_HEIGHT / 2;
-  const bx = finite(to.x) + NODE_WIDTH / 2, by = finite(to.y) + NODE_HEIGHT / 2;
-  if (from.id === to.id) return `M ${ax + NODE_WIDTH / 2} ${ay} C ${ax + NODE_WIDTH / 2 + 62} ${ay} ${ax + NODE_WIDTH / 2 + 62} ${ay - 80} ${ax} ${ay - NODE_HEIGHT / 2}`;
-  let sx, sy, tx, ty, curve;
+  const ax = finite(from.x) + NODE_WIDTH / 2;
+  const ay = finite(from.y) + NODE_HEIGHT / 2;
+  const bx = finite(to.x) + NODE_WIDTH / 2;
+  const by = finite(to.y) + NODE_HEIGHT / 2;
+  if (from.id === to.id) {
+    return `M ${ax + NODE_WIDTH / 2} ${ay} C ${ax + NODE_WIDTH / 2 + 62} ${ay} ${ax + NODE_WIDTH / 2 + 62} ${ay - 80} ${ax} ${ay - NODE_HEIGHT / 2}`;
+  }
+  let sx;
+  let sy;
+  let tx;
+  let ty;
+  let curve;
   if (Math.abs(by - ay) > Math.abs(bx - ax) / 2) {
     const direction = by >= ay ? 1 : -1;
-    sx = ax; sy = ay + direction * NODE_HEIGHT / 2;
-    tx = bx; ty = by - direction * NODE_HEIGHT / 2;
+    sx = ax;
+    sy = ay + (direction * NODE_HEIGHT) / 2;
+    tx = bx;
+    ty = by - (direction * NODE_HEIGHT) / 2;
     curve = `C ${sx} ${(sy + ty) / 2} ${tx} ${(sy + ty) / 2} ${tx} ${ty}`;
   } else {
     const direction = bx >= ax ? 1 : -1;
-    sx = ax + direction * NODE_WIDTH / 2; sy = ay;
-    tx = bx - direction * NODE_WIDTH / 2; ty = by;
+    sx = ax + (direction * NODE_WIDTH) / 2;
+    sy = ay;
+    tx = bx - (direction * NODE_WIDTH) / 2;
+    ty = by;
     curve = `C ${(sx + tx) / 2} ${sy} ${(sx + tx) / 2} ${ty} ${tx} ${ty}`;
   }
   return `M ${sx} ${sy} ${curve}`;
@@ -38,28 +52,126 @@ function diagramHtml(atlas, index, options, render) {
   const edges = (diagram.edges || []).filter(edge => byId.has(edge.from) && byId.has(edge.to));
   const arcs = new Map();
   for (const edge of edges) {
-    const key = JSON.stringify([edge.from,edge.to,edge.kind]);
-    if (!arcs.has(key)) arcs.set(key,{...edge,labels:[]});
+    const key = JSON.stringify([edge.from, edge.to, edge.kind]);
+    if (!arcs.has(key)) arcs.set(key, { ...edge, labels: [] });
     if (edge.label && !arcs.get(key).labels.includes(edge.label)) arcs.get(key).labels.push(edge.label);
   }
   const occurrenceButtons = edge => {
     const ids = edge.references?.length ? edge.references : edge.referenceId ? [edge.referenceId] : [];
-    return ids.map((id,index) => button(ids.length === 1 ? 'Open reference occurrence' : 'Open reference occurrence ' + (index + 1), 'openSource', {reference:id})).join('');
+    return ids
+      .map((id, idx) =>
+        button(ids.length === 1 ? 'Open reference occurrence' : 'Open reference occurrence ' + (idx + 1), 'openSource', {
+          reference: id,
+        })
+      )
+      .join('');
   };
   const boundary = Array.isArray(diagram.boundaryEdges) ? diagram.boundaryEdges : [];
   const selected = byId.get(typeof diagram.selected === 'object' ? diagram.selected?.id : diagram.selected) || nodes[0];
   const width = Math.max(NODE_WIDTH + 24, finite(diagram.width, NODE_WIDTH + 24));
   const height = Math.max(NODE_HEIGHT + 24, finite(diagram.height, NODE_HEIGHT + 24));
   const label = options.view === 'blueprint' ? 'Blueprint' : 'Proof map';
-  const layout = createHash('sha256').update(JSON.stringify([width,height,nodes.map(node=>[node.id,node.x,node.y])])).digest('hex').slice(0,16);
+  const layout = createHash('sha256')
+    .update(JSON.stringify([width, height, nodes.map(node => [node.id, node.x, node.y])]))
+    .digest('hex')
+    .slice(0, 16);
   const adjacent = selected ? edges.filter(edge => edge.from === selected.id || edge.to === selected.id) : [];
   const selectedBoundary = selected ? boundary.filter(edge => edge.from === selected.id || edge.to === selected.id) : [];
   const component = selected && index.components.get(selected.componentId);
-  const entry = selected && index.entries.get(selected.entryId || (component?.itemIds.length === 1 ? component.itemIds[0] : undefined));
+  const entry =
+    selected && index.entries.get(selected.entryId || (component?.itemIds.length === 1 ? component.itemIds[0] : undefined));
   const part = selected?.part || (entry?.statement ? 'statement' : 'entry');
   const span = part === 'proof' ? entry?.proof : part === 'statement' ? entry?.statement : entry;
   const page = Number.isSafeInteger(diagram.page) ? diagram.page : 0;
   const pages = Math.max(1, Number.isSafeInteger(diagram.pageCount) ? diagram.pageCount : 1);
+
+  const pagesHtml =
+    pages > 1
+      ? `<nav class="diagram-pages" aria-label="Diagram pages">${
+          page > 0 ? button('Previous diagram page', 'showDiagramPage', { page: page - 1 }) : ''
+        }<span>Page ${page + 1} of ${pages} · ${nodes.length} of ${escape(diagram.total)} nodes</span>${
+          page + 1 < pages ? button('Next diagram page', 'showDiagramPage', { page: page + 1 }) : ''
+        }</nav>`
+      : '';
+
+  const edgesHtml = [...arcs.values()]
+    .map(edge => {
+      const path = edgePath(byId.get(edge.from), byId.get(edge.to));
+      const selectedEdge = selected && (edge.from === selected.id || edge.to === selected.id);
+      const edgeLabel = edge.labels.join(' · ');
+      return (
+        `<g class="diagram-edge${selectedEdge ? ' is-related' : ''}" data-kind="${escape(edge.kind)}">` +
+        `<title>${escape(byId.get(edge.from).title)} → ${escape(byId.get(edge.to).title)}: ${escape(short(edgeLabel || edge.kind, 500))}</title>` +
+        `<path d="${path}" data-relation="${escape(edge.kind === 'proof-of' ? 'proof' : edge.kind)}" marker-end="url(#${edge.kind === 'citation' ? 'atlas-arrow' : 'atlas-proof-arrow'})"/>` +
+        '</g>'
+      );
+    })
+    .join('');
+
+  const nodesHtml = nodes
+    .map((node, position) => {
+      const isSelected = node.id === selected?.id;
+      const isRelated = adjacent.some(edge => edge.from === node.id || edge.to === node.id);
+      return (
+        `<button type="button" class="diagram-node diagram-position-${position}${isSelected ? ' is-selected' : ''}${isRelated ? ' is-related' : ''}"` +
+        ` id="diagram-node-${escape(node.id)}" data-type="selectNode" data-node="${escape(node.id)}"` +
+        ` data-x="${finite(node.x)}" data-y="${finite(node.y)}" aria-pressed="${isSelected}" title="${escape(node.title)}">` +
+        `<span class="diagram-kind">${escape(node.kind || 'component')}</span>` +
+        `<span class="diagram-title">${escape(short(node.title, 66))}</span></button>`
+      );
+    })
+    .join('');
+
+  const adjacentHtml = adjacent.length
+    ? `<details open><summary>Connections (${adjacent.length})</summary><ul class="diagram-connections">${adjacent
+        .map(edge => {
+          const other = byId.get(edge.from === selected.id ? edge.to : edge.from);
+          return (
+            `<li><p class="muted">${escape(edge.from === selected.id ? 'To' : 'From')} · ${escape(edge.label || edge.kind || 'reference')}</p>` +
+            `${button(other.title, 'selectNode', { node: other.id })}${occurrenceButtons(edge)}</li>`
+          );
+        })
+        .join('')}</ul></details>`
+    : '<p class="muted">No connections are shown on this page.</p>';
+
+  const boundaryHtml = selectedBoundary.length
+    ? `<details open><summary>Connections on other pages (${selectedBoundary.length})</summary><ul class="diagram-connections">${selectedBoundary
+        .map(edge => {
+          const outgoing = edge.from === selected.id;
+          const targetPage = outgoing ? edge.toPage : edge.fromPage;
+          const targetNode = outgoing ? edge.to : edge.from;
+          return (
+            `<li><p class="muted">${escape(outgoing ? 'To' : 'From')} · ${escape(edge.label || edge.kind || 'reference')}</p>` +
+            `<p>${escape(outgoing ? edge.toTitle : edge.fromTitle)}</p>` +
+            `<div class="toolbar">${button('Show diagram page ' + (targetPage + 1), 'showDiagramPage', { page: targetPage, node: targetNode })}${occurrenceButtons(edge)}</div></li>`
+          );
+        })
+        .join('')}</ul></details>`
+    : '';
+
+  const inspectorHtml = selected
+    ? `<p class="diagram-kind">${escape(selected.kind || 'component')}</p><h2>${escape(selected.title)}</h2>
+          ${entryLabel(entry)}
+          <div class="toolbar">${component ? button('Open component', 'selectComponent', { component: component.id, entry: entry?.id }) : ''}${
+            entry && span
+              ? button(
+                  part === 'proof' ? 'Open exact proof' : part === 'statement' ? 'Open exact statement' : 'Open exact passage',
+                  'openSource',
+                  { entry: entry.id, part }
+                )
+              : ''
+          }</div>
+          ${
+            span
+              ? `<details open><summary>Exact ${part === 'proof' ? 'proof passage' : part === 'statement' ? 'statement' : 'source passage'}</summary>${exactPreview(atlas.source.text, span, atlas.source.language, undefined, index.tex)}</details>`
+              : '<p class="muted">Open the component to inspect its individual source passages.</p>'
+          }
+          ${component ? `<details><summary>Component description</summary>${description(atlas, index, component, true)}</details>` : ''}
+          ${adjacentHtml}
+          ${boundaryHtml}
+          ${entry ? referenceList(index.outgoing.get(entry.id), index) : ''}`
+    : '<p>Select a node to inspect its exact source and connections.</p>';
+
   return `<section class="atlas-diagram" id="atlas-diagram" tabindex="-1" aria-label="${label}" data-diagram data-view="${escape(options.view)}" data-width="${width}" data-height="${height}" data-page="${page}" data-layout="${layout}"${diagram.minimumScale ? ` data-readable="${finite(diagram.minimumScale)}"` : ''}>
     <div class="diagram-topbar">
       <p class="muted">${options.view === 'blueprint' ? 'Source relationships · Lean dependencies not available' : 'Components and their explicit references'}. Arrows do not certify an inference.</p>
@@ -70,39 +182,21 @@ function diagramHtml(atlas, index, options, render) {
         <span data-diagram-scale aria-live="polite">100%</span>
       </div>
     </div>
-    ${pages > 1 ? `<nav class="diagram-pages" aria-label="Diagram pages">${page > 0 ? button('Previous diagram page', 'showDiagramPage', { page: page - 1 }) : ''}<span>Page ${page + 1} of ${pages} · ${nodes.length} of ${escape(diagram.total)} nodes</span>${page + 1 < pages ? button('Next diagram page', 'showDiagramPage', { page: page + 1 }) : ''}</nav>` : ''}
+    ${pagesHtml}
     <p class="diagram-legend muted"><span>Cited passage → citing passage</span>${options.view === 'blueprint' ? '<span class="proof">Proof passage → statement</span>' : ''}</p>
     <div class="diagram-layout">
       <div class="diagram-viewport" data-diagram-viewport tabindex="0" aria-label="${label}. Drag empty space to pan. Use Ctrl+wheel or plus and minus to zoom, zero to fit. Tab reaches nodes; arrow keys move among them.">
         <div class="diagram-layer" data-diagram-layer>
           <svg class="diagram-edges" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true">
             <defs><marker id="atlas-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 9 4.5 L 0 9 z"/></marker><marker id="atlas-proof-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 9 4.5 L 0 9 z"/></marker></defs>
-            ${[...arcs.values()].map(edge => {
-              const path = edgePath(byId.get(edge.from), byId.get(edge.to));
-              const selectedEdge = selected && (edge.from === selected.id || edge.to === selected.id);
-              const label = edge.labels.join(' · ');
-              return `<g class="diagram-edge${selectedEdge ? ' is-related' : ''}" data-kind="${escape(edge.kind)}"><title>${escape(byId.get(edge.from).title)} → ${escape(byId.get(edge.to).title)}: ${escape(short(label || edge.kind, 500))}</title><path d="${path}" data-relation="${escape(edge.kind === 'proof-of' ? 'proof' : edge.kind)}" marker-end="url(#${edge.kind === 'citation' ? 'atlas-arrow' : 'atlas-proof-arrow'})"/></g>`;
-            }).join('')}
+            ${edgesHtml}
           </svg>
-          ${nodes.map((node, position) => `<button type="button" class="diagram-node diagram-position-${position}${node.id === selected?.id ? ' is-selected' : ''}${adjacent.some(edge => edge.from === node.id || edge.to === node.id) ? ' is-related' : ''}" id="diagram-node-${escape(node.id)}" data-type="selectNode" data-node="${escape(node.id)}" data-x="${finite(node.x)}" data-y="${finite(node.y)}" aria-pressed="${node.id === selected?.id}" title="${escape(node.title)}"><span class="diagram-kind">${escape(node.kind || 'component')}</span><span class="diagram-title">${escape(short(node.title, 66))}</span></button>`).join('')}
+          ${nodesHtml}
         </div>
         ${nodes.length ? '' : '<p class="diagram-empty">No components are available for this diagram. The Reading list retains the extracted passages.</p>'}
       </div>
       <aside class="diagram-inspector" aria-label="Selected diagram node">
-        ${selected ? `<p class="diagram-kind">${escape(selected.kind || 'component')}</p><h2>${escape(selected.title)}</h2>
-          ${entryLabel(entry)}
-          <div class="toolbar">${component ? button('Open component', 'selectComponent', { component: component.id, entry:entry?.id }) : ''}${entry && span ? button(part === 'proof' ? 'Open exact proof' : part === 'statement' ? 'Open exact statement' : 'Open exact passage', 'openSource', { entry: entry.id, part }) : ''}</div>
-          ${span ? `<details open><summary>Exact ${part === 'proof' ? 'proof passage' : part === 'statement' ? 'statement' : 'source passage'}</summary>${exactPreview(atlas.source.text, span, atlas.source.language, undefined, index.tex)}</details>` : '<p class="muted">Open the component to inspect its individual source passages.</p>'}
-          ${component ? `<details><summary>Component description</summary>${description(atlas, index, component, true)}</details>` : ''}
-          ${adjacent.length ? `<details open><summary>Connections (${adjacent.length})</summary><ul class="diagram-connections">${adjacent.map(edge => {
-            const other = byId.get(edge.from === selected.id ? edge.to : edge.from);
-            return `<li><p class="muted">${escape(edge.from === selected.id ? 'To' : 'From')} · ${escape(edge.label || edge.kind || 'reference')}</p>${button(other.title, 'selectNode', { node: other.id })}${occurrenceButtons(edge)}</li>`;
-          }).join('')}</ul></details>` : '<p class="muted">No connections are shown on this page.</p>'}
-          ${selectedBoundary.length ? `<details open><summary>Connections on other pages (${selectedBoundary.length})</summary><ul class="diagram-connections">${selectedBoundary.map(edge => {
-            const outgoing = edge.from === selected.id;
-            return `<li><p class="muted">${escape(outgoing ? 'To' : 'From')} · ${escape(edge.label || edge.kind || 'reference')}</p><p>${escape(outgoing ? edge.toTitle : edge.fromTitle)}</p><div class="toolbar">${button('Show diagram page ' + ((outgoing ? edge.toPage : edge.fromPage) + 1), 'showDiagramPage', {page:outgoing ? edge.toPage : edge.fromPage,node:outgoing ? edge.to : edge.from})}${occurrenceButtons(edge)}</div></li>`;
-          }).join('')}</ul></details>` : ''}
-          ${entry ? referenceList(index.outgoing.get(entry.id), index) : ''}` : '<p>Select a node to inspect its exact source and connections.</p>'}
+        ${inspectorHtml}
       </aside>
     </div>
     <p class="diagram-help muted">Drag the background to pan · Ctrl+wheel or + / − to zoom · 0 fits · arrow keys move between focused nodes. The Reading list provides the source links.</p>
@@ -157,7 +251,11 @@ const diagramStyles = `
     .atlas-diagram[data-readable] .diagram-layout { grid-template-columns: 1fr; }
     .atlas-diagram[data-readable] .diagram-inspector { border-left: 0; border-top: 1px solid var(--vscode-panel-border); }
   }
-  @media (max-width: 56rem) { .diagram-layout { grid-template-columns: 1fr; } .diagram-viewport { height: 27rem; min-height: 24rem; } .diagram-inspector { border-left: 0; border-top: 1px solid var(--vscode-panel-border); max-height: 28rem; } }
+  @media (max-width: 56rem) {
+    .diagram-layout { grid-template-columns: 1fr; }
+    .diagram-viewport { height: 27rem; min-height: 24rem; }
+    .diagram-inspector { border-left: 0; border-top: 1px solid var(--vscode-panel-border); max-height: 28rem; }
+  }
 `;
 
 // One fixed controller; diagram state is scoped by the view and captured source.
@@ -180,14 +278,15 @@ const diagramScript = String.raw`
         const size = width + ':' + height;
         if (size === sentLayoutSize) return;
         sentLayoutSize = size;
-        api.postMessage({type:'fitDiagramLayout',view:diagramRoot.dataset.view,width,height,focus:document.activeElement?.id});
+        api.postMessage({ type: 'fitDiagramLayout', view: diagramRoot.dataset.view, width, height, focus: document.activeElement?.id });
       };
       if (layoutQueued) return;
       layoutQueued = true;
-      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(send); else send();
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(send);
+      else send();
     };
     const saveViewport = () => {
-      viewports[stateKey] = {scale, x, y, mode};
+      viewports[stateKey] = { scale, x, y, mode };
       for (const key of Object.keys(viewports).slice(0, -12)) delete viewports[key];
       api.setState({...api.getState(), viewports});
     };
@@ -204,67 +303,108 @@ const diagramScript = String.raw`
       mode = 'fit';
       x = Math.max(0, (viewport.clientWidth - width * scale) / 2);
       y = Math.max(0, (viewport.clientHeight - height * scale) / 2);
-      paint(); saveViewport(); notifyFitLayout();
+      paint();
+      saveViewport();
+      notifyFitLayout();
     };
     const zoom = (factor, px = viewport.clientWidth / 2, py = viewport.clientHeight / 2) => {
       const next = Math.min(2.5, Math.max(.01, scale * factor));
-      x = px - (px - x) * next / scale; y = py - (py - y) * next / scale; scale = next;
+      x = px - (px - x) * next / scale;
+      y = py - (py - y) * next / scale;
+      scale = next;
       mode = 'manual';
-      paint(); saveViewport();
+      paint();
+      saveViewport();
     };
     const reveal = node => {
       const left = Number(node.dataset.x), top = Number(node.dataset.y);
-      if (x + left * scale < 5 || x + (left + 188) * scale > viewport.clientWidth - 5 || y + top * scale < 5 || y + (top + 66) * scale > viewport.clientHeight - 5) {
-        x = viewport.clientWidth / 2 - (left + 94) * scale; y = viewport.clientHeight / 2 - (top + 33) * scale; mode = 'manual'; paint(); saveViewport();
+      if (
+        x + left * scale < 5 ||
+        x + (left + 188) * scale > viewport.clientWidth - 5 ||
+        y + top * scale < 5 ||
+        y + (top + 66) * scale > viewport.clientHeight - 5
+      ) {
+        x = viewport.clientWidth / 2 - (left + 94) * scale;
+        y = viewport.clientHeight / 2 - (top + 33) * scale;
+        mode = 'manual';
+        paint();
+        saveViewport();
       }
     };
     const saved = viewports[stateKey];
     // Older cameras do not distinguish the clipped automatic 80% framing from
     // user movement. Refit those once; keep explicitly adjusted new cameras.
-    if (saved?.mode === 'manual' && [saved.scale,saved.x,saved.y].every(Number.isFinite) && saved.scale > 0 && saved.scale <= 2.5) {
-      ({scale,x,y,mode} = saved); paint();
+    if (saved?.mode === 'manual' && [saved.scale, saved.x, saved.y].every(Number.isFinite) && saved.scale > 0 && saved.scale <= 2.5) {
+      ({ scale, x, y, mode } = saved);
+      paint();
     } else fit();
     if (typeof ResizeObserver === 'function') {
       new ResizeObserver(() => { if (mode === 'fit' && !drag) fit(); }).observe(viewport);
     }
     diagramRoot.querySelectorAll('[data-diagram-action]').forEach(control => control.addEventListener('click', () => {
-      if (control.dataset.diagramAction === 'fit') fit(); else zoom(control.dataset.diagramAction === 'in' ? 1.25 : .8);
+      if (control.dataset.diagramAction === 'fit') fit();
+      else zoom(control.dataset.diagramAction === 'in' ? 1.25 : .8);
     }));
     viewport.addEventListener('wheel', event => {
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
-      const rect = viewport.getBoundingClientRect(); zoom(event.deltaY < 0 ? 1.12 : 1 / 1.12, event.clientX - rect.left, event.clientY - rect.top);
-    }, {passive:false});
+      const rect = viewport.getBoundingClientRect();
+      zoom(event.deltaY < 0 ? 1.12 : 1 / 1.12, event.clientX - rect.left, event.clientY - rect.top);
+    }, { passive: false });
     viewport.addEventListener('pointerdown', event => {
       if (event.button !== 0 || event.target.closest('button')) return;
-      drag = {clientX:event.clientX,clientY:event.clientY,x,y}; viewport.setPointerCapture(event.pointerId);
+      drag = { clientX: event.clientX, clientY: event.clientY, x, y };
+      viewport.setPointerCapture(event.pointerId);
     });
     viewport.addEventListener('pointermove', event => {
       if (!drag) return;
       const nextX = drag.x + event.clientX - drag.clientX, nextY = drag.y + event.clientY - drag.clientY;
       if (nextX === x && nextY === y) return;
-      x = nextX; y = nextY; mode = 'manual'; paint();
+      x = nextX;
+      y = nextY;
+      mode = 'manual';
+      paint();
     });
-    const release = () => {if (drag) {drag = undefined; if (mode === 'fit') fit(); else saveViewport();}};
-    viewport.addEventListener('pointerup', release); viewport.addEventListener('pointercancel', release);
-    viewport.addEventListener('focusin', event => {const node = event.target.closest('.diagram-node'); if (node) reveal(node);});
-    viewport.addEventListener('keydown', event => {
-      if (event.key === '+' || event.key === '=') {event.preventDefault(); zoom(1.25); return;}
-      if (event.key === '-') {event.preventDefault(); zoom(.8); return;}
-      if (event.key === '0') {event.preventDefault(); fit(); return;}
+    const release = () => {
+      if (drag) {
+        drag = undefined;
+        if (mode === 'fit') fit();
+        else saveViewport();
+      }
+    };
+    viewport.addEventListener('pointerup', release);
+    viewport.addEventListener('pointercancel', release);
+    viewport.addEventListener('focusin', event => {
       const node = event.target.closest('.diagram-node');
-      if (!node || !['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key)) return;
+      if (node) reveal(node);
+    });
+    viewport.addEventListener('keydown', event => {
+      if (event.key === '+' || event.key === '=') { event.preventDefault(); zoom(1.25); return; }
+      if (event.key === '-') { event.preventDefault(); zoom(.8); return; }
+      if (event.key === '0') { event.preventDefault(); fit(); return; }
+      const node = event.target.closest('.diagram-node');
+      if (!node || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
       const nodes = [...viewport.querySelectorAll('.diagram-node')];
       let next;
-      if (event.key === 'Home' || event.key === 'End') next = event.key === 'Home' ? nodes[0] : nodes[nodes.length - 1];
-      else {
+      if (event.key === 'Home' || event.key === 'End') {
+        next = event.key === 'Home' ? nodes[0] : nodes[nodes.length - 1];
+      } else {
         const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
         const positive = event.key === 'ArrowRight' || event.key === 'ArrowDown';
-        const coordinate = horizontal ? 'x' : 'y', other = horizontal ? 'y' : 'x';
-        next = nodes.filter(candidate => candidate !== node && (Number(candidate.dataset[coordinate]) - Number(node.dataset[coordinate])) * (positive ? 1 : -1) > 0)
-          .sort((a,b) => Math.abs(Number(a.dataset[coordinate]) - Number(node.dataset[coordinate])) + Math.abs(Number(a.dataset[other]) - Number(node.dataset[other])) * 2 - Math.abs(Number(b.dataset[coordinate]) - Number(node.dataset[coordinate])) - Math.abs(Number(b.dataset[other]) - Number(node.dataset[other])) * 2)[0];
+        const coordinate = horizontal ? 'x' : 'y';
+        const other = horizontal ? 'y' : 'x';
+        const score = candidate =>
+          Math.abs(Number(candidate.dataset[coordinate]) - Number(node.dataset[coordinate])) +
+          Math.abs(Number(candidate.dataset[other]) - Number(node.dataset[other])) * 2;
+        next = nodes
+          .filter(candidate => candidate !== node && (Number(candidate.dataset[coordinate]) - Number(node.dataset[coordinate])) * (positive ? 1 : -1) > 0)
+          .sort((a, b) => score(a) - score(b))[0];
       }
-      if (next) {event.preventDefault(); next.focus(); reveal(next);}
+      if (next) {
+        event.preventDefault();
+        next.focus();
+        reveal(next);
+      }
     });
     // A source Return can target a node outside the former viewport.
     const target = document.getElementById(document.body.dataset.focus);
@@ -274,8 +414,12 @@ const diagramScript = String.raw`
 
 function diagramPositionStyles(diagram) {
   if (!diagram) return '';
-  return `.diagram-layer { width: ${Math.max(NODE_WIDTH + 24, finite(diagram.width, NODE_WIDTH + 24))}px; height: ${Math.max(NODE_HEIGHT + 24, finite(diagram.height, NODE_HEIGHT + 24))}px; }` +
-    (diagram.nodes || []).map((node, index) => `.diagram-position-${index} { left: ${finite(node.x)}px; top: ${finite(node.y)}px; }`).join('\n');
+  return (
+    `.diagram-layer { width: ${Math.max(NODE_WIDTH + 24, finite(diagram.width, NODE_WIDTH + 24))}px; height: ${Math.max(NODE_HEIGHT + 24, finite(diagram.height, NODE_HEIGHT + 24))}px; }` +
+    (diagram.nodes || [])
+      .map((node, index) => `.diagram-position-${index} { left: ${finite(node.x)}px; top: ${finite(node.y)}px; }`)
+      .join('\n')
+  );
 }
 
 module.exports = { diagramHtml, diagramStyles, diagramScript, diagramPositionStyles, edgePath };

@@ -3,9 +3,9 @@ from hashlib import sha256
 import re
 from urllib.parse import urljoin, urlsplit
 
-from .kerodon_import import Page, compact_paragraphs, plain
+from .kerodon_core import Page, compact_paragraphs, plain
 from .source_api import source_span
-from .source_plugins import CLOWDER_ALIAS, CLOWDER_ORIGIN, page_url, resource_limit
+from .source_specs import CLOWDER_ALIAS, CLOWDER_ORIGIN, page_url, resource_limit
 from .source_rendering import safe_tree, validate_xml
 from .stacks_tex import display_tokens, find_unescaped
 

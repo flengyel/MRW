@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from mrw import correspondence_records as records
+from mrw import correspondence_schema
 
 
 def v02363_decision(aspects, facts):
@@ -153,7 +154,7 @@ class CorrespondenceTests(unittest.TestCase):
 
     def test_v02363_reviews_and_reports_reopen_with_effective_verdicts(self):
         facts = dict(self.facts, axiom_dependencies=['sorryAx'])
-        with patch.object(records, 'decision', side_effect=v02363_decision):
+        with patch.object(correspondence_schema, 'decision', side_effect=v02363_decision):
             weaker = self.save(facts=facts, aspects=self.aspects(hypotheses='lean_assumes_more'))
             stronger = self.save(facts=dict(facts, module='Formal.Expansion'),
                                  aspects=self.aspects(conclusion='lean_stronger'))
@@ -337,7 +338,7 @@ class CorrespondenceTests(unittest.TestCase):
                              aspects=self.aspects(), reviewer='First')
             # Create bound managed storage under the released decision rule,
             # then restart and adopt it using the fixed validator.
-            with patch.object(records, 'decision', side_effect=v02363_decision):
+            with patch.object(correspondence_schema, 'decision', side_effect=v02363_decision):
                 legacy = managed('save', source=self.source, facts=dict(self.facts, axiom_dependencies=['sorryAx']),
                                  aspects=self.aspects(conclusion='lean_stronger'), reviewer='Second')
                 snapshot = managed('report_save', scope=self.scope)

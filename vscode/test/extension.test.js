@@ -187,6 +187,7 @@ async function harness(root, state = new Map(), options = {}) {
     if (name === './proofGraph') return require('../src/proofGraph');
     if (name === './artifactStorage') return require('../src/artifactStorage');
     if (name === './bridge') return { runBridge: async (...args) => { requests.push(args[2]); return service(...args); } };
+    if (name.startsWith('./') || name.startsWith('../')) return require(path.resolve(extension, 'src', name));
     return require(name);
   };
   vm.runInThisContext(`(function(require,module){${source}\n})`)(requires, module);

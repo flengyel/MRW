@@ -146,7 +146,7 @@ def verify(archive, repository: Path | None = None):
              'extension/python/bridge.py': extension / 'python/bridge.py'}
     js_files = _tracked_files(repository, 'vscode/src')
     if js_files is None:
-        js_files = sorted((extension / 'src').glob('*.js'))
+        js_files = sorted(p for p in (extension / 'src').rglob('*.js') if p.is_file())
     for path in js_files:
         if path.suffix == '.js':
             exact['extension/' + str(path.relative_to(extension))] = path

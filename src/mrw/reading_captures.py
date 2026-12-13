@@ -2,14 +2,14 @@
 from hashlib import sha256
 from uuid import NAMESPACE_URL, uuid5
 
-from .outline_references import pinned_reference
-from .source import SourceDocument
-from .source_outlines import (
-    BIBLIOGRAPHY, MAX_REGION, MAX_SOURCE, OutlineStore, SCHEMA, directory, encoded,
-    fields, now, ordinary_source, select_span, span_text, text, validate_state,
+from .outline_primitives import (
+    BIBLIOGRAPHY, MAX_WORK, SCHEMA, directory, encoded, fields, now, text, validate_state,
 )
+from .outline_references import pinned_reference
+from .outline_view import EnrichedOutlineStore as OutlineStore
+from .source import SourceDocument
+from .source_spans import MAX_REGION, MAX_SOURCE, ordinary_source, select_span, span_text
 
-MAX_WORK = 16 * 1024 * 1024
 MAX_PASSAGES = 48
 
 

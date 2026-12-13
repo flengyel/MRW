@@ -2,14 +2,13 @@
 from hashlib import sha256
 import re
 from urllib.parse import unquote, urljoin
-from .kerodon_import import Page, plain, compact_paragraphs
+from .kerodon_core import Page, plain, compact_paragraphs
 from .source_rendering import safe_tree
-from .source_plugins import normalize
+from .source_specs import normalize, page_url
 from .source_api import source_span
 
 
 def verify_revision(raw,item,spec):
-    from .source_plugins import page_url
     from urllib.parse import urlsplit
     page=Page(raw.decode('utf-8'))
     expected=urlsplit(page_url(spec,item['itemId'],item['revision'])).path+'/cite'

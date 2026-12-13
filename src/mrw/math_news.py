@@ -5,7 +5,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 from xml.etree import ElementTree as ET
 
 from .reading_catalog import ReadingCatalog, digest
-from .source_outlines import fields, revision, text
+from .outline_primitives import fields, revision, text
 from .source_plugins import Acquisition
 
 LIMIT = 1024 * 1024

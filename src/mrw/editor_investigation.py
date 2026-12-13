@@ -156,7 +156,7 @@ def terminal_fingerprint(terminal):
 
 
 def prepare_editor_continuation(value):
-    from .editor_assistance import decode_context
+    from .assistance_actions import decode_context
     exact_fields(value, {'project_root', 'store', 'state_revision', 'parent', 'passage_numbers',
         'contexts', 'question', 'correction', 'last_conclusion', 'unresolved_issue',
         'model', 'output', 'exchange_id'}, 'continuation draft')

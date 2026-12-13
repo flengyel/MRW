@@ -15,7 +15,14 @@ import threading
 
 from .local_files import read_bounded
 from .mutable_files import private_directory, file_lock, sync_directory
-from .documentary_warrant import _read_limited, _terminate_checker, _rename_no_replace
+from ._process_runtime import (
+    read_limited as _read_limited,
+    rename_no_replace as _rename_no_replace,
+    terminate_process_group as _terminate_checker,
+)
+from .route_engine import DEFAULT_ADAPTER, EngineDescriptor, RouteEnginePort, adapter_for, register_adapter
+from .route_schema import digest, encode, exact_keys, text, validate_output
+from .workspace import strict_json
 
 REGISTRY = 'route_runtime.json'
 
@@ -160,13 +167,11 @@ def setup(assets, cache):
 
 
 def check(cache, request):
-    from .route_records import encode,validate_output,digest
     exe=verify(cache)
     env={'PATH':'/usr/bin:/bin','LANG':'C.UTF-8','LC_ALL':'C.UTF-8','NO_COLOR':'1'}
     out,err=process([str(exe)],cwd=exe.parent,env=env,data=encode(request),timeout=30)
     verify(cache)
     if err!=b'': raise ValueError('Recorded checker diagnostics are not empty')
-    from .workspace import strict_json
     response=validate_output(strict_json(out),request)
     verification=dict(method='Lean bounded route search / checkCertificate',engine=registry()['current'],
         engine_fingerprint=fingerprint(current_engine()),input_sha256=digest(encode(request)),
@@ -176,7 +181,6 @@ def check(cache, request):
 
 
 def verify_record_identity(verification, request, response):
-    from .route_records import encode,digest,exact_keys,text
     exact_keys(verification,{'method','engine','engine_fingerprint','input_sha256','output_sha256','checked_at','outcome','stderr'},'route verification')
     engine=registry()['engines'].get(verification['engine'])
     if engine is None or verification['engine_fingerprint']!=fingerprint(engine): raise ValueError('Unknown retained checker identity; keep this record and use a version of MRW that supports this checker')
@@ -185,3 +189,51 @@ def verify_record_identity(verification, request, response):
         raise ValueError('Retained input/output differs from its verification')
     text(verification['checked_at'])
     if verification['stderr']!='': raise ValueError('Recorded checker diagnostics are not empty')
+
+
+class LeanRouteSearchAdapter:
+    """Default RouteEnginePort adapter wrapping MRW's pinned Lean J0 route_search binary."""
+
+    def __init__(self, engine_id: str, engine_entry: dict[str, object], engine_fingerprint: str):
+        profiles = engine_entry.get("supported_profiles") or ("mrw-j0-routes-v1",)
+        self.descriptor = EngineDescriptor(
+            engine_id=engine_id,
+            adapter=str(engine_entry.get("adapter", DEFAULT_ADAPTER)),
+            fingerprint=engine_fingerprint,
+            supported_profiles=frozenset(profiles),
+        )
+
+    def setup(self, assets, cache):
+        return setup(assets, cache)
+
+    def verify_installation(self, cache):
+        return verify(cache)
+
+    def execute(self, cache, request):
+        return check(cache, request)
+
+    def verify_retained_record(self, verification, request, response):
+        verify_record_identity(verification, request, response)
+
+
+register_adapter(DEFAULT_ADAPTER, LeanRouteSearchAdapter)
+
+
+def current_adapter() -> RouteEnginePort:
+    known = registry()
+    engine_id = known["current"]
+    entry = known["engines"][engine_id]
+    return adapter_for(engine_id, entry, fingerprint(entry))
+
+
+def adapter_for_verification(verification: dict[str, object]) -> RouteEnginePort:
+    if not isinstance(verification, dict) or not isinstance(verification.get("engine"), str):
+        raise ValueError("Invalid route verification fields")
+    known = registry()
+    engine_id = verification["engine"]
+    entry = known["engines"].get(engine_id)
+    if entry is None:
+        raise ValueError(
+            "Unknown retained checker identity; keep this record and use a version of MRW that supports this checker"
+        )
+    return adapter_for(engine_id, entry, fingerprint(entry))

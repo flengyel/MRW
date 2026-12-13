@@ -364,7 +364,7 @@ $$\xymatrix{ \mathcal{A} \rtwocell^F_G{t} & \mathcal{B} }$$
             with self.assertRaisesRegex(ValueError, 'unavailable'):
                 self.call('outline_stacks_prepare', input='08ZD')
         prepared = self.prepare()
-        with patch('mrw.source_outlines.save_mutable', side_effect=OSError('disk full')):
+        with patch('mrw.outline_store.save_mutable', side_effect=OSError('disk full')):
             result = self.import_section(prepared)
         self.assertTrue(result['blocked'])
         self.assertEqual(len(self.call('outline_list')['outlines']), 1)

@@ -3,7 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { digest, sourceSnapshot, httpsViewer } = require('./navigation');
 const { capture } = require('./assistance');
-const { outlineHtml } = require('./outlines');
+const { outlineHtml } = require('./outlineHtml');
 
 const MAX_GRAPH = 512 * 1024;
 const within = (root, file) => { const relative = path.relative(root, file); return relative && !relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative); };

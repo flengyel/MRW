@@ -2,7 +2,11 @@
 from hashlib import sha256
 import re
 
-from .source_outlines import OutlineStore, host_point, item_by_id, passage_title, span_text
+from .outline_primitives import identity, item_by_id
+from .outline_view import EnrichedOutlineStore as OutlineStore
+from .source_snapshot import published_identity as _read_published_identity
+from .source_spans import host_point, passage_title, span_text
+from .source_specs import parse_qualified
 
 HEX = r'[a-f0-9]{64}'
 UUID = r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}'
@@ -15,8 +19,7 @@ QUALIFIED = re.compile(r'mrw-outline:v2/([a-z][a-z0-9-]{0,63}:[^/\s]{1,3072})/(.
 
 
 def published_identity(store, region=None, span=None):
-    from .source_records import published_identity as read_identity
-    return read_identity(store,region,span)
+    return _read_published_identity(store, region, span)
 
 
 def parse_reference(value):
@@ -34,7 +37,6 @@ def parse_reference(value):
         span = dict(source_revision=source, start_line=sl, start_col=sc, end_line=el, end_col=ec)
     result = dict(scope=scope, outline=outline, source=source, region=region, span=span)
     if qualified:
-        from .source_plugins import parse_qualified
         parse_qualified(qualified[1])
         result['qualified_id'] = qualified[1]
     return result
@@ -83,7 +85,6 @@ def pinned_reference(store, source, region=None, span=None):
     prefix = 'mrw-outline:v2/' + published if published else 'mrw-outline:v1'
     uri = f'{prefix}/{scope(store)}/{store.id}/{source.revision}'
     if region is not None:
-        from .source_outlines import identity
         identity(region)
         span_text(source, span)
         uri += f"/{region}/{span['start_line']}.{span['start_col']}-{span['end_line']}.{span['end_col']}"

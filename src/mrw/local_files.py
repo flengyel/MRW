@@ -17,3 +17,12 @@ def read_bounded(path: Path, limit: int, description: str) -> bytes:
     if len(raw) > limit:
         raise ValueError(f"{description} exceeds the {limit}-byte limit")
     return raw
+
+
+def local_absolute_path(value) -> Path:
+    if not isinstance(value, str) or not value or '\0' in value:
+        raise ValueError('An absolute local path is required')
+    path = Path(value)
+    if not path.is_absolute():
+        raise ValueError('An absolute local path is required')
+    return path

@@ -32,7 +32,7 @@ def _add_cleanup_note(primary: BaseException, message: str) -> None:
 
 
 def persist_private_new(destination: Path, raw: bytes, *, error_type=PrivatePersistenceError):
-    from .artifact_context import publication_guard
+    from .publication_guard import publication_guard
     with publication_guard(destination):
         return _persist_private_new(destination, raw, error_type=error_type)
 

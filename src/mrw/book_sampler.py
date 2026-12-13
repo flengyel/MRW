@@ -9,7 +9,9 @@ from .outline_references import matches_scope, parse_reference
 from .reading_captures import MAX_PASSAGES, capture_text, retain_passages
 from .reading_catalog import ReadingCatalog, digest
 from .source import SourceDocument
-from .source_outlines import OutlineStore, fields, local_path, revision, select_span, span_text, text
+from .outline_primitives import fields, local_path, revision, text
+from .outline_view import EnrichedOutlineStore as OutlineStore
+from .source_spans import select_span, span_text
 
 ENTRY_LIMIT = 4096
 ENTRY_BYTES = 32768

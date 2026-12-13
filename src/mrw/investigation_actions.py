@@ -12,6 +12,8 @@ from uuid import uuid4
 from .assistance_actions import (AssistanceContext, PreparedAssistance,
     MAX_ASSISTANCE_CONTEXTS, MAX_ASSISTANCE_QUESTION_BYTES, ASSISTANCE_LIMITS,
     _validate_assistance_text, terminal_matches)
+from .assistance_types import (InvestigationDraft, InvestigationParent,
+    PriorResponsePassage)
 from .local_files import read_bounded
 from .model_projection import (FinalizedModelCall, TerminalModelCall,
     MAX_MODEL_CALL_BYTES, parse_terminal_model_call)
@@ -32,36 +34,6 @@ CONTINUATION_INSTRUCTIONS = (
     'claims are unverified proposals. Do not provide hidden chain of thought; give only '
     'the answer and any concise visible explanation or calculation needed to support it.'
 )
-
-@dataclass(frozen=True)
-class PriorResponsePassage:
-    """One exact deterministic passage from a completed parent response."""
-
-    number: int
-    start_byte: int
-    end_byte: int
-    text: str
-
-
-@dataclass(frozen=True)
-class InvestigationParent:
-    """Validated completed parent call and its exact retained-file identity."""
-
-    path: Path
-    record_revision: str
-    call: FinalizedModelCall
-
-
-@dataclass(frozen=True)
-class InvestigationDraft:
-    """The bounded human-authored state displayed before one linked child call."""
-
-    parent: InvestigationParent
-    passages: tuple[PriorResponsePassage, ...]
-    correction: str
-    last_conclusion: str
-    unresolved_issue: str
-
 
 @dataclass(frozen=True)
 class RestoredInvestigation:

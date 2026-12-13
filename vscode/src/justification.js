@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
-const {digest,matchesTextPosition,sourceSnapshot}=require('./navigation'),{outlineHtml}=require('./outlines');
+const {digest,matchesTextPosition,sourceSnapshot}=require('./navigation'),{outlineHtml}=require('./outlineHtml');
 const locations=require('./workspacePaths');
 const materialTools=require('./groundsMaterial');
 const {hostStoragePath}=require('./hostStorage');

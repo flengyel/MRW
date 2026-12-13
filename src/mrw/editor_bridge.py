@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import sys
 
+from .local_files import local_absolute_path as _path
 from .editor_assistance import assistance_action
 from .editor_investigation import editor_investigation_action
 from .source_outlines import outline_action
@@ -23,15 +24,6 @@ from .workspace import strict_json
 PROTOCOL = 1
 MAX_REQUEST_BYTES = 4 * 1024 * 1024
 MAX_REPLY_BYTES = 64 * 1024 * 1024
-
-
-def _path(value):
-    if not isinstance(value, str) or not value or '\0' in value:
-        raise ValueError('An absolute local path is required')
-    path = Path(value)
-    if not path.is_absolute():
-        raise ValueError('An absolute local path is required')
-    return path
 
 
 def _revision(value):

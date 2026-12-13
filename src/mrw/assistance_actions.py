@@ -3,20 +3,20 @@
 No editor buffers, recovery, or automatic provider activity.
 """
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import fields
 from hashlib import sha256
 import os
 from pathlib import Path
+import re
 from uuid import uuid4
-from typing import TYPE_CHECKING
+from .assistance_types import (AssistanceContext, AssistanceTransmission,
+                               InvestigationDraft, InvestigationParent,
+                               PreparedAssistance)
 from .local_files import read_bounded
 from .model_projection import MAX_MODEL_CALL_BYTES, parse_terminal_model_call
 from .openai_response import (ADAPTER_VERSION, PROVIDER, PreparedOperation,
                               prepare_operation, render_preview, request_assistance)
-from .workspace import WorkspaceError
-
-if TYPE_CHECKING:
-    from .investigation_actions import InvestigationParent, InvestigationDraft
+from .workspace import WorkspaceError, selection_span
 
 MAX_ASSISTANCE_CONTEXTS = 8
 MAX_ASSISTANCE_QUESTION_BYTES = 16 * 1024
@@ -36,46 +36,24 @@ ASSISTANCE_LIMITS = {
 }
 
 
-@dataclass(frozen=True)
-class AssistanceContext:
-    """One exact visible ordinary-text selection frozen for user inspection."""
-
-    buffer_id: str
-    source_identity: str
-    source_path: str | None
-    source_revision: str
-    saved_revision: str | None
-    start: str
-    end: str
-    text: str
-    state: str
-
-    @property
-    def reference_id(self) -> str:
-        return f'{self.source_identity}#scalar-{self.start}-{self.end}'
-
-
-@dataclass(frozen=True)
-class PreparedAssistance:
-    """Immutable snapshot displayed before the separate Send action."""
-
-    id: str
-    project_root: str
-    target: AssistanceContext | InvestigationParent
-    contexts: tuple[AssistanceContext, ...]
-    question: str
-    operation: PreparedOperation
-    preview: str
-    continuation: InvestigationDraft | None = None
-
-
-@dataclass(frozen=True)
-class AssistanceTransmission:
-    """Worker result; accepting it is a separate GUI-thread operation."""
-
-    exchange_id: str
-    raw_record: bytes | None
-    error: str | None = None
+def decode_context(value):
+    names = {f.name for f in fields(AssistanceContext)}
+    if not isinstance(value, dict) or set(value) != names:
+        raise ValueError('Invalid selected context fields')
+    for name in names - {'source_path', 'saved_revision'}:
+        if not isinstance(value[name], str) or not value[name] or '\0' in value[name]:
+            raise ValueError('Invalid selected context')
+        value[name].encode('utf-8', errors='strict')
+    if value['source_path'] is not None and (not isinstance(value['source_path'], str)
+            or not os.path.isabs(value['source_path']) or '\0' in value['source_path']):
+        raise ValueError('Invalid source path')
+    for name in ('source_revision', 'saved_revision'):
+        if value[name] is None and name == 'saved_revision':
+            continue
+        if not isinstance(value[name], str) or re.fullmatch('[0-9a-f]{64}', value[name]) is None:
+            raise ValueError('Invalid context revision')
+    selection_span(value['start'], value['end'])
+    return AssistanceContext(**value)
 
 
 def _validate_assistance_text(value, label, maximum):

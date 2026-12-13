@@ -4,7 +4,7 @@ from hashlib import sha256
 from .artifact_context import CURRENT
 from .local_files import read_bounded
 from .mutable_files import private_directory, save_mutable
-from .source_outlines import encoded, fields, local_path
+from .outline_primitives import encoded, fields, local_path
 from .workspace import strict_json
 
 CATALOG_LIMIT = 8 * 1024 * 1024

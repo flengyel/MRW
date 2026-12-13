@@ -112,9 +112,9 @@ class PendingTests(unittest.TestCase):
         self.assertEqual((payload/store.name/'pending'/(saved['intent']+'.json')).read_bytes(),before)
 
     def test_nested_publication_keeps_other_processes_excluded_and_releases_scope(self):
-        from mrw.artifact_context import publication_guard
+        from mrw.publication_guard import publication_guard
         path=self.home/('justification-'+'a'*64)/'pending/request.json'
-        code='from mrw.artifact_context import publication_guard;import sys\nwith publication_guard(sys.argv[1]):print("acquired")'
+        code='from mrw.publication_guard import publication_guard;import sys\nwith publication_guard(sys.argv[1]):print("acquired")'
         def child():return subprocess.run(['/usr/bin/python3','-c',code,str(path)],env=dict(os.environ,PYTHONPATH=str(ROOT/'src')),capture_output=True,text=True)
         with publication_guard(path):
             with publication_guard(path.parent/'second.json'):pass

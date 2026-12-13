@@ -249,7 +249,7 @@ def export_records(records):
 
 
 def action(request):
-    from .editor_bridge import _path
+    from .local_files import local_absolute_path as _path
     store = _path(request['store']); private_directory(store)
     with file_lock(store / 'catalog', store / '.locks'):
         recover_deletions(store)

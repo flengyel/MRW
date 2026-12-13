@@ -4,7 +4,7 @@ from hashlib import sha256
 import os
 import re
 
-from .assistance_actions import (AssistanceContext, prepare_assistance,
+from .assistance_actions import (AssistanceContext, decode_context, prepare_assistance,
                                  transmit_assistance, terminal_matches)
 from .model_projection import parse_terminal_model_call
 from .response_review import safe_terminal_text
@@ -25,26 +25,6 @@ def _not_sent(exc, request, key):
     return {'status': 'not_sent', 'path': output,
             'body': 'Mathematical assistance: not sent\nNo provider request was made by this action.\n' + safe_terminal_text(error),
             'error': error, 'retained': False, 'revision': None}
-
-
-def decode_context(value):
-    names = {f.name for f in fields(AssistanceContext)}
-    if not isinstance(value, dict) or set(value) != names:
-        raise ValueError('Invalid selected context fields')
-    for name in names - {'source_path', 'saved_revision'}:
-        if not isinstance(value[name], str) or not value[name] or '\0' in value[name]:
-            raise ValueError('Invalid selected context')
-        value[name].encode('utf-8', errors='strict')
-    if value['source_path'] is not None and (not isinstance(value['source_path'], str)
-            or not os.path.isabs(value['source_path']) or '\0' in value['source_path']):
-        raise ValueError('Invalid source path')
-    for name in ('source_revision', 'saved_revision'):
-        if value[name] is None and name == 'saved_revision':
-            continue
-        if not isinstance(value[name], str) or re.fullmatch('[0-9a-f]{64}', value[name]) is None:
-            raise ValueError('Invalid context revision')
-    selection_span(value['start'], value['end'])
-    return AssistanceContext(**value)
 
 
 def prepare_editor_assistance(value):

@@ -405,23 +405,7 @@ function updateReturnDestination() {
   const context = [...root.querySelectorAll('p')].find(node => node.className === 'return-context');
   if (context) context.textContent = returnDestination?.detail || 'Opened directly.';
 }
-function render(destinationFocus) {
-  if (!model) return;
-  sourceReader?.update(model.outline.published?.online);
-  toolbarObserver?.disconnect();
-  const o = model.outline;
-  const sourcePath = o.source.path;
-  const format = /\.tex$/i.test(sourcePath) ? 'latex' : /\.(?:md|markdown)$/i.test(sourcePath) ? 'markdown' : undefined;
-  const context = format === 'latex' && o.tex_preview_source
-    ? window.MRWPassagePreview?.texPreviewContext(o.tex_preview_source) : undefined;
-  if (context) context.followEquation = !o.published;
-  const compareInPassage = format === 'latex' && !o.published;
-  const focused = document.activeElement;
-  const focusKey = destinationFocus || focused?.dataset?.readerFocus;
-  const focusedForm = focused?.name && [...root.querySelectorAll('form')].find(f => f.contains?.(focused));
-  const caret = focusedForm ? { key: focusedForm.dataset.draft, name: focused.name, start: focused.selectionStart, end: focused.selectionEnd } : null;
-  for (const node of root.querySelectorAll('details')) if (node.dataset.disclosure) openDetails.set(node.dataset.disclosure, !!node.open);
-  feedbackNodes.clear(); root.replaceChildren();
+function renderReadingBar(o) {
   el('h1', o.source.bibliography.title || 'Saved source');
   if (o.source.bibliography.authors) el('p', o.source.bibliography.authors, root, 'muted');
   const readingBar = el('div', undefined, root, 'toolbar reading-bar');
@@ -443,8 +427,8 @@ function render(destinationFocus) {
     return part?.role === 'proof' && sameSpan(r.span, part.span);
   });
   if (proofs.length) {
-    const label = el('label', 'Proofs ', readingBar, 'proof-visibility');
-    const control = el('select', undefined, label);
+    const labelNode = el('label', 'Proofs ', readingBar, 'proof-visibility');
+    const control = el('select', undefined, labelNode);
     control.dataset.action = control.dataset.readerFocus = 'proof-visibility';
     control.title = helpText['proof-visibility'];
     const shown = proofs.filter(r => regionExpanded(r, published.parts[r.id])).length;
@@ -458,8 +442,8 @@ function render(destinationFocus) {
     control.addEventListener('change', () => proofViews(control.value === 'hide'));
   }
   if (model.lifecycle?.state === 'trash') {
-    el('p','This saved source is in Trash. Its retained text, notes and links are kept. Restore it before editing.',root,'warning');
-    button(readingBar,'Restore saved source',{type:'restore_source'},'restore-source');
+    el('p', 'This saved source is in Trash. Its retained text, notes and links are kept. Restore it before editing.', root, 'warning');
+    button(readingBar, 'Restore saved source', { type: 'restore_source' }, 'restore-source');
   }
   el('p', '', root, 'return-context');
   updateReturnDestination();
@@ -471,6 +455,10 @@ function render(destinationFocus) {
   if (o.retained_error) el('p', `Retained source unavailable: ${o.retained_error}. No source text was guessed.`, root, 'warning');
   if (error) el('p', error, root, 'warning').dataset.error = 'true';
   if (blocked) el('p', 'Private writes are blocked. Keep unsaved annotation text and reload the host before further writes.', root, 'warning');
+  return readingBar;
+}
+
+function renderSourceTools(o) {
   const tools = el('details', undefined, root, 'reader-tools');
   keepOpen(tools, 'source-tools');
   el('summary', 'Source details and tools', tools);
@@ -485,7 +473,7 @@ function render(destinationFocus) {
   refresh.title = 'Reload saved reader state and annotations from MRW storage.';
   refresh.dataset.readerFocus = 'refresh';
   if (model.lifecycle?.state !== 'trash') {
-    button(toolbar, 'Move to Trash…', {type:'trash_source'}, 'trash-source', true).title =
+    button(toolbar, 'Move to Trash…', { type: 'trash_source' }, 'trash-source', true).title =
       'Move this saved copy to Trash. Restore keeps its passages, notes and links.';
   }
   if (o.published?.error) el('p', o.published.error, root, 'warning');
@@ -493,9 +481,7 @@ function render(destinationFocus) {
   if (o.published) {
     const links = el('details', undefined, tools); el('summary', 'Source links and Obsidian notes', links); companionActions(links);
   } else companionActions(tools);
-  if (reference?.status === 'changed or removed') {
-    companionActions(tools, null, true);
-  }
+  if (reference?.status === 'changed or removed') companionActions(tools, null, true);
   if (noteError) el('p', `Obsidian associations unavailable: ${noteError}. Refresh the reader to retry.`, tools, 'warning');
   if (notes.length) {
     const linked = el('details', undefined, tools); el('summary', 'All linked notes and earlier passage ranges', linked);
@@ -520,137 +506,129 @@ function render(destinationFocus) {
   el('h2', 'Reader notes', tools);
   for (const n of o.annotations) noteForm(tools, null, n);
   noteForm(tools, null, null);
-  renderNotes(root, o.annotations, 'overview', 'Source notes');
-  if (o.contexts.length) {
-    el('h2', 'Available source context and cited results');
-    el('p', 'Reader-selected quotations remain accessible when argument details are hidden. These are available context, not an analysis of required premises.', root, 'muted');
-    for (const c of o.contexts) {
-      const box = el('details', undefined, root, 'context'); box.open = true;
-      box.dataset.contextItem = c.id;
-      el('summary', `${label(c.kind)}: ${c.label}`, box); el('p', spanLocation(c.span), box, 'muted');
-      retainedText(box, c.text, format, context, 'context', c.id);
-      button(box, 'Go to source context', { type: 'navigate_context', context: c.id }, 'navigate-context');
-      const contextTools = el('details', undefined, tools); el('summary', `Edit context: ${c.label}`, contextTools);
-      const key = `context:${c.id}`, cf = form(contextTools, key, { context_kind: c.kind, label: c.label });
-      field(cf, 'context_kind', 'Reading role', ['hypothesis', 'definition', 'local_assumption', 'cited_result', 'source_reference']);
-      field(cf, 'label', 'Reader label (quotation above stays source-derived)');
-      button(cf.node, 'Save context description', () => ({ type: 'edit', draft: key, change: {
-        kind: 'edit_context', context: c.id, context_kind: cf.read().context_kind, label: cf.read().label
-      } }), 'save-context', true);
-      el('p', 'To replace its quoted range, select original or retained source text and run MRW: Replace Shared Context with Selection…. Removing shared context changes only this reading association; the original statement and hypotheses remain in Open retained source.', contextTools, 'muted');
-      button(contextTools, 'Remove shared context', { type: 'edit', draft: key,
-        change: { kind: 'remove_context', context: c.id } }, 'remove-context', true);
+  return tools;
+}
+
+function renderSharedContexts(o, tools, format, context) {
+  if (!o.contexts.length) return;
+  el('h2', 'Available source context and cited results');
+  el('p', 'Reader-selected quotations remain accessible when argument details are hidden. These are available context, not an analysis of required premises.', root, 'muted');
+  for (const c of o.contexts) {
+    const box = el('details', undefined, root, 'context'); box.open = true;
+    box.dataset.contextItem = c.id;
+    el('summary', `${label(c.kind)}: ${c.label}`, box); el('p', spanLocation(c.span), box, 'muted');
+    retainedText(box, c.text, format, context, 'context', c.id);
+    button(box, 'Go to source context', { type: 'navigate_context', context: c.id }, 'navigate-context');
+    const contextTools = el('details', undefined, tools); el('summary', `Edit context: ${c.label}`, contextTools);
+    const key = `context:${c.id}`, cf = form(contextTools, key, { context_kind: c.kind, label: c.label });
+    field(cf, 'context_kind', 'Reading role', ['hypothesis', 'definition', 'local_assumption', 'cited_result', 'source_reference']);
+    field(cf, 'label', 'Reader label (quotation above stays source-derived)');
+    button(cf.node, 'Save context description', () => ({ type: 'edit', draft: key, change: {
+      kind: 'edit_context', context: c.id, context_kind: cf.read().context_kind, label: cf.read().label
+    } }), 'save-context', true);
+    el('p', 'To replace its quoted range, select original or retained source text and run MRW: Replace Shared Context with Selection…. Removing shared context changes only this reading association; the original statement and hypotheses remain in Open retained source.', contextTools, 'muted');
+    button(contextTools, 'Remove shared context', { type: 'edit', draft: key,
+      change: { kind: 'remove_context', context: c.id } }, 'remove-context', true);
+  }
+}
+
+function renderRegionSection(r, o, tools, { sourcePath, format, context, compareInPassage }) {
+  const originalPart = o.published?.parts?.[r.id];
+  const publishedPart = originalPart && sameSpan(originalPart.span, r.span) ? originalPart : null;
+  const expanded = regionExpanded(r, publishedPart);
+  const compactProof = publishedPart?.role === 'proof' && !expanded;
+  const box = el('section', undefined, root, `region${compactProof ? ' compact-proof' : ''}${selected === r.id ? ' selected' : ''}`); box.dataset.region = r.id;
+  const title = compareInPassage ? window.MRWPassagePreview?.texPassageTitle(r.title) ?? r.title : r.title;
+  if (!compactProof) el('h2', title, box);
+  if (originalPart && !publishedPart) el('p', 'This passage range was edited. The original published reference still pins its retained range; current text is shown below.', box, 'warning');
+  if (publishedPart && expanded && window.MRWStacks) {
+    window.MRWStacks.part(box, publishedPart, publishedAction, o.published.math_macros);
+  }
+  if (r.statement && !publishedPart) {
+    const statement = el('div', undefined, box, 'statement');
+    el('p', r.statement.kind === 'declaration_statement' ? 'Exact declaration statement (reader-labeled source selection)' : 'Exact source statement (reader-selected)', statement);
+    retainedText(statement, r.statement_text, format, context, 'statement', r.id);
+    button(statement, 'Go to statement', { type: 'navigate', region: r.id, statement: true }, 'navigate-statement');
+  } else if (!publishedPart && !compareInPassage) el('p', 'No separate exact statement selected. Reader explanations below do not supply a checked claim.', box, 'muted');
+  if (!expanded && !compactProof) el('p', 'Argument detail hidden.', box, 'muted');
+  else if (!publishedPart) retainedText(box, r.argument_text, format, context, 'argument', r.id);
+  if (!publishedPart || publishedPart.role === 'proof') {
+    const proof = publishedPart?.role === 'proof';
+    const control = el('button', compactProof ? `▸ ${r.title}` : (expanded ? 'Hide ' : 'Show ') + (proof ? 'proof' : 'details'), box,
+      compactProof ? 'proof-disclosure' : undefined);
+    control.type = 'button'; control.dataset.action = (expanded ? 'hide-' : 'show-') + (proof ? 'proof' : 'details');
+    control.dataset.readerFocus = `disclosure:${r.id}`;
+    control.title = `${expanded ? 'Fold' : 'Reveal'} this ${proof ? 'published proof' : 'source passage'} in the reader. Its exact text and annotation drafts are kept.`;
+    control.dataset.write = String(!expanded && !publishedPart && r.argument_text === null);
+    control.setAttribute('aria-expanded', String(expanded));
+    control.addEventListener('click', () => {
+      // Manual collapsed regions load exact source through the existing action.
+      if (!expanded && !publishedPart && r.argument_text === null) post({ type: 'toggle', region: r.id });
+      else regionView(r.id, !expanded);
+    });
+  }
+  if (publishedPart && !compactProof) proofNavigation(box, publishedPart);
+  renderNotes(box, r.annotations, r.id);
+  const linked = targetNotes(r.id, false);
+  if (linked.length && !noteError) {
+    const linkedNotes = el('details', undefined, box, 'reader-notes');
+    keepOpen(linkedNotes, `linked-reader-notes:${r.id}`);
+    el('summary', `Linked reader notes (${linked.length})`, linkedNotes);
+    for (const note of linked) {
+      el('p', note.label, linkedNotes, 'linked-note');
+      button(linkedNotes, 'Open in Obsidian', { type: 'open_note', note: note.id }, 'open-note');
+      button(linkedNotes, 'Change or remove link…', { type: 'manage_notes', note: note.id }, 'manage-notes', true).title =
+        'Change or remove this passage’s link. The vault note itself is not changed or deleted.';
     }
   }
-  const importedArtifacts = new Set(o.published?.acquisition_artifacts || []);
-  if (importedArtifacts.size) {
-    const files = el('details', undefined, tools); el('summary', 'Retained source metadata and license', files);
-    for (const a of o.artifacts.filter(a => importedArtifacts.has(a.id))) {
-      el('p', a.label, files);
-      button(files, 'Open retained file', { type: 'artifact', artifact: a.id }, 'artifact');
+  // Editing forms live outside the statement/proof reading sequence. Opening
+  // an annotation editor must not insert a panel between them.
+  const passageTools = el('details', undefined, tools, 'passage-tools'); el('summary', `Notes and tools: ${title}`, passageTools);
+  keepOpen(passageTools, `passage:${r.id}`);
+  el('p', spanLocation(r.span), passageTools, 'muted');
+  const actions = el('div', undefined, passageTools, 'toolbar');
+  const choose = button(actions, selected === r.id ? 'Selected for statement / evidence' : 'Select this passage', { type: 'select', region: r.id }, 'select');
+  // Selection is local view state, not a publication; it requires no idle reply.
+  choose.addEventListener('click', () => { selected = r.id; busy = false; render(); });
+  button(actions, r.collapsed ? (expanded ? 'Keep source expanded' : 'Expand exact source') : 'Hide argument detail', () => {
+    revealed.delete(r.id); hiddenDetails.delete(r.id); return { type: 'toggle', region: r.id };
+  }, 'toggle', true);
+  button(actions, o.published ? 'Open exact retained passage' : 'Go to original source', { type: 'navigate', region: r.id }, 'navigate');
+  if (!compareInPassage && !/\.lean$/i.test(sourcePath)) button(actions, 'Compare with Lean declaration…',
+    { type: 'compare_lean', region: r.id }, 'compare-lean');
+  if (o.published) {
+    const links = el('details', undefined, passageTools); el('summary', 'Passage links and Obsidian note', links); companionActions(links, r.id);
+  } else companionActions(passageTools, r.id);
+  evidence(passageTools, o.artifacts.filter(a => a.region === r.id));
+  const settings = el('details', undefined, passageTools); el('summary', 'Edit passage title / reading level', settings);
+  const key = `region:${r.id}`, rf = form(settings, key, { title: r.title, level: r.level });
+  field(rf, 'title', 'Region title'); field(rf, 'level', 'Reading level', levels);
+  button(rf.node, 'Save passage description', () => ({ type: 'edit', draft: key, change: { kind: 'region', region: r.id,
+    title: rf.read().title, level: rf.read().level, collapsed: r.collapsed } }), 'save-region', true);
+  for (const n of r.annotations) noteForm(passageTools, r.id, n);
+  const editor = noteForm(passageTools, r.id, null);
+  if (!compactProof) {
+    const assistance = el('div', undefined, box, 'toolbar passage-actions');
+    const add = el('button', 'Add a note', assistance);
+    add.type = 'button'; add.dataset.action = 'add-reader-note'; add.title = helpText['add-reader-note'];
+    add.dataset.readerFocus = `add-note:${r.id}`; add.dataset.write = 'true';
+    add.addEventListener('click', () => {
+      for (const disclosure of [tools, passageTools, editor.box]) disclosure.open = true;
+      editor.box.scrollIntoView({ block: 'start' }); editor.text.focus({ preventScroll: true });
+    });
+    if (r.annotations.length) {
+      button(assistance, 'Delete reader note…', { type: 'delete_annotation', region: r.id }, 'delete-reader-note', true);
     }
-  }
-  evidence(tools, o.artifacts.filter(a => !a.region && !importedArtifacts.has(a.id)));
-  const nav = el('label', 'Reading level (freely navigable)', tools); const select = el('select', undefined, nav);
-  for (const key of ['', ...levels]) { const op = el('option', key ? label(key) : 'All levels', select); op.value = key; }
-  select.value = filter; select.dataset.readingLevel = 'true'; select.dataset.readerFocus = 'reading-level';
-  select.addEventListener('change', () => { filter = select.value; render(); });
-  if (!o.regions.length) el('p', 'Select a passage in the source and add a passage. Formal evidence is optional.');
-  for (const r of o.regions.filter(r => !filter || r.level === filter)) {
-    const originalPart = o.published?.parts?.[r.id];
-    const publishedPart = originalPart && sameSpan(originalPart.span, r.span) ? originalPart : null;
-    const expanded = regionExpanded(r, publishedPart);
-    const compactProof = publishedPart?.role === 'proof' && !expanded;
-    const box = el('section', undefined, root, `region${compactProof ? ' compact-proof' : ''}${selected === r.id ? ' selected' : ''}`); box.dataset.region = r.id;
-    const title = compareInPassage ? window.MRWPassagePreview?.texPassageTitle(r.title) ?? r.title : r.title;
-    if (!compactProof) el('h2', title, box);
-    if (originalPart && !publishedPart) el('p', 'This passage range was edited. The original published reference still pins its retained range; current text is shown below.', box, 'warning');
-    if (publishedPart && expanded && window.MRWStacks) {
-      window.MRWStacks.part(box, publishedPart, publishedAction, o.published.math_macros);
-    }
-    if (r.statement && !publishedPart) {
-      const statement = el('div', undefined, box, 'statement');
-      el('p', r.statement.kind === 'declaration_statement' ? 'Exact declaration statement (reader-labeled source selection)' : 'Exact source statement (reader-selected)', statement);
-      retainedText(statement, r.statement_text, format, context, 'statement', r.id);
-      button(statement, 'Go to statement', { type: 'navigate', region: r.id, statement: true }, 'navigate-statement');
-    } else if (!publishedPart && !compareInPassage) el('p', 'No separate exact statement selected. Reader explanations below do not supply a checked claim.', box, 'muted');
-    if (!expanded && !compactProof) el('p', 'Argument detail hidden.', box, 'muted');
-    else if (!publishedPart) retainedText(box, r.argument_text, format, context, 'argument', r.id);
-    if (!publishedPart || publishedPart.role === 'proof') {
-      const proof = publishedPart?.role === 'proof';
-      const control = el('button', compactProof ? `▸ ${r.title}` : (expanded ? 'Hide ' : 'Show ') + (proof ? 'proof' : 'details'), box,
-        compactProof ? 'proof-disclosure' : undefined);
-      control.type = 'button'; control.dataset.action = (expanded ? 'hide-' : 'show-') + (proof ? 'proof' : 'details');
-      control.dataset.readerFocus = `disclosure:${r.id}`;
-      control.title = `${expanded ? 'Fold' : 'Reveal'} this ${proof ? 'published proof' : 'source passage'} in the reader. Its exact text and annotation drafts are kept.`;
-      control.dataset.write = String(!expanded && !publishedPart && r.argument_text === null);
-      control.setAttribute('aria-expanded', String(expanded));
-      control.addEventListener('click', () => {
-        // Manual collapsed regions load exact source through the existing action.
-        if (!expanded && !publishedPart && r.argument_text === null) post({ type: 'toggle', region: r.id });
-        else regionView(r.id, !expanded);
-      });
-    }
-    if (publishedPart && !compactProof) proofNavigation(box, publishedPart);
-    renderNotes(box, r.annotations, r.id);
-    const linked = targetNotes(r.id, false);
-    if (linked.length && !noteError) {
-      const linkedNotes = el('details', undefined, box, 'reader-notes');
-      keepOpen(linkedNotes, `linked-reader-notes:${r.id}`);
-      el('summary', `Linked reader notes (${linked.length})`, linkedNotes);
-      for (const note of linked) {
-        el('p', note.label, linkedNotes, 'linked-note');
-        button(linkedNotes, 'Open in Obsidian', { type: 'open_note', note: note.id }, 'open-note');
-        button(linkedNotes, 'Change or remove link…', { type: 'manage_notes', note: note.id }, 'manage-notes', true).title =
-          'Change or remove this passage’s link. The vault note itself is not changed or deleted.';
-      }
-    }
-    // Editing forms live outside the statement/proof reading sequence. Opening
-    // an annotation editor must not insert a panel between them.
-    const passageTools = el('details', undefined, tools, 'passage-tools'); el('summary', `Notes and tools: ${title}`, passageTools);
-    keepOpen(passageTools, `passage:${r.id}`);
-    el('p', spanLocation(r.span), passageTools, 'muted');
-    const actions = el('div', undefined, passageTools, 'toolbar');
-    const choose = button(actions, selected === r.id ? 'Selected for statement / evidence' : 'Select this passage', { type: 'select', region: r.id }, 'select');
-    // Selection is local view state, not a publication; it requires no idle reply.
-    choose.addEventListener('click', () => { selected = r.id; busy = false; render(); });
-    button(actions, r.collapsed ? (expanded ? 'Keep source expanded' : 'Expand exact source') : 'Hide argument detail', () => {
-      revealed.delete(r.id); hiddenDetails.delete(r.id); return { type: 'toggle', region: r.id };
-    }, 'toggle', true);
-    button(actions, o.published ? 'Open exact retained passage' : 'Go to original source', { type: 'navigate', region: r.id }, 'navigate');
-    if (!compareInPassage && !/\.lean$/i.test(sourcePath)) button(actions, 'Compare with Lean declaration…',
+    button(assistance, 'Link Obsidian note…', { type: 'associate_note', region: r.id, pinned: false }, 'link-reader-note', true);
+    if (compareInPassage) button(assistance, 'Compare with Lean declaration…',
       { type: 'compare_lean', region: r.id }, 'compare-lean');
-    if (o.published) {
-      const links = el('details', undefined, passageTools); el('summary', 'Passage links and Obsidian note', links); companionActions(links, r.id);
-    } else companionActions(passageTools, r.id);
-    evidence(passageTools, o.artifacts.filter(a => a.region === r.id));
-    const settings = el('details', undefined, passageTools); el('summary', 'Edit passage title / reading level', settings);
-    const key = `region:${r.id}`, rf = form(settings, key, { title: r.title, level: r.level });
-    field(rf, 'title', 'Region title'); field(rf, 'level', 'Reading level', levels);
-    button(rf.node, 'Save passage description', () => ({ type: 'edit', draft: key, change: { kind: 'region', region: r.id,
-      title: rf.read().title, level: rf.read().level, collapsed: r.collapsed } }), 'save-region', true);
-    for (const n of r.annotations) noteForm(passageTools, r.id, n);
-    const editor = noteForm(passageTools, r.id, null);
-    if (!compactProof) {
-      const assistance = el('div', undefined, box, 'toolbar passage-actions');
-      const add = el('button', 'Add a note', assistance);
-      add.type = 'button'; add.dataset.action = 'add-reader-note'; add.title = helpText['add-reader-note'];
-      add.dataset.readerFocus = `add-note:${r.id}`; add.dataset.write = 'true';
-      add.addEventListener('click', () => {
-        for (const disclosure of [tools, passageTools, editor.box]) disclosure.open = true;
-        editor.box.scrollIntoView({ block: 'start' }); editor.text.focus({ preventScroll: true });
-      });
-      if (r.annotations.length) {
-        button(assistance, 'Delete reader note…', { type: 'delete_annotation', region: r.id }, 'delete-reader-note', true);
-      }
-      button(assistance, 'Link Obsidian note…', { type: 'associate_note', region: r.id, pinned: false }, 'link-reader-note', true);
-      if (compareInPassage) button(assistance, 'Compare with Lean declaration…',
-        { type: 'compare_lean', region: r.id }, 'compare-lean');
-      const more = passageAssistance(assistance, r.id);
-      button(more, 'Ask OpenAI API about this passage…', { type: 'ask_ai', region: r.id }, 'ask-ai-passage');
-      button(more, 'Copy passage for Codex…', { type: 'copy_companion', region: r.id }, 'copy-companion');
-    }
+    const more = passageAssistance(assistance, r.id);
+    button(more, 'Ask OpenAI API about this passage…', { type: 'ask_ai', region: r.id }, 'ask-ai-passage');
+    button(more, 'Copy passage for Codex…', { type: 'copy_companion', region: r.id }, 'copy-companion');
   }
+}
+
+function wireReaderHelpAndFocus(readingBar, focusKey, caret, destinationFocus) {
   const help = el('p', '', root, 'control-help');
   help.id = 'reader-control-help'; help.hidden = true; help.setAttribute('role', 'status');
   let focusedHelp, hoveredHelp;
@@ -675,12 +653,58 @@ function render(destinationFocus) {
   controls();
   if (focusKey) {
     const control = [...root.querySelectorAll('button,select,summary')].find(node => node.dataset.readerFocus === focusKey);
-    if (control && !control.disabled) control.focus({preventScroll: true});
+    if (control && !control.disabled) control.focus({ preventScroll: true });
   } else if (caret && !destinationFocus) {
-    const form = [...root.querySelectorAll('form')].find(f => f.dataset.draft === caret.key);
-    const field = form && [...form.querySelectorAll('input,textarea,select')].find(f => f.name === caret.name);
-    if (field && !field.disabled) { field.focus({preventScroll:true}); if (Number.isInteger(caret.start)) field.setSelectionRange?.(caret.start, caret.end); }
+    const targetForm = [...root.querySelectorAll('form')].find(f => f.dataset.draft === caret.key);
+    const targetField = targetForm && [...targetForm.querySelectorAll('input,textarea,select')].find(f => f.name === caret.name);
+    if (targetField && !targetField.disabled) {
+      targetField.focus({ preventScroll: true });
+      if (Number.isInteger(caret.start)) targetField.setSelectionRange?.(caret.start, caret.end);
+    }
   }
+}
+
+function render(destinationFocus) {
+  if (!model) return;
+  sourceReader?.update(model.outline.published?.online);
+  toolbarObserver?.disconnect();
+  const o = model.outline;
+  const sourcePath = o.source.path;
+  const format = /\.tex$/i.test(sourcePath) ? 'latex' : /\.(?:md|markdown)$/i.test(sourcePath) ? 'markdown' : undefined;
+  const context = format === 'latex' && o.tex_preview_source
+    ? window.MRWPassagePreview?.texPreviewContext(o.tex_preview_source) : undefined;
+  if (context) context.followEquation = !o.published;
+  const compareInPassage = format === 'latex' && !o.published;
+  const focused = document.activeElement;
+  const focusKey = destinationFocus || focused?.dataset?.readerFocus;
+  const focusedForm = focused?.name && [...root.querySelectorAll('form')].find(f => f.contains?.(focused));
+  const caret = focusedForm ? { key: focusedForm.dataset.draft, name: focused.name, start: focused.selectionStart, end: focused.selectionEnd } : null;
+  for (const node of root.querySelectorAll('details')) if (node.dataset.disclosure) openDetails.set(node.dataset.disclosure, !!node.open);
+  feedbackNodes.clear(); root.replaceChildren();
+
+  const readingBar = renderReadingBar(o);
+  const tools = renderSourceTools(o);
+  renderNotes(root, o.annotations, 'overview', 'Source notes');
+  renderSharedContexts(o, tools, format, context);
+
+  const importedArtifacts = new Set(o.published?.acquisition_artifacts || []);
+  if (importedArtifacts.size) {
+    const files = el('details', undefined, tools); el('summary', 'Retained source metadata and license', files);
+    for (const a of o.artifacts.filter(a => importedArtifacts.has(a.id))) {
+      el('p', a.label, files);
+      button(files, 'Open retained file', { type: 'artifact', artifact: a.id }, 'artifact');
+    }
+  }
+  evidence(tools, o.artifacts.filter(a => !a.region && !importedArtifacts.has(a.id)));
+  const nav = el('label', 'Reading level (freely navigable)', tools); const select = el('select', undefined, nav);
+  for (const key of ['', ...levels]) { const op = el('option', key ? label(key) : 'All levels', select); op.value = key; }
+  select.value = filter; select.dataset.readingLevel = 'true'; select.dataset.readerFocus = 'reading-level';
+  select.addEventListener('change', () => { filter = select.value; render(); });
+  if (!o.regions.length) el('p', 'Select a passage in the source and add a passage. Formal evidence is optional.');
+  for (const r of o.regions.filter(r => !filter || r.level === filter)) {
+    renderRegionSection(r, o, tools, { sourcePath, format, context, compareInPassage });
+  }
+  wireReaderHelpAndFocus(readingBar, focusKey, caret, destinationFocus);
 }
 window.addEventListener('message', event => {
   if (event.origin !== window.origin || sourceReader?.fromFrame(event)) return;

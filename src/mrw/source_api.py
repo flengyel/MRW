@@ -1,8 +1,8 @@
 """Public source-plugin API 1 helpers. Parsers never receive saved-store objects."""
 import re
 from .source import SourceDocument
-from .source_outlines import select_span
-from .source_plugins import normalize,page_url,qualified
+from .source_spans import select_span
+from .source_specs import normalize, page_url, qualified
 
 API_VERSION=1
 

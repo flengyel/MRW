@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('node:fs/promises'), path = require('node:path'), crypto = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
-const { digest } = require('./navigation'), { within } = require('./proofGraph'), { outlineHtml } = require('./outlines');
+const { digest } = require('./navigation'), { within } = require('./proofGraph'), { outlineHtml } = require('./outlineHtml');
 const encoded = value => JSON.stringify(value, null, 2) + '\n';
 function studyPassages(selected, atlas = false) {
   if (!Array.isArray(selected) || !selected.length || selected.length > 16) throw new Error('Choose one proof and at most fifteen prerequisites.');

@@ -1,14 +1,14 @@
 """Source-qualified published identities, independent of retained-store routing."""
 import re
 
-from .source_plugins import BUILTINS, Registry, normalize, page_url, qualified
+from .source_specs import BUILTINS, RegistryBase, normalize, page_url, qualified
 
 SOURCES = {s['sourceId']: dict(name=s['name'], base=s['origins'][0]+s['urlRules']['itemPath'].replace('{id}',''), spec=s) for s in BUILTINS}
 
 
 def source_spec(source_id):
     if source_id in SOURCES:return SOURCES[source_id]['spec']
-    entry=Registry().sources.get(source_id)
+    entry=RegistryBase().sources.get(source_id)
     if entry is None:raise ValueError('Unknown published source namespace')
     return entry['manifest']
 
