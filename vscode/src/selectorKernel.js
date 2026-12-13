@@ -13,6 +13,7 @@ const {
   validateApplyFlatTrace,
   inspectRawTraceBinding,
   createReceipt,
+  validateReceipt,
 } = require('./selectorTrace');
 
 const MAX_BINARY_BYTES = 64 * 1024 * 1024;
@@ -442,26 +443,126 @@ async function runApplyFlat({
   };
 }
 
+async function syncDirectory(dirPath) {
+  const dirFlags = fs.constants.O_RDONLY | (fs.constants.O_DIRECTORY || 0) | O_NOFOLLOW;
+  let dirHandle;
+  try {
+    dirHandle = await fs.promises.open(dirPath, dirFlags);
+    await dirHandle.sync();
+  } catch (error) {
+    if (error && (error.code === 'EINVAL' || error.code === 'EBADF')) return;
+    throw error;
+  } finally {
+    if (dirHandle) await dirHandle.close().catch(() => {});
+  }
+}
+
 async function writeReceiptFile(targetPath, receipt) {
-  const cleaned = checkFilePath(targetPath, 'receipt output');
+  const cleaned = path.resolve(checkFilePath(targetPath, 'receipt output'));
+  validateReceipt(receipt);
   const payload = Buffer.from(`${JSON.stringify(receipt, null, 2)}\n`, 'utf8');
   if (payload.length > MAX_TRACE_BYTES) {
     throw new Error('Serialized selector kernel receipt exceeds the 8 MiB size limit.');
   }
-  const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | O_NOFOLLOW;
-  let handle;
+
+  const parentDir = path.dirname(cleaned);
+  const baseName = path.basename(cleaned);
+  if (!baseName || baseName === '.' || baseName === '..') {
+    throw new Error(`Invalid receipt output filename: ${cleaned}`);
+  }
+
+  let parentStat;
   try {
-    handle = await fs.promises.open(cleaned, flags, 0o600);
+    parentStat = await fs.promises.lstat(parentDir);
+  } catch (error) {
+    throw new Error(`Cannot access receipt destination directory (${parentDir}): ${error.message}`);
+  }
+  if (parentStat.isSymbolicLink() || !parentStat.isDirectory()) {
+    throw new Error(`Refusing to publish receipt into non-directory or symlink parent: ${parentDir}`);
+  }
+
+  // Reject pre-existing files and symlinks (including dangling symlinks) before staging.
+  let existing = null;
+  try {
+    existing = await fs.promises.lstat(cleaned);
+  } catch (error) {
+    if (!error || error.code !== 'ENOENT') throw error;
+  }
+  if (existing) {
+    if (existing.isSymbolicLink()) {
+      throw new Error(`Refusing to write receipt through symlink: ${cleaned}`);
+    }
+    throw new Error(`Refusing to overwrite existing receipt file: ${cleaned}. Choose a new filename.`);
+  }
+
+  const stagePath = path.join(
+    parentDir,
+    `.mrw-selector-stage-${process.pid}-${crypto.randomBytes(12).toString('hex')}.tmp`
+  );
+  const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | O_NOFOLLOW;
+  let handle = null;
+  let stageCreated = false;
+  let linked = false;
+
+  try {
+    handle = await fs.promises.open(stagePath, flags, 0o600);
+    stageCreated = true;
+    await handle.chmod(0o600);
     await handle.writeFile(payload);
     await handle.sync();
-  } catch (error) {
-    if (error && error.code === 'EEXIST') {
-      throw new Error(`Refusing to overwrite existing receipt file: ${cleaned}. Choose a new filename.`);
+    const stageStat = await handle.stat();
+    if (!stageStat.isFile() || stageStat.dev !== parentStat.dev || stageStat.size !== payload.length) {
+      throw new Error('Staged selector receipt failed integrity verification before publication.');
     }
-    throw error;
+    await handle.close();
+    handle = null;
+
+    // Atomic, no-replace publication: link(2) fails with EEXIST if another writer won the race.
+    try {
+      await fs.promises.link(stagePath, cleaned);
+      linked = true;
+    } catch (error) {
+      if (error && error.code === 'EEXIST') {
+        throw new Error(`Refusing to overwrite existing receipt file: ${cleaned}. Choose a new filename.`);
+      }
+      throw error;
+    }
+
+    const destStat = await fs.promises.lstat(cleaned);
+    if (destStat.isSymbolicLink() || destStat.dev !== stageStat.dev || destStat.ino !== stageStat.ino) {
+      throw Object.assign(new Error('Published receipt inode verification failed.'), { published: true });
+    }
+    const parentAfter = await fs.promises.lstat(parentDir);
+    if (parentAfter.isSymbolicLink() || parentAfter.dev !== parentStat.dev || parentAfter.ino !== parentStat.ino) {
+      throw Object.assign(new Error('Parent directory changed during receipt publication.'), { published: true });
+    }
+
+    try {
+      await syncDirectory(parentDir);
+    } catch (syncError) {
+      throw Object.assign(
+        new Error(`Receipt published at ${cleaned}, but parent directory sync failed: ${syncError.message}`),
+        { published: true, cause: syncError }
+      );
+    }
   } finally {
     if (handle) await handle.close().catch(() => {});
+    if (stageCreated) {
+      try {
+        await fs.promises.unlink(stagePath);
+      } catch (cleanupError) {
+        if (!cleanupError || cleanupError.code !== 'ENOENT') {
+          if (linked) {
+            throw Object.assign(
+              new Error(`Receipt published at ${cleaned}, but staging cleanup failed: ${cleanupError.message}`),
+              { published: true, cause: cleanupError }
+            );
+          }
+        }
+      }
+    }
   }
+
   return cleaned;
 }
 

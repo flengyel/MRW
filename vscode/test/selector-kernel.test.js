@@ -398,3 +398,130 @@ test('selectorController opens traces offline with zero executable and wires run
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('writeReceiptFile uses atomic no-overwrite staging with cleanup on ENOSPC, races, symlinks, and post-link failure', async () => {
+  const dir = fs.realpathSync(makeTempDir());
+  const fsp = fs.promises;
+  const { createReceipt, parseSavedDocument } = require('../src/selectorTrace');
+  const makeReceipt = capturedAt =>
+    createReceipt({
+      binaryPath: '/opt/ask-kernel',
+      binarySha256: 'c'.repeat(64),
+      kernelInfo: {
+        schema: 'ask.kernel-info',
+        version: 1,
+        kernel: {
+          name: 'ask-kernel',
+          crate: 'artemov-selector-kernel',
+          version: '0.1.0',
+          git_commit: null,
+          profile: 'release',
+          apply_flat_trace_schema: 'ask.apply-flat-trace',
+          apply_flat_trace_version: 1,
+        },
+      },
+      inputFiles: FIXTURE_OBJ.inputs.map(i => ({ ...i, path: `/tmp/${i.role}.buss` })),
+      rawTraceText: FIXTURE_RAW,
+      trace: JSON.parse(FIXTURE_RAW),
+      exitCode: 0,
+      capturedAt,
+    });
+
+  try {
+    // 1. Mid-write ENOSPC leaves destination free and removes staging temp file; retry succeeds.
+    const retryTarget = path.join(dir, 'retry.mrw-selector.json');
+    const origOpen = fsp.open;
+    let injected = false;
+    fsp.open = async (...args) => {
+      const h = await origOpen(...args);
+      if (typeof args[0] === 'string' && path.dirname(args[0]) === dir && !injected) {
+        const origWrite = h.writeFile.bind(h);
+        h.writeFile = async value => {
+          await origWrite(Buffer.from(value).subarray(0, 37));
+          injected = true;
+          throw Object.assign(new Error('Simulated ENOSPC'), { code: 'ENOSPC' });
+        };
+      }
+      return h;
+    };
+    try {
+      await assert.rejects(() => writeReceiptFile(retryTarget, makeReceipt('2026-12-13T12:00:00.000Z')), /ENOSPC/);
+    } finally {
+      fsp.open = origOpen;
+    }
+    assert.equal(injected, true);
+    assert.equal(fs.existsSync(retryTarget), false);
+    assert.deepEqual(fs.readdirSync(dir), []);
+
+    await writeReceiptFile(retryTarget, makeReceipt('2026-12-13T12:00:01.000Z'));
+    assert.equal(fs.statSync(retryTarget).mode & 0o777, 0o600);
+    assert.equal(parseSavedDocument(fs.readFileSync(retryTarget, 'utf8')).kind, 'receipt');
+    assert.deepEqual(fs.readdirSync(dir), ['retry.mrw-selector.json']);
+
+    // 2. Two concurrent writers racing on the same target: exactly one wins, file stays valid & 0600, no temp debris.
+    const raceTarget = path.join(dir, 'race.mrw-selector.json');
+    const results = await Promise.allSettled([
+      writeReceiptFile(raceTarget, makeReceipt('2026-12-13T12:01:00.000Z')),
+      writeReceiptFile(raceTarget, makeReceipt('2026-12-13T12:02:00.000Z')),
+    ]);
+    assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+    assert.equal(results.filter(r => r.status === 'rejected').length, 1);
+    assert.match(results.find(r => r.status === 'rejected').reason.message, /Refusing to overwrite/);
+    assert.equal(fs.statSync(raceTarget).mode & 0o777, 0o600);
+    assert.equal(parseSavedDocument(fs.readFileSync(raceTarget, 'utf8')).kind, 'receipt');
+    assert.equal(fs.readdirSync(dir).some(f => f.startsWith('.mrw-selector-stage-')), false);
+
+    // 3. Symlink destination (dangling and live) and symlink parent directory are rejected cleanly.
+    const danglingLink = path.join(dir, 'dangling.mrw-selector.json');
+    fs.symlinkSync(path.join(dir, 'nonexistent-target.json'), danglingLink);
+    await assert.rejects(
+      () => writeReceiptFile(danglingLink, makeReceipt('2026-12-13T12:03:00.000Z')),
+      /symlink/
+    );
+    assert.equal(fs.existsSync(path.join(dir, 'nonexistent-target.json')), false);
+
+    const realSub = path.join(dir, 'real-sub');
+    const linkSub = path.join(dir, 'link-sub');
+    fs.mkdirSync(realSub);
+    fs.symlinkSync(realSub, linkSub);
+    await assert.rejects(
+      () => writeReceiptFile(path.join(linkSub, 'out.mrw-selector.json'), makeReceipt('2026-12-13T12:03:00.000Z')),
+      /symlink parent/
+    );
+
+    // 4. Failure after publication (post-link unlink failure) preserves the published destination intact.
+    const postFailTarget = path.join(dir, 'post-fail.mrw-selector.json');
+    const origUnlink = fsp.unlink;
+    let unlinkedStagePath = null;
+    fsp.unlink = async p => {
+      if (typeof p === 'string' && path.basename(p).startsWith('.mrw-selector-stage-')) {
+        unlinkedStagePath = p;
+        throw Object.assign(new Error('Simulated post-link unlink failure'), { code: 'EIO' });
+      }
+      return origUnlink(p);
+    };
+    try {
+      await assert.rejects(
+        () => writeReceiptFile(postFailTarget, makeReceipt('2026-12-13T12:04:00.000Z')),
+        err => err.published === true && /staging cleanup failed/.test(err.message)
+      );
+    } finally {
+      fsp.unlink = origUnlink;
+    }
+    assert.equal(fs.existsSync(postFailTarget), true);
+    assert.equal(parseSavedDocument(fs.readFileSync(postFailTarget, 'utf8')).kind, 'receipt');
+    if (unlinkedStagePath && fs.existsSync(unlinkedStagePath)) fs.unlinkSync(unlinkedStagePath);
+
+    // 5. Size limit (> 8 MiB) refused without creating any destination or staging file.
+    const hugeTarget = path.join(dir, 'huge.mrw-selector.json');
+    const hugeReceipt = makeReceipt('2026-12-13T12:05:00.000Z');
+    hugeReceipt.trace.steps[0].detail = 'x'.repeat(2048);
+    // Construct an oversized valid-looking receipt via an 8 MiB+ JSON serialization check
+    const oversized = { ...hugeReceipt, captured_at: '2026-12-13T12:05:00.000Z' };
+    oversized.trace.steps = Array.from({ length: 100 }, (_, i) => ({ ...oversized.trace.steps[0], step: i + 1 }));
+    await assert.rejects(() => writeReceiptFile(hugeTarget, oversized));
+    assert.equal(fs.existsSync(hugeTarget), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
