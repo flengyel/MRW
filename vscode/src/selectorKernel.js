@@ -29,6 +29,60 @@ function checkFilePath(filePath, label) {
   return filePath.trim();
 }
 
+function defaultKernelNames(platform = process.platform) {
+  return platform === 'win32' ? ['ask-kernel.exe', 'ask-kernel'] : ['ask-kernel'];
+}
+
+function isExecutableRegularFile(candidate) {
+  try {
+    const stat = fs.statSync(candidate);
+    if (!stat.isFile()) return false;
+    if (process.platform !== 'win32') {
+      fs.accessSync(candidate, fs.constants.X_OK);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function findExecutableOnPath(names, envPath = process.env.PATH || '') {
+  if (typeof envPath !== 'string' || !envPath) return null;
+  const dirs = envPath.split(path.delimiter);
+  for (const rawDir of dirs) {
+    const dir = rawDir.trim();
+    // Skip empty or relative PATH entries (such as ".") so workspace files are never implicitly run.
+    if (!dir || !path.isAbsolute(dir)) continue;
+    for (const name of names) {
+      const candidate = path.join(dir, name);
+      if (!isExecutableRegularFile(candidate)) continue;
+      try {
+        return fs.realpathSync(candidate);
+      } catch {
+        // Ignore broken symlink races and keep searching.
+      }
+    }
+  }
+  return null;
+}
+
+function resolveKernelExecutable(configuredPath = '', { envPath = process.env.PATH || '', platform = process.platform } = {}) {
+  if (configuredPath !== null && configuredPath !== undefined && typeof configuredPath !== 'string') {
+    throw new Error('Invalid selector kernel executable setting.');
+  }
+  const trimmed = (configuredPath || '').trim();
+  if (trimmed.includes('\0')) {
+    throw new Error('Invalid selector kernel executable path.');
+  }
+  if (!trimmed) {
+    return findExecutableOnPath(defaultKernelNames(platform), envPath);
+  }
+  if (path.isAbsolute(trimmed) || trimmed.includes('/') || trimmed.includes('\\')) {
+    return trimmed;
+  }
+  return findExecutableOnPath([trimmed], envPath) || trimmed;
+}
+
 async function hashRegularFile(filePath, maxBytes, label) {
   const cleaned = checkFilePath(filePath, label);
   let realPath;
@@ -231,14 +285,15 @@ function spawnKernel(
 
 async function inspectKernel(
   executable,
-  { timeoutMs = DEFAULT_INFO_TIMEOUT_MS, signal = null, spawnImpl = spawn } = {}
+  { timeoutMs = DEFAULT_INFO_TIMEOUT_MS, signal = null, spawnImpl = spawn, envPath = process.env.PATH || '' } = {}
 ) {
-  if (typeof executable !== 'string' || !executable.trim()) {
+  const resolved = resolveKernelExecutable(executable, { envPath });
+  if (!resolved) {
     throw new Error(
-      'Selector kernel executable is not configured. Set mrw.selectorKernelExecutable to the path of ask-kernel.'
+      'Selector kernel executable (ask-kernel) not found on PATH and mrw.selectorKernelExecutable is not set.'
     );
   }
-  const binary = await hashRegularFile(executable, MAX_BINARY_BYTES, 'selector kernel executable');
+  const binary = await hashRegularFile(resolved, MAX_BINARY_BYTES, 'selector kernel executable');
   const run = await spawnKernel(binary.realPath, ['info', '--json'], {
     maxStdoutBytes: 65536,
     maxStderrBytes: MAX_STDERR_BYTES,
@@ -421,6 +476,7 @@ module.exports = {
   MAX_STDERR_BYTES,
   DEFAULT_INFO_TIMEOUT_MS,
   DEFAULT_RUN_TIMEOUT_MS,
+  resolveKernelExecutable,
   hashRegularFile,
   spawnKernel,
   inspectKernel,

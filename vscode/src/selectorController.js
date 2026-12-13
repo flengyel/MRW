@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { MAX_TRACE_BYTES, parseSavedDocument } = require('./selectorTrace');
-const { inspectKernel, runApplyFlat, writeReceiptFile } = require('./selectorKernel');
+const { resolveKernelExecutable, inspectKernel, runApplyFlat, writeReceiptFile } = require('./selectorKernel');
 const { createSelectorTracePanel } = require('./selectorTraceView');
 
 const O_NOFOLLOW = fs.constants.O_NOFOLLOW || 0;
@@ -61,6 +61,34 @@ function getConfiguredExecutable(vscode) {
   return String(vscode.workspace.getConfiguration('mrw').get('selectorKernelExecutable', '') || '').trim();
 }
 
+async function saveConfiguredExecutable(vscode, binaryPath) {
+  const config = vscode.workspace.getConfiguration('mrw');
+  if (typeof config?.update !== 'function') return;
+  const target = vscode.ConfigurationTarget?.Global ?? true;
+  await config.update('selectorKernelExecutable', binaryPath, target);
+}
+
+async function resolveOrLocateExecutable(vscode, kernelRunner, { explicit = null, envPath = process.env.PATH || '' } = {}) {
+  if (explicit) return { executable: explicit, inspected: null, located: false };
+  const configured = getConfiguredExecutable(vscode);
+  if (configured) return { executable: configured, inspected: null, located: false };
+  const onPath = (kernelRunner.resolveKernelExecutable || resolveKernelExecutable)('', { envPath });
+  if (onPath) return { executable: onPath, inspected: null, located: false };
+
+  const picked = await pickSingleFile(vscode, {
+    title: 'Locate Rust ask-kernel executable (saved to mrw.selectorKernelExecutable)',
+    filters: { 'All files': ['*'] },
+  });
+  if (!picked) return null;
+
+  // Verify the selected binary speaks ask.kernel-info v1 before saving it to settings.
+  const inspected = await withCancellableProgress(vscode, 'Verifying selected ask-kernel executable…', signal =>
+    kernelRunner.inspectKernel(picked, { signal })
+  );
+  await saveConfiguredExecutable(vscode, inspected.binaryPath);
+  return { executable: inspected.binaryPath, inspected, located: true };
+}
+
 function withCancellableProgress(vscode, title, work) {
   if (typeof vscode.window.withProgress !== 'function') {
     return work(null);
@@ -90,7 +118,7 @@ async function pickSingleFile(vscode, { title, filters, defaultUri = undefined }
 }
 
 function registerSelectorKernel({ vscode, context, register, show, runner = null }) {
-  const kernelRunner = runner || { inspectKernel, runApplyFlat, writeReceiptFile };
+  const kernelRunner = runner || { resolveKernelExecutable, inspectKernel, runApplyFlat, writeReceiptFile };
 
   async function saveReceiptInteractive(receipt) {
     const defaultName =
@@ -125,15 +153,16 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
   }
 
   register('mrw.inspectSelectorKernel', async (options = null) => {
-    const executable = options?.executable || getConfiguredExecutable(vscode);
-    if (!executable) {
-      throw new Error(
-        'Selector kernel executable is not configured. Set mrw.selectorKernelExecutable to your local ask-kernel binary.'
-      );
-    }
-    const identity = await withCancellableProgress(vscode, 'Checking Rust selector kernel identity…', signal =>
-      kernelRunner.inspectKernel(executable, { signal })
-    );
+    const resolved = await resolveOrLocateExecutable(vscode, kernelRunner, {
+      explicit: options?.executable || null,
+      envPath: options?.envPath !== undefined ? options.envPath : process.env.PATH || '',
+    });
+    if (!resolved) return null;
+    const identity =
+      resolved.inspected ||
+      (await withCancellableProgress(vscode, 'Checking Rust selector kernel identity…', signal =>
+        kernelRunner.inspectKernel(resolved.executable, { signal })
+      ));
     if (typeof show === 'function') {
       await show('Selector Kernel Identity', formatIdentityMarkdown(identity));
     }
@@ -141,12 +170,12 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
   });
 
   register('mrw.runSelectorApplication', async (options = null) => {
-    const executable = options?.executable || getConfiguredExecutable(vscode);
-    if (!executable) {
-      throw new Error(
-        'Selector kernel executable is not configured. Set mrw.selectorKernelExecutable to your local ask-kernel binary.'
-      );
-    }
+    const resolved = await resolveOrLocateExecutable(vscode, kernelRunner, {
+      explicit: options?.executable || null,
+      envPath: options?.envPath !== undefined ? options.envPath : process.env.PATH || '',
+    });
+    if (!resolved) return null;
+    const executable = resolved.executable;
 
     const bussFilters = { 'Buss proof / formula': ['buss'], 'All files': ['*'] };
     const majorPath =

@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const { inspectKernel, runApplyFlat, writeReceiptFile } = require('../src/selectorKernel');
+const { resolveKernelExecutable, inspectKernel, runApplyFlat, writeReceiptFile } = require('../src/selectorKernel');
 const { registerSelectorKernel } = require('../src/selectorController');
 const { RECEIPT_SCHEMA } = require('../src/selectorTrace');
 
@@ -235,9 +235,14 @@ test('selectorController opens traces offline with zero executable and wires run
     let configuredExecutable = '';
     let saveTarget = path.join(dir, 'saved-from-ui.mrw-selector.json');
 
+    const updates = [];
+    let nextOpenDialogResult = null;
+    let openDialogCount = 0;
+
     const vscode = {
       ViewColumn: { Beside: 2 },
       ProgressLocation: { Notification: 15 },
+      ConfigurationTarget: { Global: 1 },
       Uri: {
         file: p => ({ fsPath: p }),
         joinPath: (base, name) => ({ fsPath: path.join(base.fsPath, name) }),
@@ -246,10 +251,18 @@ test('selectorController opens traces offline with zero executable and wires run
         workspaceFolders: [{ uri: { fsPath: dir } }],
         getConfiguration: () => ({
           get: (key, fallback) => (key === 'selectorKernelExecutable' ? configuredExecutable : fallback),
+          update: async (key, value, target) => {
+            updates.push({ key, value, target });
+            if (key === 'selectorKernelExecutable') configuredExecutable = value;
+          },
         }),
       },
       window: {
         activeTextEditor: null,
+        showOpenDialog: async () => {
+          openDialogCount += 1;
+          return nextOpenDialogResult;
+        },
         createWebviewPanel: (viewType, title) => {
           let onMsg = null;
           const panel = {
@@ -291,18 +304,52 @@ test('selectorController opens traces offline with zero executable and wires run
     assert.equal(panels.length, 1);
     assert.match(panels[0].webview.html, /ask\.apply-flat-trace/);
 
-    // 2. Inspecting kernel without configuration fails clearly.
-    await assert.rejects(() => handlers.get('mrw.inspectSelectorKernel')(), /not configured/);
+    // 2. When unconfigured and absent from PATH, cancelling the locate picker returns null cleanly.
+    nextOpenDialogResult = null;
+    assert.equal(await handlers.get('mrw.inspectSelectorKernel')({ envPath: '' }), null);
+    assert.equal(openDialogCount, 1);
+    assert.equal(updates.length, 0);
 
-    // 3. Configure fake kernel and run inspect + accept + save receipt via webview message.
-    configuredExecutable = writeFakeKernelScript(dir, 'accept');
-    const id = await handlers.get('mrw.inspectSelectorKernel')();
+    // 2b. Selecting an invalid binary via picker rejects and does NOT save it to settings.
+    const badFile = path.join(dir, 'not-a-kernel.sh');
+    fs.writeFileSync(badFile, '#!/bin/sh\necho bad\nexit 1\n', { mode: 0o755 });
+    nextOpenDialogResult = [{ fsPath: badFile }];
+    await assert.rejects(
+      () => handlers.get('mrw.inspectSelectorKernel')({ envPath: '' }),
+      /identity check failed/
+    );
+    assert.equal(updates.length, 0);
+    assert.equal(configuredExecutable, '');
+
+    // 2c. Auto-discovery from PATH works with zero picker prompt when ask-kernel is on PATH.
+    const binDir = path.join(dir, 'bin');
+    fs.mkdirSync(binDir);
+    const acceptBin = writeFakeKernelScript(dir, 'accept');
+    const pathBin = path.join(binDir, 'ask-kernel');
+    fs.copyFileSync(acceptBin, pathBin);
+    fs.chmodSync(pathBin, 0o755);
+    assert.equal(resolveKernelExecutable('', { envPath: `.:${binDir}` }), fs.realpathSync(pathBin));
+    assert.equal(resolveKernelExecutable('', { envPath: '.' }), null);
+
+    const beforePathCount = openDialogCount;
+    const fromPath = await handlers.get('mrw.inspectSelectorKernel')({ envPath: binDir });
+    assert.equal(fromPath.kernelInfo.kernel.name, 'ask-kernel');
+    assert.equal(openDialogCount, beforePathCount);
+    assert.equal(updates.length, 0);
+
+    // 2d. Selecting a valid binary via picker verifies, saves to settings, and completes immediately.
+    nextOpenDialogResult = [{ fsPath: acceptBin }];
+    const id = await handlers.get('mrw.inspectSelectorKernel')({ envPath: '' });
     assert.equal(id.kernelInfo.kernel.name, 'ask-kernel');
-    assert.equal(shown.length, 1);
-    assert.match(shown[0].md, /concrete_instance_only/);
+    assert.equal(updates.length, 1);
+    assert.equal(updates[0].key, 'selectorKernelExecutable');
+    assert.equal(updates[0].value, fs.realpathSync(acceptBin));
+    assert.equal(shown.length, 2);
+    assert.match(shown[1].md, /concrete_instance_only/);
 
+    // 3. Subsequent run uses the saved setting directly without re-prompting.
     const { majorPath, minorPath, goalPath } = writeSampleInputs(dir);
-    await handlers.get('mrw.runSelectorApplication')({ majorPath, minorPath, goalPath });
+    await handlers.get('mrw.runSelectorApplication')({ majorPath, minorPath, goalPath, envPath: '' });
     assert.equal(panels.length, 2);
     assert.match(panels[1].title, /Accepted/);
 

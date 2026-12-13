@@ -46,9 +46,20 @@ verification receipt.
 
 ## Configuration
 
-Set `mrw.selectorKernelExecutable` in VS Code User or Remote settings to the
-absolute path of your local compiled `ask-kernel` binary (one executable path,
-without shell arguments), for example:
+No configuration is needed for offline trace or receipt playback, or when
+`ask-kernel` is already installed on your `PATH` (for example via
+`cargo install --path .` or in `~/.local/bin`).
+
+When `mrw.selectorKernelExecutable` is empty and `ask-kernel` is not on `PATH`:
+
+- Running **MRW: Check Selector Kernel Identity** or **MRW: Run Selector Kernel
+  Application (Rust)…** opens a native file picker to locate your local
+  `ask-kernel` binary, verifies its `ask.kernel-info` v1 identity, saves the
+  path to `mrw.selectorKernelExecutable` automatically, and continues.
+- Relative `PATH` entries (such as `.`) are skipped so workspace files are
+  never run implicitly.
+- You can also set `mrw.selectorKernelExecutable` explicitly in VS Code User
+  or Remote settings (one executable path, without shell arguments):
 
 ```json
 {

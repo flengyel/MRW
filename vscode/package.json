@@ -1307,7 +1307,7 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Path to a local Rust ask-kernel executable (artemov-selector-kernel) for concrete Hilbert proof application and animated playback. Never invoked on startup or offline trace viewing; no shell arguments."
+          "description": "Path to a local Rust ask-kernel executable (artemov-selector-kernel) for concrete Hilbert proof application and animated playback. Empty uses ask-kernel on PATH, or prompts once to locate and save the binary when a live kernel command runs. Never invoked on startup or offline trace viewing; no shell arguments."
         }
       }
     },
