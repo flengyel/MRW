@@ -14,6 +14,8 @@ const SETUP = {
   ['Connect Zotero…','connectZotero'], ['Add source plugin…','addSourcePlugin'],
   ['Manage source plugins…','manageSourcePlugins'], ['Add Lean lesson pack…','addLeanLessonPack'],
   ['Manage Lean lesson packs…','manageLeanLessonPacks'], ['Build local justification checker','setupJustificationChecker'],
+  ['Selector kernel setting',null,null,'mrw.selectorKernelExecutable'],
+  ['Check selector kernel identity','inspectSelectorKernel'],
  ]},
  diagnostics: {title: 'History and diagnostics', rows: [
   ['Configure history…','configureHistory'], ['Feature use…','mrwDiagnostics.featureUse'],
@@ -47,7 +49,10 @@ const GROUPS={
   ['Generate Mathematical Atlas…','generateAtlas'],
   ['Open Mathematical Atlas…','openAtlas'],
   ['Correspondence review…','correspondenceReview'],
-  ['Justification…','openJustification'],['Open Proof Outline…','openProofOutline'],['Open Lean proof and keep Return','openProof'],['Resume Lean study','resumeLeanStudy'],['Actions for selected lesson…','leanStudyActions'],['Work through a proof…','prepareProofStudy'],['Continue proof work','resumeProofStudy']],
+  ['Justification…','openJustification'],['Open Proof Outline…','openProofOutline'],['Open Lean proof and keep Return','openProof'],['Resume Lean study','resumeLeanStudy'],['Actions for selected lesson…','leanStudyActions'],['Work through a proof…','prepareProofStudy'],['Continue proof work','resumeProofStudy'],
+  ['Run Selector Kernel Application (Rust)…','runSelectorApplication'],
+  ['Open Saved Selector Trace / Receipt…','openSelectorTrace'],
+  ['Check Selector Kernel Identity','inspectSelectorKernel']],
  earlierWork:[['Resume saved study','resumeStudy'],['Resume investigation','resumeInvestigation'],
   ['Correspondence reports…','correspondenceReports'],
   ['Inspect study history','inspectStudyHistory'],['Export study history…','exportStudyHistory'],['Show archived studies','showArchivedStudies'],
@@ -67,6 +72,7 @@ function companionStatus(vscode){
   {label:'MRW Diagnostics',description:ext('flengyel.mrw-diagnostics')+'; weekly reporting opt-in is configured separately',guide:'DIAGNOSTICS_PLUGIN.md'},
   {label:'Codex and companion plugins',description:'Separate application; manual reviewable handoff',guide:'READER_AI_WORKFLOW.md'},
   {label:'Emacs',description:c.get('orgCaptureTemplate','')?'capture template configured; server unchecked':'capture template not configured',guide:'NOTE_COMPANIONS.md#capture-a-passage-in-emacs'},
+  {label:'Artemov Selector Kernel (Rust)',description:c.get('selectorKernelExecutable','')?'executable configured; identity checked only on demand':'executable not configured (offline trace playback available)',guide:'SELECTOR_KERNEL_WORKFLOW.md'},
   {label:'SageQueue / Wolfram / The Archive',description:'No MRW adapter delivered',guide:'INTEGRATION_BOUNDARIES.md'}
  ];
 }

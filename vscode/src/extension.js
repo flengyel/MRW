@@ -245,6 +245,13 @@ function activate(nativeContext) {
     onMaterial: recordViews.onMaterial,
   });
 
+  require('./selectorController').registerSelectorKernel({
+    vscode,
+    context,
+    register,
+    show,
+  });
+
   const { checkFile } = services.reading;
   require('./readingOverview').registerReadingOverview({ vscode, context, register, bridge, projectRoot, checkFile });
   require('./bookSampler').registerBookSampler({

@@ -813,6 +813,21 @@
         "command": "mrw.setupJustificationChecker",
         "title": "Build Local Justification Checker",
         "category": "MRW"
+      },
+      {
+        "command": "mrw.runSelectorApplication",
+        "title": "Run Selector Kernel Application (Rust)…",
+        "category": "MRW"
+      },
+      {
+        "command": "mrw.openSelectorTrace",
+        "title": "Open Saved Selector Trace / Receipt…",
+        "category": "MRW"
+      },
+      {
+        "command": "mrw.inspectSelectorKernel",
+        "title": "Check Selector Kernel Identity",
+        "category": "MRW"
       }
     ],
     "views": {
@@ -1287,6 +1302,12 @@
           "default": [],
           "scope": "machine-overridable",
           "description": "Optional Better BibTeX library IDs for live citations. These are not Zotero Web API group IDs. Empty uses the selected vault’s Zotero libraries or My Library. No wildcard lookup is performed."
+        },
+        "mrw.selectorKernelExecutable": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Path to a local Rust ask-kernel executable (artemov-selector-kernel) for concrete Hilbert proof application and animated playback. Never invoked on startup or offline trace viewing; no shell arguments."
         }
       }
     },

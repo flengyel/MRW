@@ -1,0 +1,329 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const { inspectKernel, runApplyFlat, writeReceiptFile } = require('../src/selectorKernel');
+const { registerSelectorKernel } = require('../src/selectorController');
+const { RECEIPT_SCHEMA } = require('../src/selectorTrace');
+
+const FIXTURE_PATH = path.join(__dirname, 'fixtures', 'rust-trace-0.json');
+const FIXTURE_RAW = fs.readFileSync(FIXTURE_PATH, 'utf8');
+const FIXTURE_OBJ = JSON.parse(FIXTURE_RAW);
+
+function sha256(buf) {
+  return crypto.createHash('sha256').update(buf).digest('hex');
+}
+
+function makeTempDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'mrw-selector-test-'));
+}
+
+function writeFakeKernelScript(dir, mode = 'accept') {
+  const scriptPath = path.join(dir, `fake-ask-kernel-${mode}.js`);
+  const content = `#!${process.execPath}
+'use strict';
+const fs = require('fs');
+const crypto = require('crypto');
+const args = process.argv.slice(2);
+const mode = ${JSON.stringify(mode)};
+const fixturePath = ${JSON.stringify(FIXTURE_PATH)};
+
+function sha(buf) { return crypto.createHash('sha256').update(buf).digest('hex'); }
+
+if (args[0] === 'info' && args[1] === '--json') {
+  process.stdout.write(JSON.stringify({
+    schema: 'ask.kernel-info',
+    version: 1,
+    kernel: {
+      name: 'ask-kernel',
+      crate: 'artemov-selector-kernel',
+      version: '0.1.0',
+      git_commit: null,
+      profile: 'release',
+      apply_flat_trace_schema: 'ask.apply-flat-trace',
+      apply_flat_trace_version: 1,
+    },
+  }));
+  process.exit(0);
+}
+
+if (mode === 'sleep') {
+  setTimeout(() => process.exit(0), 10000);
+  return;
+}
+
+if (mode === 'usage') {
+  process.stderr.write('usage error: missing argument\\n');
+  process.exit(2);
+}
+
+if (args[0] === 'apply-flat' && args[1] === '--trace-json') {
+  const majorPath = args[2];
+  const minorPath = args[3];
+  const goalPath = args[4];
+  const outIdx = args.indexOf('--out');
+  const outPath = outIdx >= 0 ? args[outIdx + 1] : null;
+
+  const trace = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
+  const files = [majorPath, minorPath, goalPath];
+  for (let i = 0; i < 3; i++) {
+    const buf = fs.readFileSync(files[i]);
+    trace.inputs[i].sha256 = sha(buf);
+    trace.inputs[i].bytes = buf.length;
+  }
+
+  if (mode === 'mutate-input') {
+    fs.appendFileSync(majorPath, Buffer.from([0xaa]));
+  }
+
+  if (mode === 'reject') {
+    trace.steps = trace.steps.slice(0, 33);
+    trace.steps.push({
+      step: 34,
+      kind: 'verdict',
+      node_id: null,
+      formula: null,
+      rule: null,
+      premises: [],
+      detail: 'Rejected: antecedent mismatch.',
+    });
+    trace.common_antecedent.matched = false;
+    trace.result = null;
+    trace.verification = {
+      replay_checked: false,
+      verdict: 'rejected',
+      error: 'antecedent mismatch',
+      scope: 'concrete_instance_only',
+    };
+    process.stdout.write(JSON.stringify(trace));
+    process.stderr.write('invalid: antecedent mismatch\\n');
+    process.exit(1);
+  }
+
+  if (outPath) {
+    const hex = trace.result.buss_hex.slice(2);
+    const padded = hex.length % 2 ? '0' + hex : hex;
+    fs.writeFileSync(outPath, Buffer.from(padded, 'hex'));
+  }
+  process.stdout.write(JSON.stringify(trace));
+  process.exit(0);
+}
+
+process.stderr.write('unexpected args: ' + JSON.stringify(args));
+process.exit(2);
+`;
+  fs.writeFileSync(scriptPath, content, { mode: 0o755 });
+  return scriptPath;
+}
+
+function writeSampleInputs(dir) {
+  const majorPath = path.join(dir, 'major.buss');
+  const minorPath = path.join(dir, 'minor.buss');
+  const goalPath = path.join(dir, 'goal.buss');
+  fs.writeFileSync(majorPath, Buffer.from('major-proof-bytes'));
+  fs.writeFileSync(minorPath, Buffer.from('minor-proof-bytes'));
+  fs.writeFileSync(goalPath, Buffer.from('goal-formula-bytes'));
+  return { majorPath, minorPath, goalPath };
+}
+
+test('inspectKernel hashes executable and validates ask.kernel-info v1', async () => {
+  const dir = makeTempDir();
+  try {
+    const bin = writeFakeKernelScript(dir, 'accept');
+    const id = await inspectKernel(bin);
+    assert.equal(id.binaryPath, fs.realpathSync(bin));
+    assert.equal(id.binarySha256, sha256(fs.readFileSync(bin)));
+    assert.equal(id.kernelInfo.kernel.name, 'ask-kernel');
+    assert.equal(id.kernelInfo.kernel.apply_flat_trace_version, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('runApplyFlat produces verified receipt on accept (exit 0) and verifies --out bytes', async () => {
+  const dir = makeTempDir();
+  try {
+    const bin = writeFakeKernelScript(dir, 'accept');
+    const { majorPath, minorPath, goalPath } = writeSampleInputs(dir);
+    const outPath = path.join(dir, 'application.buss');
+
+    const res = await runApplyFlat({ executable: bin, majorPath, minorPath, goalPath, outPath });
+    assert.equal(res.receipt.schema, RECEIPT_SCHEMA);
+    assert.equal(res.receipt.exit_code, 0);
+    assert.equal(res.receipt.trace.verification.verdict, 'accepted');
+    assert.equal(res.outputFile.sha256, FIXTURE_OBJ.result.sha256);
+    assert.equal(res.outputFile.bytes, FIXTURE_OBJ.result.bytes);
+
+    // writeReceiptFile writes mode 0600 and refuses overwrite.
+    const receiptPath = path.join(dir, 'saved.mrw-selector.json');
+    await writeReceiptFile(receiptPath, res.receipt);
+    const mode = fs.statSync(receiptPath).mode & 0o777;
+    assert.equal(mode, 0o600);
+    await assert.rejects(() => writeReceiptFile(receiptPath, res.receipt), /Refusing to overwrite/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('runApplyFlat wraps rejected trace (exit 1) as a valid rejected receipt', async () => {
+  const dir = makeTempDir();
+  try {
+    const bin = writeFakeKernelScript(dir, 'reject');
+    const { majorPath, minorPath, goalPath } = writeSampleInputs(dir);
+
+    const res = await runApplyFlat({ executable: bin, majorPath, minorPath, goalPath });
+    assert.equal(res.receipt.exit_code, 1);
+    assert.equal(res.receipt.trace.verification.verdict, 'rejected');
+    assert.equal(res.receipt.trace.result, null);
+    assert.equal(res.receipt.trace.steps.length, 34);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('runApplyFlat rejects exit 2 CLI errors, concurrent input mutation, timeout, abort, and missing binary', async () => {
+  const dir = makeTempDir();
+  try {
+    const { majorPath, minorPath, goalPath } = writeSampleInputs(dir);
+
+    await assert.rejects(
+      () => runApplyFlat({ executable: path.join(dir, 'missing-ask-kernel'), majorPath, minorPath, goalPath }),
+      /not found/
+    );
+
+    const usageBin = writeFakeKernelScript(dir, 'usage');
+    await assert.rejects(
+      () => runApplyFlat({ executable: usageBin, majorPath, minorPath, goalPath }),
+      /CLI\/I\/O error \(exit 2\)/
+    );
+
+    const mutBin = writeFakeKernelScript(dir, 'mutate-input');
+    await assert.rejects(
+      () => runApplyFlat({ executable: mutBin, majorPath, minorPath, goalPath }),
+      /changed during selector-kernel execution/
+    );
+
+    const sleepBin = writeFakeKernelScript(dir, 'sleep');
+    await assert.rejects(
+      () => runApplyFlat({ executable: sleepBin, majorPath, minorPath, goalPath, timeoutMs: 120 }),
+      /timed out/
+    );
+
+    const ac = new AbortController();
+    setTimeout(() => ac.abort(), 50);
+    await assert.rejects(
+      () => runApplyFlat({ executable: sleepBin, majorPath, minorPath, goalPath, signal: ac.signal }),
+      /cancelled/
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('selectorController opens traces offline with zero executable and wires run/inspect/save commands', async () => {
+  const dir = makeTempDir();
+  try {
+    const handlers = new Map();
+    const panels = [];
+    const shown = [];
+    const warnings = [];
+    const infos = [];
+    let configuredExecutable = '';
+    let saveTarget = path.join(dir, 'saved-from-ui.mrw-selector.json');
+
+    const vscode = {
+      ViewColumn: { Beside: 2 },
+      ProgressLocation: { Notification: 15 },
+      Uri: {
+        file: p => ({ fsPath: p }),
+        joinPath: (base, name) => ({ fsPath: path.join(base.fsPath, name) }),
+      },
+      workspace: {
+        workspaceFolders: [{ uri: { fsPath: dir } }],
+        getConfiguration: () => ({
+          get: (key, fallback) => (key === 'selectorKernelExecutable' ? configuredExecutable : fallback),
+        }),
+      },
+      window: {
+        activeTextEditor: null,
+        createWebviewPanel: (viewType, title) => {
+          let onMsg = null;
+          const panel = {
+            viewType,
+            title,
+            webview: {
+              html: '',
+              onDidReceiveMessage: fn => {
+                onMsg = fn;
+              },
+            },
+            sendMessage: msg => onMsg?.(msg),
+            dispose() {},
+          };
+          panels.push(panel);
+          return panel;
+        },
+        showSaveDialog: async () => ({ fsPath: saveTarget }),
+        showWarningMessage: m => warnings.push(m),
+        showInformationMessage: m => infos.push(m),
+        showErrorMessage: m => {
+          throw new Error(m);
+        },
+        withProgress: async (_opts, fn) => fn({}, { onCancellationRequested: () => ({ dispose() {} }) }),
+      },
+    };
+
+    const context = { subscriptions: [] };
+    registerSelectorKernel({
+      vscode,
+      context,
+      register: (id, fn) => handlers.set(id, fn),
+      show: async (title, md) => shown.push({ title, md }),
+    });
+
+    // 1. Offline trace viewing works with empty mrw.selectorKernelExecutable.
+    const opened = await handlers.get('mrw.openSelectorTrace')(FIXTURE_PATH);
+    assert.equal(opened.kind, 'trace');
+    assert.equal(panels.length, 1);
+    assert.match(panels[0].webview.html, /ask\.apply-flat-trace/);
+
+    // 2. Inspecting kernel without configuration fails clearly.
+    await assert.rejects(() => handlers.get('mrw.inspectSelectorKernel')(), /not configured/);
+
+    // 3. Configure fake kernel and run inspect + accept + save receipt via webview message.
+    configuredExecutable = writeFakeKernelScript(dir, 'accept');
+    const id = await handlers.get('mrw.inspectSelectorKernel')();
+    assert.equal(id.kernelInfo.kernel.name, 'ask-kernel');
+    assert.equal(shown.length, 1);
+    assert.match(shown[0].md, /concrete_instance_only/);
+
+    const { majorPath, minorPath, goalPath } = writeSampleInputs(dir);
+    await handlers.get('mrw.runSelectorApplication')({ majorPath, minorPath, goalPath });
+    assert.equal(panels.length, 2);
+    assert.match(panels[1].title, /Accepted/);
+
+    await panels[1].sendMessage({ type: 'save_receipt' });
+    assert.equal(fs.existsSync(saveTarget), true);
+    assert.equal(infos.length, 1);
+
+    // 4. Reopen saved receipt offline (unset executable first to prove zero Rust invocation!).
+    configuredExecutable = '';
+    const reopened = await handlers.get('mrw.openSelectorTrace')(saveTarget);
+    assert.equal(reopened.kind, 'receipt');
+    assert.equal(reopened.receipt.schema, RECEIPT_SCHEMA);
+    assert.equal(panels.length, 3);
+
+    // 5. Rejected run opens playback panel and warns user.
+    configuredExecutable = writeFakeKernelScript(dir, 'reject');
+    await handlers.get('mrw.runSelectorApplication')({ majorPath, minorPath, goalPath });
+    assert.equal(panels.length, 4);
+    assert.match(panels[3].title, /Rejected/);
+    assert.equal(warnings.length, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
