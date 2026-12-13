@@ -586,3 +586,98 @@ test('the second atlas citation keeps its selected note passage and exact Return
   await opening;
   assert.deepEqual(actions.map(call => call[0]), ['follow', 'retain', 'follow', 'openRetained']);
 });
+
+test('regenerating an unchanged saved atlas preserves only the second retained citation, reader text, and Return after target move', async t => {
+  const criterion = 'A space Z is Hausdorff if and only if its diagonal is closed in Z × Z.';
+  const reason = 'The common target Z must be Hausdorff for this step. Test the identity maps on a two-point indiscrete Z.';
+  const originalNote = '## Closed diagonal\n\n' + criterion + '\n';
+  const link = '[closed diagonal](separation.md#closed-diagonal)';
+  const given = '## Lemma. Closed fiber products\n\nFor continuous maps to a Hausdorff space Z the fiber product is closed in the product.\n\n### Proof\n\nConsider the ' + link + '.\n\nApply the ' + link + '.\n';
+  const pin = 'mrw-outline:v1/' + 'b'.repeat(64) + '/' + randomUUID() + '/' + digest(originalNote) + '/' + randomUUID() + '/3.0-3.' + criterion.length;
+  let notePath, h, shownRetained, finishOpen;
+  const retainedReady = new Promise(resolve => { shownRetained = resolve; });
+  const finishedOpening = new Promise(resolve => { finishOpen = resolve; });
+  h = await harness(t, {
+    async resolveAtlasNote(source, destination) {
+      const current = await fs.readFile(notePath, 'utf8').catch(() => undefined);
+      if (!current) throw new Error('The linked document is missing.');
+      const target = await h.api.workspace.openTextDocument(h.uri(notePath));
+      return { document: target, version: target.version, heading: { start: 0, end: 18 }, path: notePath, async check() { await fs.access(notePath); } };
+    },
+    async retainAtlasSelection() {
+      return { reference: pin };
+    },
+    async openAtlasPassage(reference, root, viewColumn, onOpened) {
+      assert.equal(reference, pin);
+      assert.equal(root, h.root);
+      const uri = h.api.Uri.from({ scheme: 'mrw-record', authority: 'retained', path: '/separation.md' });
+      await h.api.window.showTextDocument({ uri, getText: () => criterion }, { viewColumn });
+      onOpened(uri);
+      shownRetained();
+      await finishedOpening;
+    },
+  });
+  notePath = path.join(h.root, 'separation.md');
+  const origin = path.join(h.root, 'products.md');
+  await fs.writeFile(notePath, originalNote);
+  await fs.writeFile(origin, given);
+  const initialFile = path.join(h.root, 'initial.mrw-atlas.json');
+  const initial = { ...createAtlas({
+    source: { uri: h.uri(origin).toString(), language: 'markdown', title: 'products.md', text: given, revision: digest(given) },
+    extraction: extractAtlasText(given, 'markdown'),
+  }), id: randomUUID() };
+  await fs.writeFile(initialFile, JSON.stringify(initial));
+
+  const doc = await h.custom.provider.openCustomDocument(h.uri(initialFile), {}, {});
+  const panel = h.panel();
+  const opened = await h.custom.provider.resolveCustomEditor(doc, panel, {});
+  const [first, second] = opened.atlas.extraction.references;
+  const component = second.owner;
+  await panel.receive({ type: 'selectComponent', component });
+  await panel.receive({ type: 'edit', change: { type: 'component', component, fields: { hypotheses: 'Z is Hausdorff.', nextUse: reason } } });
+  await panel.receive({ type: 'openCitation', reference: second.id });
+  const targetDoc = h.api.window.activeTextEditor.document;
+  h.api.window.activeTextEditor.selection = { start: targetDoc.positionAt(20), end: targetDoc.positionAt(20 + criterion.length), isEmpty: false };
+  await h.handlers.get('mrw.retainAtlasCitation')();
+  await h.handlers.get('mrw.returnToAtlas')();
+
+  h.writes.allowed = true;
+  await panel.receive({ type: 'saveAtlas' });
+  const savedBeforeRegen = h.publications.at(-1).path;
+  const savedBytes = await fs.readFile(savedBeforeRegen);
+
+  // Reopen saved atlas and regenerate from identical products.md.
+  const reopenedDoc = await h.custom.provider.openCustomDocument(h.uri(savedBeforeRegen), {}, {});
+  const reopenedPanel = h.panel();
+  await h.custom.provider.resolveCustomEditor(reopenedDoc, reopenedPanel, {});
+  await reopenedPanel.receive({ type: 'regenerate' });
+  const regenPanel = h.panels.at(-1);
+  assert.deepEqual(await fs.readFile(savedBeforeRegen), savedBytes, 'Predecessor atlas bytes must stay untouched');
+  await regenPanel.receive({ type: 'saveAtlas' });
+  const regenFile = h.publications.at(-1).path;
+  const regenRecord = JSON.parse(await fs.readFile(regenFile, 'utf8'));
+  assert.equal(regenRecord.extraction.references[0].retainedPassage, undefined);
+  assert.equal(regenRecord.extraction.references[1].retainedPassage, pin);
+  const regenComp = regenRecord.components.find(c => c.id === component);
+  assert.equal(regenComp.nextUse, reason);
+  assert.equal(regenComp.attribution, 'Reader');
+
+  // Edit and move separation.md, reopen the regenerated atlas, open original wording, and Return to the second occurrence.
+  await fs.writeFile(notePath, '## Closed diagonal\n\nRewritten target.\n');
+  await fs.rename(notePath, notePath + '.moved');
+  const afterRestartDoc = await h.custom.provider.openCustomDocument(h.uri(regenFile), {}, {});
+  const afterRestartPanel = h.panel();
+  await h.custom.provider.resolveCustomEditor(afterRestartDoc, afterRestartPanel, {});
+  await afterRestartPanel.receive({ type: 'selectComponent', component });
+  const openPromise = afterRestartPanel.receive({ type: 'openCitation', reference: regenRecord.extraction.references[1].id });
+  try {
+    await retainedReady;
+    assert.equal(h.api.window.activeTextEditor.document.getText(), criterion);
+    assert.ok(await h.controller.returnFromCapture());
+    const { document, selection } = h.api.window.activeTextEditor;
+    assert.equal(document.uri.scheme, 'mrw-atlas-source');
+    assert.equal(document.offsetAt(selection.start), second.start);
+    assert.equal(document.offsetAt(selection.end), second.end);
+  } finally { finishOpen(); }
+  await openPromise;
+});

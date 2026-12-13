@@ -5,7 +5,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { digest } = require('../src/navigation');
 const { extractAtlasText } = require('../src/atlasText');
-const { DETAIL_LIMIT, createAtlas, validateAtlas, editAtlas, overviewComponents, detailPage, handoffEntries, evidenceSpan } = require('../src/atlasModel');
+const { DETAIL_LIMIT, createAtlas, validateAtlas, editAtlas, retainAtlasCitation, overviewComponents, detailPage, handoffEntries, evidenceSpan } = require('../src/atlasModel');
 const { atlasHtml } = require('../src/atlasView');
 
 function source(text, language = 'markdown') {
@@ -204,4 +204,70 @@ test('review displays the attributed joint premises and escapes captured and pro
   assert.match(html, /Discharges b/);
   assert.match(html, /data-focus="proposal-title"/);
   assert.match(html, /data-type="openPrevious"/);
+});
+
+test('regeneration carries only demonstrably identical retained citation occurrences and reader edits', () => {
+  const link = '[closed diagonal](separation.md#closed-diagonal)';
+  const text =
+    '## Lemma. Closed fiber products\n\nFor continuous maps to a Hausdorff space Z the fiber product is closed in the product.\n\n### Proof\n\nConsider the ' +
+    link +
+    '.\n\nApply the ' +
+    link +
+    '.\n';
+  const pin = 'mrw-outline:v2/local/' + 'a'.repeat(64) + '/1.0-1.10';
+  const reason =
+    'The common target Z must be Hausdorff for this step. Test the identity maps on a two-point indiscrete Z.';
+  const mdSource = (body, uri = 'file:///workspace/products.md') => ({
+    title: 'products.md',
+    uri,
+    language: 'markdown',
+    revision: digest(body),
+    text: body,
+  });
+  const build = (body, previous, uri) =>
+    createAtlas({ source: mdSource(body, uri), extraction: extractAtlasText(body, 'markdown'), previous });
+
+  const initial = build(text);
+  const [first, second] = initial.extraction.references;
+  assert.notEqual(first.start, second.start);
+  const edited = editAtlas(initial, {
+    type: 'component',
+    component: second.owner,
+    fields: { hypotheses: 'Z is Hausdorff.', nextUse: reason },
+  });
+  const pinned = retainAtlasCitation(edited, second.id, pin);
+  const beforeSnapshot = structuredClone(pinned);
+
+  // Identical input preserves exact second pin, reader explanation, attribution, and leaves first unpinned.
+  const same = build(text, pinned);
+  assert.deepEqual(pinned, beforeSnapshot, 'Regeneration must never mutate predecessor');
+  assert.equal(same.extraction.references[0].retainedPassage, undefined);
+  assert.equal(same.extraction.references[1].retainedPassage, pin);
+  const sameComp = same.components.find(c => c.id === second.owner);
+  assert.equal(sameComp.nextUse, reason);
+  assert.equal(sameComp.hypotheses, 'Z is Hausdorff.');
+  assert.equal(sameComp.attribution, 'Reader');
+  assert.equal(sameComp.carriedFrom, pinned.source.revision);
+
+  // Relocating the unchanged proof (prepended intro) still carries only the second pin and edit.
+  const relocated = build('## Intro\n\nSetup paragraph.\n\n' + text, pinned);
+  const relRefs = relocated.extraction.references;
+  assert.equal(relRefs[0].retainedPassage, undefined);
+  assert.equal(relRefs[1].retainedPassage, pin);
+  assert.equal(relocated.components.find(c => c.id === relRefs[1].owner).nextUse, reason);
+
+  // Changing the proof text leaves both the pin and reader explanation unresolved.
+  const changed = build(text.replace('Apply the ', 'Now apply the '), pinned);
+  assert.equal(changed.extraction.references[0].retainedPassage, undefined);
+  assert.equal(changed.extraction.references[1].retainedPassage, undefined);
+  assert.equal(changed.components.find(c => c.id === changed.extraction.references[1].owner).nextUse, '');
+
+  // Ambiguous duplicated proofs carry neither pin nor edit.
+  const duplicated = build(text + '\n' + text, pinned);
+  assert.ok(duplicated.extraction.references.every(ref => ref.retainedPassage === undefined));
+
+  // Different source URI carries nothing.
+  const otherUri = build(text, pinned, 'file:///workspace/other.md');
+  assert.ok(otherUri.extraction.references.every(ref => ref.retainedPassage === undefined));
+  assert.equal(otherUri.components.find(c => c.id === second.owner).nextUse, '');
 });

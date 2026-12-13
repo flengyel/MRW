@@ -141,15 +141,14 @@ function itemEvidence(atlas) {
   const entries = atlas.extraction.entries, content = atlas.source.text;
   const byId = new Map(entries.map(entry => [entry.id, entry]));
   const signature = new Map(entries.map(entry => {
-    const exact = part => part && digest(content.slice(part.start, part.end));
+    const exact = part => part && digest(content.slice(part.start, part.end).trimEnd());
     return [entry.id, JSON.stringify([entry.kind, entry.title, entry.label ?? null,
       exact(entry), exact(entry.statement), exact(entry.proof)])];
   }));
   const relationships = new Map(entries.map(entry => [entry.id, []]));
   for (const reference of atlas.extraction.references) {
     const owner = ownerOf(atlas.extraction, reference), target = reference.target;
-    const origin = [reference.kind, reference.label, content.slice(reference.start, reference.end), reference.status,
-      reference.retainedPassage];
+    const origin = [reference.kind, reference.label, content.slice(reference.start, reference.end), reference.status];
     if (owner) relationships.get(owner).push(['outgoing', ...origin,
       signature.get(target), (reference.candidates || []).map(id => signature.get(id))]);
     if (target) relationships.get(target).push(['incoming', ...origin, signature.get(owner), owner ?
@@ -166,6 +165,59 @@ function copyDescription(target, prior, revision) {
     attribution: prior.attribution, carriedFrom: prior.carriedFrom || revision };
 }
 
+function carryRetainedCitations(atlas, previous, moved) {
+  const prevEntries = new Map(previous.extraction.entries.map(entry => [entry.id, entry]));
+  const currEntries = new Map(atlas.extraction.entries.map(entry => [entry.id, entry]));
+  const sameRevision = atlas.source.revision === previous.source.revision;
+
+  const occurrenceKey = (doc, entries, reference, ownerId, mappedOwnerId = ownerId) => {
+    const exact = doc.source.text.slice(reference.start, reference.end);
+    if (ownerId) {
+      const entry = entries.get(ownerId);
+      if (!entry) return null;
+      return JSON.stringify([
+        'owned',
+        mappedOwnerId,
+        reference.start - entry.start,
+        reference.end - entry.start,
+        reference.kind ?? null,
+        reference.label,
+        reference.status,
+        exact,
+      ]);
+    }
+    if (!sameRevision) return null;
+    return JSON.stringify(['top', reference.start, reference.end, reference.kind ?? null, reference.label, reference.status, exact]);
+  };
+
+  const prevByKey = new Map();
+  for (const reference of previous.extraction.references) {
+    const prevOwner = ownerOf(previous.extraction, reference);
+    const mappedOwner = prevOwner ? moved.get(prevOwner) : null;
+    if (prevOwner && !mappedOwner) continue;
+    const key = occurrenceKey(previous, prevEntries, reference, prevOwner, mappedOwner);
+    if (!key) continue;
+    prevByKey.set(key, prevByKey.has(key) ? null : reference);
+  }
+
+  const currCounts = new Map();
+  const currKeys = atlas.extraction.references.map(reference => {
+    const currOwner = ownerOf(atlas.extraction, reference);
+    const key = occurrenceKey(atlas, currEntries, reference, currOwner);
+    if (key) currCounts.set(key, (currCounts.get(key) || 0) + 1);
+    return key;
+  });
+
+  atlas.extraction.references = atlas.extraction.references.map((reference, index) => {
+    if (reference.retainedPassage || !isAtlasNoteReference(atlas.source, reference)) return reference;
+    const key = currKeys[index];
+    if (!key || currCounts.get(key) !== 1) return reference;
+    const prior = prevByKey.get(key);
+    if (!prior?.retainedPassage) return reference;
+    return { ...reference, retainedPassage: prior.retainedPassage };
+  });
+}
+
 function carryCorrections(atlas, previous) {
   if (atlas.source.uri !== previous.source.uri) return atlas;
   const before = itemEvidence(previous), after = itemEvidence(atlas);
@@ -179,6 +231,7 @@ function carryCorrections(atlas, previous) {
     const target = current.get(key);
     if (prior.get(key) === id && target) moved.set(id, target);
   }
+  carryRetainedCitations(atlas, previous, moved);
   const corrections = new Map(previous.components.filter(c => !c.members && moved.has(c.id)).map(c => [moved.get(c.id), c]));
   atlas.components = atlas.components.map(c => corrections.has(c.id)
     ? copyDescription(c, corrections.get(c.id), previous.source.revision) : c);
