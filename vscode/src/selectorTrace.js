@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { milestoneSteps, projectStep } = require('./selectorProjection');
 
 const KERNEL_INFO_SCHEMA = 'ask.kernel-info';
 const TRACE_SCHEMA = 'ask.apply-flat-trace';
@@ -12,7 +13,6 @@ const MAX_TRACE_LINES = 4096;
 const MAX_TRACE_STEPS = 8192;
 const MAX_FORMULA_BYTES = 65536;
 const MAX_INLINE_RESULT_BYTES = 131072;
-const MAX_PROJECTED_ROUTES = 1024;
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const NODE_ID = /^line:([1-9][0-9]*)$/;
@@ -360,173 +360,6 @@ function parseSavedDocument(rawText) {
     return { kind: 'trace', receipt: null, trace };
   }
   throw new Error('Choose an ask.apply-flat-trace v1 JSON file or an MRW .mrw-selector.json receipt.');
-}
-
-function nodeOrigin(step, majorLineCount) {
-  if (step.kind === 'inference') return 'constructed';
-  const match = step.node_id && NODE_ID.exec(step.node_id);
-  const lineNumber = match ? Number(match[1]) : 0;
-  if (Number.isSafeInteger(majorLineCount) && majorLineCount > 0) {
-    return lineNumber <= majorLineCount ? 'major' : 'minor';
-  }
-  return 'major';
-}
-
-function milestoneSteps(trace) {
-  const milestones = [];
-  const firstOf = predicate => trace.steps.find(predicate)?.step;
-  const push = (id, label, step) => {
-    if (step) milestones.push({ id, label, step });
-  };
-  const majorLines = trace.inputs[0]?.line_count ?? 0;
-  push('inputs', 'Inputs', firstOf(s => s.kind === 'input'));
-  push('major', 'Major proof', firstOf(s => s.kind === 'import' && nodeOrigin(s, majorLines) === 'major'));
-  push('minor', 'Minor proof', firstOf(s => s.kind === 'import' && nodeOrigin(s, majorLines) === 'minor'));
-  push('antecedent', 'Common antecedent', firstOf(s => s.kind === 'antecedent_identification'));
-  push('inference', 'New inferences', firstOf(s => s.kind === 'inference'));
-  push('replay', 'Literal replay', firstOf(s => s.kind === 'literal_replay'));
-  push('verdict', 'Verdict', firstOf(s => s.kind === 'verdict'));
-  return milestones;
-}
-
-function projectStep(trace, stepNumber = trace.steps.length, hiddenIds = []) {
-  const clamped = Math.max(1, Math.min(trace.steps.length, Math.floor(stepNumber || 1)));
-  const prefix = trace.steps.slice(0, clamped);
-  const activeStep = prefix[prefix.length - 1];
-  const majorLines = trace.inputs[0]?.line_count ?? 0;
-  const ca = trace.common_antecedent;
-
-  const antecedentNodes = new Set();
-  const antecedentReady = prefix.some(s => s.kind === 'antecedent_identification');
-  if (ca && antecedentReady) {
-    antecedentNodes.add(`line:${ca.major_theorem_line}`);
-    antecedentNodes.add(`line:${ca.minor_theorem_line}`);
-    antecedentNodes.add(`line:${ca.major_closure_line}`);
-  }
-
-  const allNodes = [];
-  const byId = new Map();
-  const incoming = new Map();
-  const outgoing = new Map();
-
-  for (const s of prefix) {
-    if (!s.node_id) continue;
-    const origin = nodeOrigin(s, majorLines);
-    const node = {
-      id: s.node_id,
-      step: s.step,
-      kind: s.kind,
-      origin,
-      formula: s.formula || '',
-      rule: s.rule || '',
-      premises: [...s.premises],
-      detail: s.detail,
-      isCommonAntecedent: antecedentNodes.has(s.node_id),
-      isActive: activeStep.node_id === s.node_id,
-      isActivePremise: activeStep.premises.includes(s.node_id),
-    };
-    allNodes.push(node);
-    byId.set(node.id, node);
-    incoming.set(node.id, [...s.premises]);
-    outgoing.set(node.id, []);
-  }
-
-  for (const node of allNodes) {
-    for (const p of node.premises) {
-      if (outgoing.has(p)) outgoing.get(p).push(node.id);
-    }
-  }
-
-  // Reversible intermediate-vertex hiding: premises (zero incoming), goals/leaves
-  // (zero outgoing), active step's node, and common-antecedent endpoints stay visible.
-  const pinned = new Set();
-  for (const node of allNodes) {
-    if (!incoming.get(node.id).length || !outgoing.get(node.id).length || node.isActive || node.isCommonAntecedent) {
-      pinned.add(node.id);
-    }
-  }
-
-  const hidden = new Set(hiddenIds.filter(id => byId.has(id) && !pinned.has(id)));
-  const visibleNodes = allNodes.filter(node => !hidden.has(node.id));
-  const visibleIds = new Set(visibleNodes.map(n => n.id));
-
-  // Project edges through hidden intermediate vertices while preserving exact joint premises
-  // and witnesses of omitted vertices so the user can expand original steps.
-  const projectedEdges = [];
-  const edgeKeys = new Set();
-  const derivations = {};
-
-  function resolveVisiblePremises(nodeId) {
-    const node = byId.get(nodeId);
-    const result = new Set();
-    const omitted = new Set();
-    const stack = [...node.premises];
-    const visited = new Set();
-    let routeCount = 0;
-    while (stack.length) {
-      const current = stack.pop();
-      if (visited.has(current)) continue;
-      visited.add(current);
-      if (++routeCount > MAX_PROJECTED_ROUTES) {
-        throw new Error('Hiding these vertices exceeds the projected derivation bound.');
-      }
-      if (visibleIds.has(current)) {
-        result.add(current);
-      } else {
-        omitted.add(current);
-        for (const p of byId.get(current)?.premises || []) stack.push(p);
-      }
-    }
-    return { visible: [...result], omitted: [...omitted] };
-  }
-
-  for (const node of visibleNodes) {
-    const { visible, omitted } = resolveVisiblePremises(node.id);
-    derivations[node.id] = {
-      directPremises: node.premises,
-      visiblePremises: visible,
-      omittedNodes: omitted.map(id => ({
-        id,
-        rule: byId.get(id).rule,
-        formula: byId.get(id).formula,
-        premises: byId.get(id).premises,
-      })),
-    };
-    for (const from of visible) {
-      const key = `${from}->${node.id}`;
-      if (edgeKeys.has(key)) continue;
-      edgeKeys.add(key);
-      const via = omitted.length && !node.premises.includes(from) ? omitted : [];
-      projectedEdges.push({
-        from,
-        to: node.id,
-        via,
-        active: activeStep.node_id === node.id && activeStep.premises.includes(from),
-      });
-    }
-  }
-
-  const replayed = prefix.some(s => s.kind === 'literal_replay');
-  const verdictReached = prefix.some(s => s.kind === 'verdict');
-
-  return {
-    step: clamped,
-    totalSteps: trace.steps.length,
-    activeStep,
-    nodes: visibleNodes,
-    totalNodes: allNodes.length,
-    edges: projectedEdges,
-    hidden: [...hidden],
-    pinned: [...pinned],
-    derivations,
-    antecedentVisible: antecedentReady,
-    commonAntecedent: antecedentReady ? ca : null,
-    replayed,
-    verdictReached,
-    verification: trace.verification,
-    result: verdictReached ? trace.result : null,
-    milestones: milestoneSteps(trace),
-  };
 }
 
 module.exports = {

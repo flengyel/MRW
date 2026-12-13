@@ -12,7 +12,7 @@ The installed **MRW: Open Tutorial** command describes the active extension buil
 | Revisit a proof step or example | [Questions, attempts and spaced review](ACTIVE_STUDY_WORKFLOW.md) |
 | Work through a proof with its cited passages and questions | [Proof work](PROOF_STUDY_WORKFLOW.md) |
 | Choose a workspace, check prerequisites and repeat setup | [Workspace setup](WORKSPACE_SETUP.md) |
-| Open documents, navigate Contents, follow links and return | [Documents and Contents](READING_OUTLINE_WORKFLOW.md) |
+| Open documents, navigate Contents, follow links and return | [Documents and Contents](READING_OUTLINE_WORKFLOW.md) · [Document navigation](DOCUMENT_NAVIGATION.md) |
 | Outline a work and cite passages across works | [Outline a book, chapter or paper](READING_OUTLINE_WORKFLOW.md#outline-a-book-chapter-or-paper) |
 | Sample definitions and theorems or read selected feeds | [Book Sampler and Mathematics News](READING_COMPANIONS.md) |
 | Reopen recent notes, PDFs and text files | [Recent Documents](RECENT_DOCUMENTS.md) |
@@ -20,21 +20,25 @@ The installed **MRW: Open Tutorial** command describes the active extension buil
 | Understand note handoff and companion boundaries | [Notes applications](NOTE_COMPANIONS.md) |
 | Configure Obsidian note creation | [Obsidian New Note command](OBSIDIAN_WORKFLOW.md#new-note) |
 | Find Zotero references, insert citations and retain attachments | [Zotero](ZOTERO_WORKFLOW.md) |
-| Connect and inspect shared usage history | [Usage history](USAGE_HISTORY.md) |
+| Connect and inspect shared usage history | [Usage history](USAGE_HISTORY.md) · [History activity view](HISTORY_ACTIVITY_VIEW.md) |
 | Render TikZ or Xy-pic in notes and reader annotations | [Diagram rendering](TIKZ_WORKFLOW.md) |
 | Retain a Stacks Project or Kerodon section | [Published sections](STACKS_WORKFLOW.md) |
 | Retain a Clowder section, result or item | [Clowder](CLOWDER_WORKFLOW.md) |
 | Retain an nLab page or heading | [nLab](NLAB_WORKFLOW.md) |
 | Distinguish a source item, its revision and a quoted passage | [Source identifiers](SOURCE_IDENTIFIERS.md) |
 | Ask about a passage using Codex or MRW's separate API connector | [AI assistance](READER_AI_WORKFLOW.md) |
-| Understand a claim's grounds, assumptions and checked inference steps | [Justification Logic: purpose, example and current tools](JUSTIFICATION_WORKFLOW.md) |
+| Understand a claim's grounds, assumptions and checked inference steps | [Justification Logic: purpose, example and current tools](JUSTIFICATION_WORKFLOW.md) · [Euclid's lemma](JUSTIFICATION_EUCLID_EXAMPLE.md) · [Route search and withdrawal](JUSTIFICATION_ROUTE_SEARCH.md) |
+| Compare manuscript statements with pinned Lean declarations | [Paper–Lean correspondence review](CORRESPONDENCE_REVIEW.md) |
+| Run Rust `ask-kernel` selector applications and animate proof traces | [Selector kernel workflow](SELECTOR_KERNEL_WORKFLOW.md) |
+| Write reader notes beside retained source passages | [Reader note writing](READER_NOTE_WRITING.md) |
 | Select passages, review a companion proposal and admit grounds | [Grounds from existing notes](SOURCE_GROUNDS_WORKFLOW.md) |
 | Inspect and edit a proof outline | [Proof outlines](PROOF_GRAPH_WORKFLOW.md) |
-| Use SageMath through Jupyter and SagePod | [SagePod setup](GETTING_STARTED_WSL_SAGEPOD.md) |
+| Use SageMath through Jupyter and SagePod | [SagePod setup](GETTING_STARTED_WSL_SAGEPOD.md) · [SagePod notebook workflow](SAGEPOD_NOTEBOOK_WORKFLOW.md) |
 | Retain, compare and export notebook results | [Notebook results](NOTEBOOK_RESULTS.md) |
 | Study Lean with editable examples, native goals and Return | [Lean study](LEAN_STUDY_WORKFLOW.md) |
 | Choose extensions, OCR and computation tools | [Companion software](RECOMMENDED_EXTENSIONS.md) |
 | Queue SageMath batch jobs using SagePod | [SageQueue and component roles](RECOMMENDED_EXTENSIONS.md#sagemath-sagepod-jupyter-and-sagequeue) |
+| Archive, restore or delete saved studies and saved sources | [Study lifecycle](STUDY_LIFECYCLE.md) · [Saved-source Trash](SAVED_SOURCE_TRASH.md) |
 | Move or reconnect saved source records | [Saved-work storage](ARTIFACT_STORAGE.md) |
 | Prepare to rename a folder containing an MRW workspace | [Folder renaming](FOLDER_RENAME_WORKFLOW.md) |
 
@@ -51,7 +55,19 @@ The installed **MRW: Open Tutorial** command describes the active extension buil
 - [Codex maintenance from reports](CODEX_MAINTENANCE.md): compare periodic findings
   with current design, make bounded corrections and retain unresolved work.
 - [Selective contract formalization](CONTRACT_FORMALIZATION.md): the first
-  relocation pilot, later models and the implementation-correspondence requirement.
+  relocation pilot ([contract pilot](CONTRACT_PILOT.md)), later models and the
+  implementation-correspondence requirement.
+- [Proof outlines and mathematical atlases](PROOF_OUTLINES.md): representation
+  boundaries, vertex elimination and atlas generation.
+- [Workspace relocation design](WORKSPACE_RELOCATION_DESIGN.md): verified
+  relocation authority, recovery and reconnection rules.
+- [Source plugins](SOURCE_PLUGINS.md): source-reader API 1 contract and isolation rules.
+- [Notebook provenance profile](NOTEBOOK_PROVENANCE_PROFILE.md): captured notebook
+  provenance records and producer accounts.
+- [Unfinished contexts](UNFINISHED_CONTEXTS.md) and [learning research](LEARNING_RESEARCH.md):
+  resumption requirements and manuscript-study evaluation methodology.
+- [Native test isolation](NATIVE_TEST_ISOLATION.md): disposable fixtures and
+  host-isolation rules for native checks.
 - [Existing-note citation rendering](ZOTERO_WORKFLOW.md#citation-rendering-in-existing-notes):
   local bibliography and read-only Zotero / Better BibTeX lookup.
 

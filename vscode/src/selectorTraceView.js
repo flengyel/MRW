@@ -8,7 +8,9 @@ let cachedPlaybackScript = null;
 
 function playbackScriptSource() {
   if (cachedPlaybackScript === null) {
-    cachedPlaybackScript = fs.readFileSync(path.join(__dirname, 'selectorPlayback.js'), 'utf8');
+    const projection = fs.readFileSync(path.join(__dirname, 'selectorProjection.js'), 'utf8');
+    const playback = fs.readFileSync(path.join(__dirname, 'selectorPlayback.js'), 'utf8');
+    cachedPlaybackScript = `${projection}\n${playback}`;
   }
   return cachedPlaybackScript;
 }

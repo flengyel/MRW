@@ -22,6 +22,7 @@ const { renderSelectorTraceHtml, safeJsonForScript } = require('../src/selectorT
 const FIXTURE_PATH = path.join(__dirname, 'fixtures', 'rust-trace-0.json');
 const FIXTURE_RAW = fs.readFileSync(FIXTURE_PATH, 'utf8');
 const FIXTURE_OBJ = JSON.parse(FIXTURE_RAW);
+const PROJECTION_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'selectorProjection.js'), 'utf8');
 const PLAYBACK_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'selectorPlayback.js'), 'utf8');
 
 function clone(obj) {
@@ -323,7 +324,7 @@ test('selectorPlayback UI supports Play/Pause, stepping, milestones, vertex hidi
     performance: { now: () => 0 },
   };
   const sandbox = { window, document };
-  vm.runInNewContext(PLAYBACK_SOURCE, sandbox);
+  vm.runInNewContext(`${PROJECTION_SOURCE}\n${PLAYBACK_SOURCE}`, sandbox);
 
   const trace = validateApplyFlatTrace(clone(FIXTURE_OBJ));
   const receipt = createReceipt({

@@ -1036,6 +1036,54 @@
         {
           "command": "mrw.studyLean4",
           "when": "false"
+        },
+        {
+          "command": "mrw.returnToAtlas",
+          "when": "mrw.atlasCanReturn || resourceScheme == mrw-atlas-source"
+        },
+        {
+          "command": "mrw.leanStudyInfo",
+          "when": "resourcePath in mrw.leanLessonPaths && resourceExtname == .lean"
+        },
+        {
+          "command": "mrw.editDocumentSource",
+          "when": "resourceScheme =~ /^(file|vscode-remote)$/ && (resourceExtname =~ /\\.(md|markdown)$/i)"
+        },
+        {
+          "command": "mrw.refreshCitations",
+          "when": "resourceExtname =~ /\\.(md|markdown)$/i"
+        },
+        {
+          "command": "mrw.revealReadingDocument",
+          "when": "view == mrw.readingOutline || editorLangId == markdown"
+        },
+        {
+          "command": "mrw.refreshReadingOutline",
+          "when": "view == mrw.readingOutline || editorLangId == markdown"
+        },
+        {
+          "command": "mrw.ask",
+          "when": "editorHasSelection && (resourceScheme == file || resourceScheme == untitled)"
+        },
+        {
+          "command": "mrw.addOutlineRegion",
+          "when": "editorHasSelection && (resourceScheme == file || resourceScheme == mrw-record)"
+        },
+        {
+          "command": "mrw.replaceOutlineRegion",
+          "when": "editorHasSelection && (resourceScheme == file || resourceScheme == mrw-record)"
+        },
+        {
+          "command": "mrw.setOutlineStatement",
+          "when": "editorHasSelection && (resourceScheme == file || resourceScheme == mrw-record)"
+        },
+        {
+          "command": "mrw.addOutlineContext",
+          "when": "editorHasSelection && (resourceScheme == file || resourceScheme == mrw-record)"
+        },
+        {
+          "command": "mrw.replaceOutlineContext",
+          "when": "editorHasSelection && (resourceScheme == file || resourceScheme == mrw-record)"
         }
       ],
       "editor/title": [
@@ -1062,6 +1110,11 @@
         {
           "command": "mrw.resumeProofStudy",
           "when": "resourceFilename =~ /\\.mrw-study\\.json$/",
+          "group": "navigation"
+        },
+        {
+          "command": "mrw.openSelectorTrace",
+          "when": "resourceFilename =~ /\\.mrw-selector\\.json$/",
           "group": "navigation"
         },
         {

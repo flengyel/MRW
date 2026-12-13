@@ -31,11 +31,23 @@ implication from Bézout’s identity to Euclid’s lemma leaves the route throu
 [Artemov and Fitting, chapters 2–3](https://doi.org/10.1017/9781108348034) ·
 [Euclid’s lemma](JUSTIFICATION_EUCLID_EXAMPLE.md) · [Checker specification](JUSTIFICATION_LOGIC_EXPERIMENT.md)
 
-Jupyter and SagePod run notebooks, the Lean extension checks proofs, and Zotero
-manages references. The optional diagnostics extension uses the inspection
-interface to produce local reports. A CoCalc adapter for remote projects and
-notebooks is proposed. [Integration boundaries](INTEGRATION_BOUNDARIES.md) ·
+Jupyter and SagePod run notebooks, the Lean extension checks proofs, Zotero
+manages references, and an optional local Rust `ask-kernel` binary constructs
+and replays concrete Hilbert selector applications directly from the VS Code
+host without Python or shell mediation (`scope: concrete_instance_only`). The
+optional diagnostics extension uses the inspection interface to produce local
+reports. A CoCalc adapter for remote projects and notebooks is proposed.
+[Integration boundaries](INTEGRATION_BOUNDARIES.md) ·
+[Selector kernel workflow](SELECTOR_KERNEL_WORKFLOW.md) ·
 [Diagnostics](DIAGNOSTICS_PLUGIN.md) · [CoCalc proposal](COCALC_ADAPTER.md)
+
+The Python core (`src/mrw`, invoked over `vscode/python/bridge.py`) owns record
+validation, exact request preparation, source imports, documentary/justification
+checking and immutable artifact storage. Host-side modules in `vscode/src` own
+VS Code commands, webviews, document navigation, workspace relocation, study
+views and direct local companion adapters (such as `ask-kernel`, Pandoc
+citations and Zotero loopback queries). Both layers maintain acyclic module
+dependencies verified by `tests/test_architecture_dag.py`.
 
 The separate Lean library `MRW.Contracts` models relocation and the preservation
 of exact citations. Its proofs concern the model. Tests compare selected
