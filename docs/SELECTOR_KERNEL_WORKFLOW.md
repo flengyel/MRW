@@ -25,17 +25,31 @@ verification receipt.
   - Direct Rust execution of `ask-kernel info --json` and
     `ask-kernel apply-flat --trace-json MAJOR.buss MINOR.buss GOAL.buss`
     through `child_process.spawn` with `shell: false` (no Python, no shell).
-  - Strict validation of `ask.kernel-info` v1 and `ask.apply-flat-trace` v1,
-    including SHA-256 verification of the executable, all three `.buss` inputs
-    before and after execution, and inline `buss_hex` output bytes.
-  - Immutable local verification receipts (`mrw.selector-kernel-receipt` v1,
-    written atomically without overwrite at mode `0600`).
+  - Strict validation of `ask.kernel-info` v1 and `ask.apply-flat-trace` v1
+    (shared across live ingestion and offline viewing), enforcing strict UTF-8,
+    SHA-256 verification of the executable, all three `.buss` inputs before and
+    after execution, inline `buss_hex` output bytes, and structural agreement
+    across exit codes, kernel descriptors, named endpoints, ordered premises,
+    sentence closure, line counts, goal/result conclusions, and terminal replay
+    and verdict steps while preserving genuine partial rejections.
+  - Immutable local verification receipts (`mrw.selector-kernel-receipt` v1),
+    embedding the exact captured UTF-8 stdout bytes (`raw_trace_utf8`, up to
+    4 MiB) for offline digest and display verification while keeping consistent
+    legacy v1 receipts readable with an explicit unverifiable-digest notice.
+    Receipts are published via same-directory `0600` staging, `fsync`, atomic
+    no-overwrite `link(2)`, parent-directory `fsync`, and safe cleanup.
   - Stepwise animated SVG proof-construction playback (Play/Pause, Forward/Back,
     Start/End, speed control, step scrubber, milestone jumps, common-antecedent
-    and inference highlighting, reversible intermediate-vertex hiding with
-    original-step expansion, and `prefers-reduced-motion` support).
+    and inference highlighting, path-specific reversible intermediate-vertex
+    hiding with ordered and repeated premises preserved on expansion, and
+    `prefers-reduced-motion` support), clearly distinguishing **live Rust
+    verification** from **historical saved receipts** and **historical imported
+    raw traces**.
   - Completely offline playback of saved `.mrw-selector.json` receipts and raw
     `ask.apply-flat-trace` v1 JSON traces when `ask-kernel` is not configured.
+    Opening from an editor title action honors the supplied file URI over any
+    other active editor and rejects unsupported resource schemes without
+    choosing another file.
 - **Open mathematical work (distinct from this workflow):**
   - Uniform Peano Arithmetic (PA) verification of selector composition remains
     open in the proof-theory repository.
@@ -101,24 +115,32 @@ All commands are available from the Command Palette and under **MRW → Proofs**
   *Common antecedent*, *New inferences*, *Literal replay*, or *Verdict*.
 - **Reversible vertex hiding:** Select any non-pinned intermediate proof line
   and choose **Hide intermediate vertex** to project derivations through it
-  while retaining the exact list of omitted steps. Use **Expand original
-  steps** on a downstream vertex or **Restore all hidden** to recover the
-  complete original graph. Premise leaves, current goal leaves, the active
+  while attributing omitted vertices strictly per directed path (`via` lists
+  only intermediates on paths from that specific visible premise to the target)
+  and retaining all original ordered and repeated premises. Use **Expand
+  original steps** on a downstream vertex or **Restore all hidden** to recover
+  the complete original graph. Premise leaves, current goal leaves, the active
   step, and matched common-antecedent endpoints stay pinned.
 
 ## Security and resource bounds
 
 - **Direct execution:** `spawn(executable, argv, { shell: false, stdio: ['ignore', 'pipe', 'pipe'] })`.
-- **Size limits:** 8 MiB per `.buss` input and per JSON trace/receipt, 64 MiB
-  for the `ask-kernel` executable, 64 KiB for `stderr`, 4,096 proof lines,
-  8,192 trace steps, and 65,536 bytes per formatted formula.
-- **Inert rendering:** The playback webview uses a strict nonce Content
-  Security Policy (`default-src 'none'`, `base-uri 'none'`, `form-action 'none'`)
-  and inserts all formulas, rules, details, and digests strictly via
-  `textContent`.
-- **No-overwrite receipts:** Receipts are written with `O_CREAT | O_EXCL | O_NOFOLLOW`
-  at mode `0600` and never modify or overwrite existing `.buss` inputs or
-  existing receipt files.
+- **Size limits:** 8 MiB per `.buss` input and per JSON trace/receipt, 4 MiB
+  for embedded `raw_trace_utf8` stdout in new receipts, 64 MiB for the
+  `ask-kernel` executable, 64 KiB for `stderr`, 4,096 proof lines, 8,192 trace
+  steps, and 65,536 bytes per formatted formula.
+- **Inert rendering and historical provenance:** The playback webview uses a
+  strict nonce Content Security Policy (`default-src 'none'`, `base-uri 'none'`,
+  `form-action 'none'`) and inserts all formulas, rules, details, and digests
+  strictly via `textContent`. Offline playback labels recorded verdicts as
+  historical and notes that a local SHA-256 digest verifies byte integrity but
+  cannot authenticate external authorship.
+- **Atomic no-overwrite receipts:** Receipts are staged in a private `0600`
+  same-directory file, synced with `fsync`, published atomically with
+  no-replace `link(2)` (rejecting pre-existing files, concurrent races, and
+  symlinks), followed by parent-directory `fsync` and safe staging cleanup. A
+  mid-write failure leaves the destination free for retry; a post-link cleanup
+  error preserves the published destination intact.
 
 See also [Integration boundaries](INTEGRATION_BOUNDARIES.md),
 [Proof graph workflow](PROOF_GRAPH_WORKFLOW.md), and

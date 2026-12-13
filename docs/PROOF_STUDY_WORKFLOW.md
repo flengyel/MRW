@@ -104,9 +104,14 @@ Use **Return to Atlas**, then **Save atlas revision** to keep the link. On
 reopening the atlas in the same workspace and private store, **Open retained
 passage** opens the selected wording at its earlier revision. **Return to
 Document** selects the same citing occurrence, even if identical links appear
-elsewhere in the proof. Write why the statement applies in your working note.
-Use **Insert Source or Passage Link…** to cite the retained passage there.
-Missing files or headings are reported when you follow the link.
+elsewhere in the proof. Regenerating from an unchanged (or relocated unchanged)
+passage carries only demonstrably identical scoped citation pins and reader
+corrections, leaving changed or ambiguous occurrences unresolved and preserving
+the predecessor atlas untouched. Retained citations are never copied
+automatically into a handoff, admission or inference. Write why the statement
+applies in your working note. Use **Insert Source or Passage Link…** to cite
+the retained passage there. Missing files or headings are reported when you
+follow the link.
 
 Use **Copy handoff for Codex** to copy only the selected inputs. **Import
 companion outline** opens a review. Inspect which premises are used together
