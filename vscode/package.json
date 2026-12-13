@@ -1114,7 +1114,7 @@
         },
         {
           "command": "mrw.openSelectorTrace",
-          "when": "resourceFilename =~ /\\.mrw-selector\\.json$/",
+          "when": "resourceScheme =~ /^(file|vscode-remote)$/ && resourceFilename =~ /\\.mrw-selector\\.json$/",
           "group": "navigation"
         },
         {

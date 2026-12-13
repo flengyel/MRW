@@ -525,3 +525,108 @@ test('writeReceiptFile uses atomic no-overwrite staging with cleanup on ENOSPC, 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('mrw.openSelectorTrace honors editor/title Uri, preserves palette/picker/string routes, and rejects unsupported resources', async () => {
+  const dir = fs.realpathSync(makeTempDir());
+  const { pathToFileURL } = require('node:url');
+  const { createReceipt } = require('../src/selectorTrace');
+  const receipt = createReceipt({
+    binaryPath: '/opt/ask-kernel',
+    binarySha256: 'c'.repeat(64),
+    kernelInfo: {
+      schema: 'ask.kernel-info',
+      version: 1,
+      kernel: {
+        name: 'ask-kernel',
+        crate: 'artemov-selector-kernel',
+        version: '0.1.0',
+        git_commit: null,
+        profile: 'release',
+        apply_flat_trace_schema: 'ask.apply-flat-trace',
+        apply_flat_trace_version: 1,
+      },
+    },
+    inputFiles: FIXTURE_OBJ.inputs.map(i => ({ ...i, path: `/tmp/${i.role}.buss` })),
+    rawTraceText: FIXTURE_RAW,
+    trace: JSON.parse(FIXTURE_RAW),
+    exitCode: 0,
+    capturedAt: '2026-12-13T12:00:00.000Z',
+  });
+
+  try {
+    const fileA = path.join(dir, 'A.mrw-selector.json');
+    const fileB = path.join(dir, 'B.mrw-selector.json');
+    await writeReceiptFile(fileA, receipt);
+    await writeReceiptFile(fileB, receipt);
+
+    const fileUri = fsPath => ({ scheme: 'file', path: fsPath, fsPath, toString: () => pathToFileURL(fsPath).href });
+    const handlers = new Map();
+    let pickerCalls = 0;
+    let pickerSelection = null;
+    const vscode = {
+      Uri: { file: fileUri, isUri: u => !!u?.scheme && typeof u.path === 'string' },
+      ViewColumn: { Beside: 2 },
+      window: {
+        activeTextEditor: { document: { uri: fileUri(fileB) } },
+        showOpenDialog: async () => {
+          pickerCalls += 1;
+          return pickerSelection;
+        },
+        createWebviewPanel: () => ({ webview: { html: '', onDidReceiveMessage() {} }, dispose() {} }),
+      },
+    };
+    registerSelectorKernel({
+      vscode,
+      context: { subscriptions: [] },
+      register: (id, fn) => handlers.set(id, fn),
+    });
+    const openTrace = handlers.get('mrw.openSelectorTrace');
+
+    // 1. Supplied editor/title Uri for A takes precedence when B is active.
+    const fromTitleWithB = await openTrace(fileUri(fileA), { groupId: 1 });
+    assert.equal(fromTitleWithB.filePath, fileA);
+    assert.equal(fromTitleWithB.originMode, 'saved_receipt');
+    assert.equal(pickerCalls, 0);
+
+    // 2. Supplied editor/title Uri for A works when no editor is active.
+    vscode.window.activeTextEditor = null;
+    const fromTitleNoEditor = await openTrace(fileUri(fileA), { groupId: 1 });
+    assert.equal(fromTitleNoEditor.filePath, fileA);
+    assert.equal(pickerCalls, 0);
+
+    // 3. Unsupported scheme rejects cleanly without falling back to B or picker.
+    vscode.window.activeTextEditor = { document: { uri: fileUri(fileB) } };
+    await assert.rejects(
+      () => openTrace({ scheme: 'untitled', path: '/untitled-1', fsPath: '/untitled-1' }),
+      /unsupported resource \(untitled\)/
+    );
+    await assert.rejects(
+      () => openTrace({ scheme: 'git', path: fileA, fsPath: fileA }),
+      /unsupported resource \(git\)/
+    );
+    assert.equal(pickerCalls, 0);
+
+    // 4. Command Palette (no arg) opens active .mrw-selector.json editor B without picker.
+    const fromPaletteActive = await openTrace();
+    assert.equal(fromPaletteActive.filePath, fileB);
+    assert.equal(pickerCalls, 0);
+
+    // 5. Command Palette (no arg, non-selector active editor) uses picker; cancel returns null.
+    vscode.window.activeTextEditor = { document: { uri: fileUri(path.join(dir, 'notes.md')) } };
+    pickerSelection = null;
+    assert.equal(await openTrace(), null);
+    assert.equal(pickerCalls, 1);
+
+    pickerSelection = [fileUri(fileA)];
+    const fromPicker = await openTrace();
+    assert.equal(fromPicker.filePath, fileA);
+    assert.equal(pickerCalls, 2);
+
+    // 6. Direct string path continues to work.
+    const fromString = await openTrace(fileB);
+    assert.equal(fromString.filePath, fileB);
+    assert.equal(pickerCalls, 2);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

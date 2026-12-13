@@ -241,13 +241,32 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
     return runResult;
   });
 
-  register('mrw.openSelectorTrace', async (filePath = null) => {
-    let targetPath = typeof filePath === 'string' && filePath.trim() ? filePath.trim() : null;
+  function resolveExplicitTraceResource(resource) {
+    if (resource === null || resource === undefined) return null;
+    if (typeof resource === 'string') {
+      const trimmed = resource.trim();
+      if (!trimmed) throw new Error('Invalid selector trace path.');
+      return trimmed;
+    }
+    const isUriLike =
+      Boolean(vscode.Uri?.isUri?.(resource)) ||
+      (typeof resource === 'object' && typeof resource.scheme === 'string');
+    if (isUriLike) {
+      if (resource.scheme !== 'file' || typeof resource.fsPath !== 'string' || !resource.fsPath.trim()) {
+        throw new Error(
+          `Cannot open selector trace from unsupported resource (${resource.scheme || 'unknown'}). Save or choose a local .json file.`
+        );
+      }
+      return resource.fsPath.trim();
+    }
+    throw new Error('Unsupported selector trace target. Choose a local .json file.');
+  }
+
+  register('mrw.openSelectorTrace', async (resource = null) => {
+    let targetPath = resolveExplicitTraceResource(resource);
     if (!targetPath) {
-      const activePath =
-        vscode.window.activeTextEditor?.document?.uri?.scheme === 'file'
-          ? vscode.window.activeTextEditor.document.uri.fsPath
-          : null;
+      const activeUri = vscode.window.activeTextEditor?.document?.uri;
+      const activePath = activeUri?.scheme === 'file' ? activeUri.fsPath : null;
       if (activePath && /\.mrw-selector\.json$/i.test(activePath)) {
         targetPath = activePath;
       }
