@@ -3,10 +3,10 @@
 The recommended installation is **MRW plus MRW Diagnostics** on the same
 workspace host. These packages are available in the latest published release:
 
-- [MRW 0.24.26](https://github.com/flengyel/MRW/releases/download/v0.24.26/mrw-0.24.26.vsix): reading, notes, sources and research tools.
-- [MRW Diagnostics 0.1.8](https://github.com/flengyel/MRW/releases/download/v0.24.26/mrw-diagnostics-0.1.8.vsix): feature-use and integrity reports.
+- [MRW 0.24.27](https://github.com/flengyel/MRW/releases/download/v0.24.27/mrw-0.24.27.vsix): reading, notes, sources and research tools.
+- [MRW Diagnostics 0.1.9](https://github.com/flengyel/MRW/releases/download/v0.24.27/mrw-diagnostics-0.1.9.vsix): feature-use and integrity reports.
 
-[Release notes and SHA256SUMS](https://github.com/flengyel/MRW/releases/tag/v0.24.26)
+[Release notes and SHA256SUMS](https://github.com/flengyel/MRW/releases/tag/v0.24.27)
 cover both downloads. Diagnostics can be omitted; MRW's essential storage checks
 and recording stay in core. Weekly reports are opt-in even when both are installed.
 
@@ -55,17 +55,17 @@ workspace there and perform the same Python and extension-host checks.
 
 ### 2. Install both VSIX packages in that workspace host
 
-Run **Extensions: Install from VSIX…** and install `mrw-0.24.26.vsix` first,
-then `mrw-diagnostics-0.1.8.vsix`. Install both in the same WSL/SSH workspace host.
+Run **Extensions: Install from VSIX…** and install `mrw-0.24.27.vsix` first,
+then `mrw-diagnostics-0.1.9.vsix`. Install both in the same WSL/SSH workspace host.
 Alternatively, use that window's Linux terminal and substitute the package paths:
 
 ```sh
-code --install-extension /absolute/path/to/mrw-0.24.26.vsix
-code --install-extension /absolute/path/to/mrw-diagnostics-0.1.8.vsix
+code --install-extension /absolute/path/to/mrw-0.24.27.vsix
+code --install-extension /absolute/path/to/mrw-diagnostics-0.1.9.vsix
 code --list-extensions --show-versions
 ```
 
-Confirm `flengyel.mrw@0.24.26` and `flengyel.mrw-diagnostics@0.1.8` under the
+Confirm `flengyel.mrw@0.24.27` and `flengyel.mrw-diagnostics@0.1.9` under the
 WSL/SSH host's installed extensions. After installing both, save unfinished work
 and reload once if VS Code requests it. Keep workspace storage when upgrading.
 After activation, hover over the extension’s Activity Bar icon to check the
