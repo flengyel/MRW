@@ -30,3 +30,16 @@ test('optional diagnostics status and supported actions are discoverable without
  h.picks.push(history,rows=>rows.find(x=>x.command==='mrwDiagnostics.featureUse'));await h.handlers.get('mrw.companionTools')();
  assert.deepEqual(h.calls,[['mrwDiagnostics.featureUse']]);
 });
+test('Artemov Selector Kernel setup entry opens actions and Examples includes bundled PA proof',async()=>{
+ const h=harness();
+ h.picks.push(
+  rows=>rows.find(x=>x.label==='Companions and setup status'),
+  rows=>rows.find(x=>x.label==='Artemov Selector Kernel (Rust)'),
+  rows=>rows.find(x=>x.command==='mrw.openSelectorExample')
+ );
+ await h.handlers.get('mrw.companionTools')();
+ assert.deepEqual(h.calls,[['mrw.openSelectorExample']]);
+ h.picks.push(rows=>rows.find(x=>x.command==='mrw.openSelectorExample'));
+ await h.handlers.get('mrw.openLearningMaterials')();
+ assert.deepEqual(h.calls,[['mrw.openSelectorExample'],['mrw.openSelectorExample']]);
+});

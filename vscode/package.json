@@ -816,17 +816,22 @@
       },
       {
         "command": "mrw.runSelectorApplication",
-        "title": "Run Selector Kernel Application (Rust)…",
+        "title": "Run Artemov Selector Kernel (Modus Ponens)…",
         "category": "MRW"
       },
       {
         "command": "mrw.openSelectorTrace",
-        "title": "Open Saved Selector Trace / Record…",
+        "title": "Play Artemov Proof…",
+        "category": "MRW"
+      },
+      {
+        "command": "mrw.openSelectorExample",
+        "title": "Play Artemov Proof Example (PA Modus Ponens)",
         "category": "MRW"
       },
       {
         "command": "mrw.inspectSelectorKernel",
-        "title": "Check Selector Kernel Identity",
+        "title": "Check Artemov Selector Kernel (Rust)",
         "category": "MRW"
       }
     ],

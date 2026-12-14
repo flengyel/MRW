@@ -14,8 +14,16 @@ const SETUP = {
   ['Connect Zotero…','connectZotero'], ['Add source plugin…','addSourcePlugin'],
   ['Manage source plugins…','manageSourcePlugins'], ['Add Lean lesson pack…','addLeanLessonPack'],
   ['Manage Lean lesson packs…','manageLeanLessonPacks'], ['Build local justification checker','setupJustificationChecker'],
-  ['Selector kernel setting',null,null,'mrw.selectorKernelExecutable'],
-  ['Check selector kernel identity','inspectSelectorKernel'],
+  ['Artemov Selector Kernel setting',null,null,'mrw.selectorKernelExecutable'],
+  ['Check Artemov Selector Kernel (Rust)','inspectSelectorKernel'],
+ ]},
+ selectorKernel: {title: 'Artemov Selector Kernel (Rust)', rows: [
+  ['Play Artemov Proof Example (PA Modus Ponens)','openSelectorExample'],
+  ['Play Artemov Proof…','openSelectorTrace'],
+  ['Run Artemov Selector Kernel (Modus Ponens)…','runSelectorApplication'],
+  ['Check Artemov Selector Kernel (Rust)','inspectSelectorKernel'],
+  ['Configure executable path (mrw.selectorKernelExecutable)',null,null,'mrw.selectorKernelExecutable'],
+  ['Read setup guide (GitHub)',null,'SELECTOR_KERNEL_WORKFLOW.md'],
  ]},
  diagnostics: {title: 'History and diagnostics', rows: [
   ['Configure history…','configureHistory'], ['Feature use…','mrwDiagnostics.featureUse'],
@@ -50,9 +58,10 @@ const GROUPS={
   ['Open Mathematical Atlas…','openAtlas'],
   ['Correspondence review…','correspondenceReview'],
   ['Justification…','openJustification'],['Open Proof Outline…','openProofOutline'],['Open Lean proof and keep Return','openProof'],['Resume Lean study','resumeLeanStudy'],['Actions for selected lesson…','leanStudyActions'],['Work through a proof…','prepareProofStudy'],['Continue proof work','resumeProofStudy'],
-  ['Run Selector Kernel Application (Rust)…','runSelectorApplication'],
-  ['Open Saved Selector Trace / Record…','openSelectorTrace'],
-  ['Check Selector Kernel Identity','inspectSelectorKernel']],
+  ['Play Artemov Proof…','openSelectorTrace'],
+  ['Play Artemov Proof Example (PA Modus Ponens)','openSelectorExample'],
+  ['Run Artemov Selector Kernel (Modus Ponens)…','runSelectorApplication'],
+  ['Check Artemov Selector Kernel (Rust)','inspectSelectorKernel']],
  earlierWork:[['Resume saved study','resumeStudy'],['Resume investigation','resumeInvestigation'],
   ['Correspondence reports…','correspondenceReports'],
   ['Inspect study history','inspectStudyHistory'],['Export study history…','exportStudyHistory'],['Show archived studies','showArchivedStudies'],
@@ -72,7 +81,7 @@ function companionStatus(vscode){
   {label:'MRW Diagnostics',description:ext('flengyel.mrw-diagnostics')+'; weekly reporting opt-in is configured separately',guide:'DIAGNOSTICS_PLUGIN.md'},
   {label:'Codex and companion plugins',description:'Separate application; manual reviewable handoff',guide:'READER_AI_WORKFLOW.md'},
   {label:'Emacs',description:c.get('orgCaptureTemplate','')?'capture template configured; server unchecked':'capture template not configured',guide:'NOTE_COMPANIONS.md#capture-a-passage-in-emacs'},
-  {label:'Artemov Selector Kernel (Rust)',description:c.get('selectorKernelExecutable','')?'executable configured; identity checked only on demand':'uses ask-kernel on PATH or prompts to locate on first live run (offline playback always available)',guide:'SELECTOR_KERNEL_WORKFLOW.md'},
+  {label:'Artemov Selector Kernel (Rust)',description:c.get('selectorKernelExecutable','')?'executable configured; identity checked only on demand':'uses ask-kernel on PATH or prompts to locate on first live run (offline playback always available)',guide:'SELECTOR_KERNEL_WORKFLOW.md',menu:'selectorKernel'},
   {label:'SageQueue / Wolfram / The Archive',description:'No MRW adapter delivered',guide:'INTEGRATION_BOUNDARIES.md'}
  ];
 }
@@ -100,9 +109,13 @@ function registerCompanionTools({vscode,register,openSimplicialFibers}){
   if (selected.setting) return vscode.commands.executeCommand('workbench.action.openSettings',selected.setting);
   if (selected.guide === 'RECOMMENDED_EXTENSIONS.md') {
     const companion = await vscode.window.showQuickPick(companionStatus(vscode), {
-      title:'Companions and setup status', matchOnDescription:true, placeHolder:'Choose a setup guide'});
-    if (companion) return vscode.env.openExternal(vscode.Uri.parse(GUIDES + companion.guide));
-    return;
+      title:'Companions and setup status', matchOnDescription:true, placeHolder:'Choose a companion or setup guide'});
+    if (!companion) return;
+    if (companion.menu && SETUP[companion.menu]) {
+      const next = SETUP[companion.menu];
+      return choose(next.rows, next.title, commands);
+    }
+    return vscode.env.openExternal(vscode.Uri.parse(GUIDES + companion.guide));
   }
   if (selected.guide) return vscode.env.openExternal(vscode.Uri.parse(GUIDES + selected.guide));
  }
@@ -114,6 +127,7 @@ function registerCompanionTools({vscode,register,openSimplicialFibers}){
    {label:'Operads from finite lists', description:'Notes · list monad and operad substitution', command:'mrw.openOperadsNotes'},
    {label:'Counting fibers in simplicial tensors', description:'Ordered coefficients and sphere boundaries', open:openSimplicialFibers},
    {label:'Sums of odd integers', description:'Induction and two questions', command:'mrw.openStudyExample'},
+   {label:'Artemov selector proof (PA modus ponens)', description:'Animated Gentzen tree & proof-net · 31-line Hilbert derivation', command:'mrw.openSelectorExample'},
    {label:'Lean 4 lessons', description:'Built-in and registered lesson packs', command:'mrw.studyLean4'},
   ], {title:'Examples', placeHolder:'Choose an example or lesson', matchOnDescription:true});
   if (selected?.open) return selected.open();

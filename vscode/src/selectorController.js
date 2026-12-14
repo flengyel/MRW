@@ -7,6 +7,47 @@ const { resolveKernelExecutable, inspectKernel, runApplyFlat, writeReceiptFile }
 const { createSelectorTracePanel } = require('./selectorTraceView');
 
 const O_NOFOLLOW = fs.constants.O_NOFOLLOW || 0;
+const BUNDLED_EXAMPLE_PATH = path.join(__dirname, '..', 'media', 'selector-examples', 'pa-modus-ponens.json');
+const MAX_WORKSPACE_RECORDS = 50;
+
+function listSavedSelectorRecords(workspaceRoot) {
+  if (!workspaceRoot || typeof workspaceRoot !== 'string') return [];
+  const dirs = [
+    { dir: path.join(workspaceRoot, 'selector-proofs'), folderLabel: 'selector-proofs/' },
+    { dir: workspaceRoot, folderLabel: 'workspace root' },
+  ];
+  const found = [];
+  const seen = new Set();
+  for (const { dir, folderLabel } of dirs) {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (found.length >= MAX_WORKSPACE_RECORDS) break;
+      if (!entry.isFile() || !/\.mrw-selector\.json$/i.test(entry.name)) continue;
+      const fullPath = path.join(dir, entry.name);
+      if (seen.has(fullPath)) continue;
+      seen.add(fullPath);
+      try {
+        const stat = fs.lstatSync(fullPath);
+        if (!stat.isFile() || stat.isSymbolicLink()) continue;
+        found.push({
+          name: entry.name,
+          filePath: fullPath,
+          folderLabel,
+          mtimeMs: stat.mtimeMs || 0,
+        });
+      } catch {
+        // Ignore unreadable or transiently removed files.
+      }
+    }
+  }
+  found.sort((a, b) => b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name));
+  return found;
+}
 
 async function readBoundedUtf8File(filePath, maxBytes = MAX_TRACE_BYTES, label = 'selector trace file') {
   if (typeof filePath !== 'string' || !filePath.trim() || filePath.includes('\0')) {
@@ -82,6 +123,18 @@ async function resolveOrLocateExecutable(vscode, kernelRunner, { explicit = null
   });
   if (!picked) return null;
 
+  const pickedBase = path.basename(picked);
+  if (/\.json$/i.test(pickedBase)) {
+    throw new Error(
+      `You selected a JSON file (${pickedBase}), not the Rust ask-kernel executable. To view a saved proof trace or record, run "MRW: Play Artemov Proof…" instead. To configure the Rust kernel, select the ask-kernel binary (for example, target/release/ask-kernel).`
+    );
+  }
+  if (/\.buss$/i.test(pickedBase)) {
+    throw new Error(
+      `You selected a .buss proof file (${pickedBase}), not the Rust ask-kernel executable. First select the compiled ask-kernel binary (for example, target/release/ask-kernel); MRW will ask for the major, minor, and goal .buss files next.`
+    );
+  }
+
   // Verify the selected binary speaks ask.kernel-info v1 before saving it to settings.
   const inspected = await withCancellableProgress(vscode, 'Verifying selected ask-kernel executable…', signal =>
     kernelRunner.inspectKernel(picked, { signal })
@@ -127,8 +180,20 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
         ? 'selector-application.mrw-selector.json'
         : 'selector-rejected.mrw-selector.json';
     const rootFolder = vscode.workspace.workspaceFolders?.[0]?.uri;
-    const defaultUri =
-      rootFolder && vscode.Uri?.joinPath ? vscode.Uri.joinPath(rootFolder, defaultName) : undefined;
+    let defaultUri;
+    if (rootFolder && vscode.Uri?.joinPath) {
+      const proofsDir = rootFolder.fsPath ? path.join(rootFolder.fsPath, 'selector-proofs') : null;
+      const hasProofsDir = proofsDir && (() => {
+        try {
+          return fs.statSync(proofsDir).isDirectory();
+        } catch {
+          return false;
+        }
+      })();
+      defaultUri = hasProofsDir
+        ? vscode.Uri.joinPath(rootFolder, 'selector-proofs', defaultName)
+        : vscode.Uri.joinPath(rootFolder, defaultName);
+    }
     const target = await vscode.window.showSaveDialog({
       title: 'Save Selector Verification Record',
       filters: { 'MRW Selector Record': ['json'] },
@@ -223,7 +288,7 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
 
     const verdict = runResult.receipt.trace.verification.verdict;
     const label = verdict === 'accepted' ? 'Accepted' : 'Rejected';
-    const title = `Selector Proof Playback (Live · ${label})`;
+    const title = `Artemov Proof Playback (Live · ${label})`;
     openPlayback({
       title,
       trace: runResult.receipt.trace,
@@ -262,29 +327,13 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
     throw new Error('Unsupported selector trace target. Choose a local .json file.');
   }
 
-  register('mrw.openSelectorTrace', async (resource = null) => {
-    let targetPath = resolveExplicitTraceResource(resource);
-    if (!targetPath) {
-      const activeUri = vscode.window.activeTextEditor?.document?.uri;
-      const activePath = activeUri?.scheme === 'file' ? activeUri.fsPath : null;
-      if (activePath && /\.mrw-selector\.json$/i.test(activePath)) {
-        targetPath = activePath;
-      }
-    }
-    if (!targetPath) {
-      targetPath = await pickSingleFile(vscode, {
-        title: 'Open saved selector trace or verification record (.json)',
-        filters: { 'Selector Trace / Record': ['json'] },
-      });
-    }
-    if (!targetPath) return null;
-
+  async function openTraceFromPath(targetPath, { displayTitle = null } = {}) {
     const { realPath, bytes } = await readBoundedUtf8File(targetPath, MAX_TRACE_BYTES);
     const parsed = parseSavedDocument(bytes);
     const baseName = path.basename(realPath);
     const modeLabel = parsed.originMode === 'saved_receipt' ? 'Saved Record' : 'Imported Trace';
     const panel = openPlayback({
-      title: `Selector Playback (${modeLabel}) · ${baseName}`,
+      title: displayTitle || `Artemov Proof Playback (${modeLabel}) · ${baseName}`,
       trace: parsed.trace,
       receipt: parsed.receipt,
       originMode: parsed.originMode,
@@ -300,12 +349,78 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
       trace: parsed.trace,
       receipt: parsed.receipt,
     };
+  }
+
+  register('mrw.openSelectorExample', async () => {
+    if (!fs.existsSync(BUNDLED_EXAMPLE_PATH)) {
+      throw new Error('Bundled Artemov proof example is missing from this extension installation.');
+    }
+    return openTraceFromPath(BUNDLED_EXAMPLE_PATH, {
+      displayTitle: 'Artemov Proof Playback (Example) · PA Modus Ponens',
+    });
+  });
+
+  register('mrw.openSelectorTrace', async (resource = null) => {
+    let targetPath = resolveExplicitTraceResource(resource);
+    let customTitle = null;
+    if (!targetPath) {
+      const activeUri = vscode.window.activeTextEditor?.document?.uri;
+      const activePath = activeUri?.scheme === 'file' ? activeUri.fsPath : null;
+      if (activePath && /\.mrw-selector\.json$/i.test(activePath)) {
+        targetPath = activePath;
+      }
+    }
+    if (!targetPath && typeof vscode.window.showQuickPick === 'function') {
+      const workspaceRoot = vscode.workspace?.workspaceFolders?.[0]?.uri?.fsPath || null;
+      const savedRecords = listSavedSelectorRecords(workspaceRoot);
+      const items = savedRecords.map(rec => ({
+        label: rec.name,
+        description: `Saved verification record · ${rec.folderLabel}`,
+        action: 'open',
+        filePath: rec.filePath,
+      }));
+      if (fs.existsSync(BUNDLED_EXAMPLE_PATH)) {
+        items.push({
+          label: 'Example: PA modus ponens (31-line Hilbert proof)',
+          description: 'Bundled Artemov selector proof · ready to play offline',
+          action: 'example',
+          filePath: BUNDLED_EXAMPLE_PATH,
+        });
+      }
+      items.push({
+        label: 'Browse for another proof trace or record (.json)…',
+        description: 'Choose any .mrw-selector.json or ask.apply-flat-trace file',
+        action: 'browse',
+      });
+      const picked = await vscode.window.showQuickPick(items, {
+        title: 'Play Artemov Proof',
+        placeHolder: 'Choose a saved verification record, bundled example, or browse for a .json file',
+        matchOnDescription: true,
+      });
+      if (!picked) return null;
+      if (picked.action === 'open') {
+        targetPath = picked.filePath;
+      } else if (picked.action === 'example') {
+        targetPath = picked.filePath;
+        customTitle = 'Artemov Proof Playback (Example) · PA Modus Ponens';
+      }
+    }
+    if (!targetPath) {
+      targetPath = await pickSingleFile(vscode, {
+        title: 'Choose saved Artemov proof trace or verification record (.json)',
+        filters: { 'Artemov Proof / Record': ['json'] },
+      });
+    }
+    if (!targetPath) return null;
+    return openTraceFromPath(targetPath, { displayTitle: customTitle });
   });
 
   return { openPlayback, saveReceiptInteractive };
 }
 
 module.exports = {
+  BUNDLED_EXAMPLE_PATH,
+  listSavedSelectorRecords,
   readBoundedUtf8File,
   formatIdentityMarkdown,
   registerSelectorKernel,

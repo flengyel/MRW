@@ -24,8 +24,15 @@ const FIXTURE_RAW = fs.readFileSync(FIXTURE_PATH, 'utf8');
 const FIXTURE_OBJ = JSON.parse(FIXTURE_RAW);
 const FORMULA_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'selectorFormula.js'), 'utf8');
 const PROJECTION_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'selectorProjection.js'), 'utf8');
+const PROOF_VIEWS_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'selectorProofViews.js'), 'utf8');
 const PLAYBACK_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'selectorPlayback.js'), 'utf8');
 const { formatFormula, formatRuleLabel } = require('../src/selectorFormula');
+const {
+  classifyLineRole,
+  pickGentzenRoots,
+  buildGentzenTree,
+  layoutProofNet,
+} = require('../src/selectorProofViews');
 const katex = require('../media/katex/katex.min.js');
 
 function clone(obj) {
@@ -122,6 +129,17 @@ function makeFakeDom() {
   const ids = [
     'graph-stage',
     'empty-stage-hint',
+    'gentzen-stage',
+    'gentzen-subbar',
+    'gentzen-scroll',
+    'proofnet-stage',
+    'proofnet-canvas-wrap',
+    'dag-stage',
+    'view-gentzen',
+    'view-proofnet',
+    'view-dag',
+    'btn-logical-core',
+    'zoom-controls',
     'step-slider',
     'step-counter',
     'btn-play',
@@ -143,7 +161,14 @@ function makeFakeDom() {
     'status-live',
   ];
   for (const id of ids) {
-    const tag = id === 'step-slider' ? 'input' : id === 'speed-select' ? 'select' : id.startsWith('btn-') ? 'button' : 'div';
+    const tag =
+      id === 'step-slider'
+        ? 'input'
+        : id === 'speed-select'
+          ? 'select'
+          : id.startsWith('btn-') || id.startsWith('view-')
+            ? 'button'
+            : 'div';
     const node = new FakeElement(tag);
     node.setAttribute('id', id);
     if (id === 'speed-select') node.value = '1';
@@ -346,7 +371,7 @@ test('selectorPlayback UI supports Play/Pause, stepping, milestones, vertex hidi
     performance: { now: () => 0 },
   };
   const sandbox = { window, document };
-  vm.runInNewContext(`${FORMULA_SOURCE}\n${PROJECTION_SOURCE}\n${PLAYBACK_SOURCE}`, sandbox);
+  vm.runInNewContext(`${FORMULA_SOURCE}\n${PROJECTION_SOURCE}\n${PROOF_VIEWS_SOURCE}\n${PLAYBACK_SOURCE}`, sandbox);
 
   const trace = validateApplyFlatTrace(clone(FIXTURE_OBJ));
   const receipt = createReceipt({
@@ -594,7 +619,7 @@ test('selectorPlayback distinguishes live verification, saved receipt (verified/
       clearInterval: () => {},
       performance: { now: () => 0 },
     };
-    vm.runInNewContext(`${FORMULA_SOURCE}\n${PROJECTION_SOURCE}\n${PLAYBACK_SOURCE}`, { window, document });
+    vm.runInNewContext(`${FORMULA_SOURCE}\n${PROJECTION_SOURCE}\n${PROOF_VIEWS_SOURCE}\n${PLAYBACK_SOURCE}`, { window, document });
     const ui = window.MRWSelectorPlayback.mount(
       {
         trace,
@@ -613,7 +638,7 @@ test('selectorPlayback distinguishes live verification, saved receipt (verified/
     assert.equal(byId.get('empty-stage-hint').hidden, true);
     ui.goToStep(1);
     assert.equal(byId.get('empty-stage-hint').hidden, false);
-    assert.match(byId.get('empty-stage-hint').textContent, /Checking input files/);
+    assert.match(byId.get('empty-stage-hint').textContent, /Checking Input Proofs & Goal/);
     ui.dispose();
   }
 });
@@ -665,4 +690,121 @@ test('selectorFormula formats all PA constructors and every formula in rust-trac
   assert.equal(bad.parsed, false);
   assert.equal(bad.latex, null);
   assert.equal(bad.unicode, '<script>alert(1)</script>');
+});
+
+test('selectorProofViews builds faithful Gentzen trees and animated proof-net layouts across milestones', () => {
+  const trace = validateApplyFlatTrace(clone(FIXTURE_OBJ));
+
+  // Step 33 (antecedent_identification) pairs major line:11 and minor line:26 with a matched cut arch.
+  const p32 = projectStep(trace, 32);
+  assert.equal(layoutProofNet(p32, { logicalCoreOnly: true }).cutArch, null);
+
+  const p33 = projectStep(trace, 33);
+  const roots33 = pickGentzenRoots(p33);
+  assert.equal(roots33.mode, 'antecedent_pair');
+  assert.deepEqual(roots33.rootIds, ['line:11', 'line:26']);
+  const net33 = layoutProofNet(p33, { logicalCoreOnly: true });
+  assert.ok(net33.cutArch);
+  assert.equal(net33.cutArch.state, 'matched');
+  assert.equal(net33.cutArch.majorId, 'line:11');
+  assert.equal(net33.cutArch.minorId, 'line:26');
+
+  // Step 34 (modus ponens) transitions cut arch to detached into line:30.
+  const p34 = projectStep(trace, 34);
+  const net34 = layoutProofNet(p34, { logicalCoreOnly: true });
+  assert.equal(net34.cutArch.state, 'detached');
+  assert.equal(net34.cutArch.modusPonensId, 'line:30');
+
+  // Step 37 (verdict accepted) roots Gentzen tree at line:31 and transitions cut arch to accepted.
+  const p37 = projectStep(trace, 37);
+  assert.equal(classifyLineRole(p37.byId.get('line:11')), 'theorem');
+  assert.equal(classifyLineRole(p37.byId.get('line:30')), 'theorem');
+  assert.equal(classifyLineRole(p37.byId.get('line:31')), 'theorem');
+  assert.equal(classifyLineRole(p37.byId.get('line:5')), 'syntax');
+
+  const roots37 = pickGentzenRoots(p37);
+  assert.deepEqual(roots37.rootIds, ['line:31']);
+  const treeCore = buildGentzenTree(p37, 'line:31', { logicalCoreOnly: true });
+  assert.equal(treeCore.kind, 'rule');
+  assert.equal(treeCore.id, 'line:31');
+  assert.equal(treeCore.premises[0].kind, 'syntax_capsule'); // line:22 folded as syntax capsule
+  assert.equal(treeCore.premises[1].kind, 'rule'); // line:30 modus ponens
+  assert.deepEqual(
+    treeCore.premises[1].premises.map(p => p.id),
+    ['line:11', 'line:26']
+  );
+
+  // Expanding a syntax capsule reveals its literal inference bar inline.
+  const treeExpanded = buildGentzenTree(p37, 'line:31', {
+    logicalCoreOnly: true,
+    expandedCapsules: new Set(['line:22']),
+  });
+  assert.equal(treeExpanded.premises[0].kind, 'rule');
+  assert.equal(treeExpanded.premises[0].id, 'line:22');
+
+  // Full proof-net layout exposes explicit fan-out contraction junctions for reused lines (e.g. line:2).
+  const net37Core = layoutProofNet(p37, { logicalCoreOnly: true });
+  assert.equal(net37Core.cutArch.state, 'accepted');
+  assert.ok(net37Core.nodes.some(n => n.kind === 'capsule'));
+  assert.ok(net37Core.wires.some(w => w.kind === 'conclusion'));
+
+  const net37Full = layoutProofNet(p37, { logicalCoreOnly: false });
+  assert.equal(net37Full.nodes.filter(n => n.kind === 'capsule').length, 0);
+  assert.ok(net37Full.contractions.some(c => c.sourceId === 'line:2'));
+});
+
+test('selectorPlayback switches between Gentzen Tree, Proof Net, and Hilbert Graph with Logical Core toggle', () => {
+  const { document, byId } = makeFakeDom();
+  const window = {
+    document,
+    matchMedia: () => ({ matches: true }),
+    setInterval: () => 1,
+    clearInterval: () => {},
+    performance: { now: () => 0 },
+  };
+  vm.runInNewContext(`${FORMULA_SOURCE}\n${PROJECTION_SOURCE}\n${PROOF_VIEWS_SOURCE}\n${PLAYBACK_SOURCE}`, {
+    window,
+    document,
+  });
+
+  const trace = validateApplyFlatTrace(clone(FIXTURE_OBJ));
+  const ui = window.MRWSelectorPlayback.mount({ trace, initialStep: 37 }, document, window);
+
+  // Default view is Gentzen Tree in Logical core mode.
+  assert.equal(ui.getState().activeView, 'gentzen');
+  assert.equal(ui.getState().logicalCoreOnly, true);
+  assert.equal(byId.get('gentzen-stage').hidden, false);
+  assert.equal(byId.get('proofnet-stage').hidden, true);
+  assert.equal(byId.get('dag-stage').hidden, true);
+  assert.ok(byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-gentzen-node') === 'line:30').length > 0);
+
+  // Clicking a syntax capsule unfolds it inline.
+  const capsuleBtn = byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-capsule') === 'line:22')[0];
+  assert.ok(capsuleBtn);
+  capsuleBtn.dispatch('click');
+  assert.ok(byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-gentzen-node') === 'line:22').length > 0);
+
+  // Switch to Proof Net via tab click and verify animated cut arch renders.
+  byId.get('view-proofnet').dispatch('click');
+  assert.equal(ui.getState().activeView, 'proofnet');
+  assert.equal(byId.get('proofnet-stage').hidden, false);
+  assert.equal(byId.get('gentzen-stage').hidden, true);
+  const cutArch = byId.get('proofnet-canvas-wrap').findAll(n => n.getAttribute('data-cut-arch') === 'accepted')[0];
+  assert.ok(cutArch);
+
+  // Toggle Logical core -> Full proof via button and keyboard shortcuts 3 -> 1.
+  byId.get('btn-logical-core').dispatch('click');
+  assert.equal(ui.getState().logicalCoreOnly, false);
+  assert.equal(byId.get('btn-logical-core').textContent, 'Full proof');
+
+  document.dispatchKey('3');
+  assert.equal(ui.getState().activeView, 'dag');
+  assert.equal(byId.get('dag-stage').hidden, false);
+
+  document.dispatchKey('1');
+  assert.equal(ui.getState().activeView, 'gentzen');
+  ui.goToStep(33);
+  assert.match(byId.get('gentzen-scroll').textContent, /Common Antecedent Matched/);
+
+  ui.dispose();
 });

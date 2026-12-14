@@ -38,22 +38,30 @@ verification receipt.
     legacy v1 receipts readable with an explicit unverifiable-digest notice.
     Receipts are published via same-directory `0600` staging, `fsync`, atomic
     no-overwrite `link(2)`, parent-directory `fsync`, and safe cleanup.
-  - Stepwise animated SVG proof-construction playback (Play/Pause, Forward/Back,
-    Start/End, speed control, step scrubber, milestone jumps, common-antecedent
-    and inference highlighting, path-specific reversible intermediate-vertex
-    hiding with ordered and repeated premises preserved on expansion, and
-    `prefers-reduced-motion` support). Peano Arithmetic terms, formulas, and
-    Hilbert proof judgments ($\vdash_{\mathrm{PA}} A$,
+  - Stepwise animated proof-construction playback with three synchronized views:
+    **Gentzen Tree** (nested horizontal inference bars typeset in bundled KaTeX
+    MathML with click-to-expand shared lines and syntax capsules), **Proof Net**
+    (top-to-bottom Girard-style geometric view with axiom caps, fan-out
+    contraction nodes, and an animated common-antecedent cut/detachment arch,
+    explicitly labeled as a geometric view of the checked Hilbert derivation,
+    not an MLL translation), and **Hilbert Graph** (the full left-to-right DAG
+    with path-specific reversible intermediate-vertex hiding preserving ordered
+    and repeated premises on expansion). Supports Play/Pause, Forward/Back,
+    Start/End, speed control, step scrubber, milestone jumps, Logical core /
+    Full proof folding, and `prefers-reduced-motion`. Peano Arithmetic terms,
+    formulas, and Hilbert proof judgments ($\vdash_{\mathrm{PA}} A$,
     $\vdash_{\mathrm{PA}}^{\mathrm{sent}} A$, bounded contexts, and
-    substitutions) are typeset locally via bundled KaTeX MathML alongside
-    inference-rule displays and a collapsible exact kernel term view. The
-    banner clearly separates **live checks**, **saved verification records
-    (offline)**, and **imported traces (offline)**.
-  - Completely offline playback of saved `.mrw-selector.json` receipts and raw
-    `ask.apply-flat-trace` v1 JSON traces when `ask-kernel` is not configured.
-    Opening from an editor title action honors the supplied file URI over any
-    other active editor and rejects unsupported resource schemes without
-    choosing another file.
+    substitutions) are typeset locally via bundled KaTeX MathML alongside a
+    collapsible exact kernel term view. The banner clearly separates **live
+    checks**, **saved verification records (offline)**, and **imported traces
+    (offline)**.
+  - Bundled 31-line PA modus ponens example directly under **MRW → Examples…**
+    and **MRW: Play Artemov Proof…**, plus a workspace QuickPick listing saved
+    `.mrw-selector.json` verification records from `selector-proofs/` and the
+    workspace root. Completely offline playback works when `ask-kernel` is not
+    configured. Opening from an editor title action honors the supplied file URI
+    over any other active editor and rejects unsupported resource schemes
+    without choosing another file.
 - **Open mathematical work (distinct from this workflow):**
   - Uniform Peano Arithmetic (PA) verification of selector composition remains
     open in the proof-theory repository.
@@ -70,10 +78,11 @@ No configuration is needed for offline trace or receipt playback, or when
 
 When `mrw.selectorKernelExecutable` is empty and `ask-kernel` is not on `PATH`:
 
-- Running **MRW: Check Selector Kernel Identity** or **MRW: Run Selector Kernel
-  Application (Rust)…** opens a native file picker to locate your local
-  `ask-kernel` binary, verifies its `ask.kernel-info` v1 identity, saves the
-  path to `mrw.selectorKernelExecutable` automatically, and continues.
+- Running **MRW: Check Artemov Selector Kernel (Rust)** or **MRW: Run Artemov
+  Selector Kernel (Modus Ponens)…** opens a native file picker to locate your
+  local `ask-kernel` binary, rejects accidental `.json` or `.buss` selections
+  with guidance, verifies its `ask.kernel-info` v1 identity, saves the path to
+  `mrw.selectorKernelExecutable` automatically, and continues.
 - Relative `PATH` entries (such as `.`) are skipped so workspace files are
   never run implicitly.
 - You can also set `mrw.selectorKernelExecutable` explicitly in VS Code User
@@ -90,29 +99,40 @@ reload, or offline trace playback.
 
 ## Commands and usage
 
-All commands are available from the Command Palette and under **MRW → Proofs**:
+All commands are available from the Command Palette, under **MRW → Proofs**,
+and from **Tools and setup → Companions and setup status → Artemov Selector
+Kernel (Rust)**:
 
-1. **MRW: Check Selector Kernel Identity** (`mrw.inspectSelectorKernel`)
-   - Hashes the configured `ask-kernel` binary, runs `ask-kernel info --json`,
-     validates `ask.kernel-info` v1, and displays the binary SHA-256, crate
-     version, build profile, optional Git commit, and trace schema version.
-2. **MRW: Run Selector Kernel Application (Rust)…** (`mrw.runSelectorApplication`)
+1. **MRW: Play Artemov Proof…** (`mrw.openSelectorTrace`)
+   - Lists saved `.mrw-selector.json` verification records in the workspace
+     (`selector-proofs/` and workspace root), the bundled 31-line PA modus
+     ponens example, and a file browser for any other `ask.apply-flat-trace` v1
+     JSON trace — completely offline with zero `ask-kernel` execution.
+2. **MRW: Play Artemov Proof Example (PA Modus Ponens)** (`mrw.openSelectorExample`)
+   - Also available directly under **MRW → Examples…**; opens the bundled
+     31-line PA modus ponens derivation offline in one click.
+3. **MRW: Run Artemov Selector Kernel (Modus Ponens)…** (`mrw.runSelectorApplication`)
    - Prompts for three local `.buss` files (`major`, `minor`, `goal`), hashes
      them before and after execution, runs `ask-kernel apply-flat --trace-json`
      inside a cancellable progress notification, and opens the animated
      playback panel.
    - Exit code `0` opens the accepted construction; exit codes `1`, `3`, `4`,
      and `5` open the partial trace up to the rejection point; exit code `2`
-     reports CLI or I/O usage diagnostics without producing a receipt.
-   - Use **Save Receipt…** in the playback toolbar to save an immutable
-     `.mrw-selector.json` receipt (refuses to overwrite existing files).
-3. **MRW: Open Saved Selector Trace / Record…** (`mrw.openSelectorTrace`)
-   - Opens any saved `.mrw-selector.json` verification record or imported
-     `ask.apply-flat-trace` v1 JSON trace completely offline with zero
-     `ask-kernel` execution.
+     reports CLI or I/O usage diagnostics without producing a verification
+     record.
+   - Use **Save Verification Record…** in the playback toolbar to save an
+     immutable `.mrw-selector.json` verification record (refuses to overwrite
+     existing files).
+4. **MRW: Check Artemov Selector Kernel (Rust)** (`mrw.inspectSelectorKernel`)
+   - Hashes the configured `ask-kernel` binary, runs `ask-kernel info --json`,
+     validates `ask.kernel-info` v1, and displays the binary SHA-256, crate
+     version, build profile, optional Git commit, and trace schema version.
 
-### Playback controls and reversible vertex hiding
+### Playback views, controls, and reversible vertex hiding
 
+- **Views:** Switch between **Gentzen Tree** (`1`), **Proof Net** (`2`), and
+  **Hilbert Graph** (`3`); press `C` (or click **Logical core / Full proof**) to
+  fold or unfold syntactic well-formedness subtrees.
 - **Transport:** `⏮ Start` (`Home`), `◀ Back` (`←`), `▶ Play / ⏸ Pause`
   (`Space`), `Forward ▶` (`→`), `End ⏭` (`End`), speed (`0.5×`, `1×`, `2×`),
   and step scrubber (`1..N`).
@@ -134,12 +154,13 @@ All commands are available from the Command Palette and under **MRW → Proofs**
   for embedded `raw_trace_utf8` stdout in new receipts, 64 MiB for the
   `ask-kernel` executable, 64 KiB for `stderr`, 4,096 proof lines, 8,192 trace
   steps, and 65,536 bytes per formatted formula.
-- **Inert rendering and historical provenance:** The playback webview uses a
+- **Inert rendering and offline provenance:** The playback webview uses a
   strict nonce Content Security Policy (`default-src 'none'`, `base-uri 'none'`,
   `form-action 'none'`) and inserts all formulas, rules, details, and digests
-  strictly via `textContent`. Offline playback labels recorded verdicts as
-  historical and notes that a local SHA-256 digest verifies byte integrity but
-  cannot authenticate external authorship.
+  strictly via `textContent` or offline KaTeX MathML (`trust: false`,
+  `strict: 'error'`). Offline playback labels verdicts as recorded (kernel not
+  run) and notes that a local SHA-256 digest verifies byte integrity but cannot
+  authenticate external authorship.
 - **Atomic no-overwrite receipts:** Receipts are staged in a private `0600`
   same-directory file, synced with `fsync`, published atomically with
   no-replace `link(2)` (rejecting pre-existing files, concurrent races, and

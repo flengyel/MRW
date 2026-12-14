@@ -11,8 +11,9 @@ function playbackScriptSource() {
     const katex = fs.readFileSync(path.join(__dirname, '..', 'media', 'katex', 'katex.min.js'), 'utf8');
     const formula = fs.readFileSync(path.join(__dirname, 'selectorFormula.js'), 'utf8');
     const projection = fs.readFileSync(path.join(__dirname, 'selectorProjection.js'), 'utf8');
+    const proofViews = fs.readFileSync(path.join(__dirname, 'selectorProofViews.js'), 'utf8');
     const playback = fs.readFileSync(path.join(__dirname, 'selectorPlayback.js'), 'utf8');
-    cachedPlaybackScript = `${katex}\n${formula}\n${projection}\n${playback}`;
+    cachedPlaybackScript = `${katex}\n${formula}\n${projection}\n${proofViews}\n${playback}`;
   }
   return cachedPlaybackScript;
 }
@@ -169,12 +170,46 @@ main.workspace {
 }
 .canvas-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 6px 10px;
   border-bottom: 1px solid var(--border);
   font-size: 11.5px;
   color: var(--muted);
+}
+.view-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px;
+}
+.view-tab {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.view-tab.active {
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+}
+.toolbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+button#btn-logical-core[aria-pressed="true"] {
+  border-color: var(--ca-ring);
+  background: rgba(192, 132, 252, 0.16);
+  color: var(--fg);
 }
 .legend { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .legend-swatch { display: inline-flex; align-items: center; gap: 4px; }
@@ -184,8 +219,229 @@ main.workspace {
 .dot-inf { background: var(--inf-stroke); }
 .dot-ca { background: var(--ca-ring); }
 #graph-stage { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; }
+.view-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.view-panel[hidden] { display: none; }
+#proofnet-canvas-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+}
+.stage-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 12px;
+  font-size: 11px;
+  color: var(--muted);
+  border-bottom: 1px dashed var(--border);
+  background: rgba(127, 127, 127, 0.05);
+}
+#gentzen-scroll {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 20px 24px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 18px;
+}
+.gentzen-tree {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: max-content;
+}
+.gentzen-premises {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 20px;
+  padding: 0 6px 5px;
+}
+.gentzen-bar-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  margin: 2px 0 5px;
+}
+.gentzen-bar-line {
+  flex: 1 1 auto;
+  min-width: 72px;
+  height: 1.5px;
+  background: var(--fg);
+  opacity: 0.8;
+}
+.gentzen-bar-line.axiom-bar {
+  height: 0;
+  background: transparent;
+  border-top: 1.5px dotted var(--muted);
+}
+.gentzen-rule-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+}
+.gentzen-rule-tag.origin-major { border-color: var(--major-stroke); color: var(--fg); }
+.gentzen-rule-tag.origin-minor { border-color: var(--minor-stroke); color: var(--fg); }
+.gentzen-rule-tag.origin-inference { border-color: var(--inf-stroke); color: var(--fg); background: var(--inf-fill); }
+.gentzen-conclusion {
+  background: var(--panel);
+  color: var(--fg);
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-align: center;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+.gentzen-conclusion:hover { border-color: var(--focus); }
+.gentzen-conclusion.origin-major { background: var(--major-fill); border-color: var(--major-stroke); }
+.gentzen-conclusion.origin-minor { background: var(--minor-fill); border-color: var(--minor-stroke); }
+.gentzen-conclusion.origin-inference { background: var(--inf-fill); border-color: var(--inf-stroke); }
+.gentzen-conclusion.common-antecedent { border-color: var(--ca-ring); box-shadow: 0 0 0 1px var(--ca-ring); }
+.gentzen-conclusion.active { border-color: var(--active-ring); box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.35); }
+.gentzen-conclusion.selected { border-color: var(--focus); box-shadow: 0 0 0 2px rgba(0, 127, 212, 0.4); }
+.gentzen-capsule-btn, .gentzen-ref-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px dashed var(--border);
+  background: rgba(127, 127, 127, 0.08);
+  color: var(--fg);
+  font-size: 11.5px;
+}
+.gentzen-capsule-btn:hover, .gentzen-ref-btn:hover { border-color: var(--focus); }
+.gentzen-capsule-meta { font-size: 10.5px; color: var(--muted); }
+.gentzen-pair-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.gentzen-pair-trees {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 28px;
+}
+.gentzen-cut-bridge {
+  border: 1.5px solid var(--ca-ring);
+  background: rgba(192, 132, 252, 0.14);
+  border-radius: 8px;
+  padding: 8px 14px;
+  text-align: center;
+  max-width: 560px;
+}
+.gentzen-cut-bridge-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ca-ring);
+  margin-bottom: 4px;
+}
 svg.selector-canvas { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; }
 svg.selector-canvas:active { cursor: grabbing; }
+.net-wire {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.8;
+  opacity: 0.72;
+  transition: stroke 160ms ease, opacity 160ms ease;
+}
+.net-wire.omitted { stroke-dasharray: 5 4; opacity: 0.6; }
+.net-wire.active { stroke: var(--active-ring); stroke-width: 2.8; opacity: 1; }
+.net-wire.conclusion-wire { stroke: var(--inf-stroke); stroke-width: 2.6; opacity: 0.95; }
+.net-axiom-cap {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  opacity: 0.75;
+}
+.net-axiom-cap.origin-major { stroke: var(--major-stroke); }
+.net-axiom-cap.origin-minor { stroke: var(--minor-stroke); }
+.net-contraction circle {
+  fill: var(--bg);
+  stroke: var(--fg);
+  stroke-width: 2;
+}
+.net-contraction.origin-major circle { stroke: var(--major-stroke); fill: var(--major-fill); }
+.net-contraction.origin-minor circle { stroke: var(--minor-stroke); fill: var(--minor-fill); }
+.net-cut-arch {
+  fill: none;
+  stroke: var(--ca-ring);
+  stroke-width: 3;
+  opacity: 0.95;
+  transition: stroke 200ms ease;
+}
+.net-cut-arch.state-detached { stroke: var(--active-ring); stroke-dasharray: 8 4; }
+.net-cut-arch.state-accepted { stroke: var(--inf-stroke); stroke-width: 3.2; }
+.net-cut-arch.state-mismatch { stroke: #f87171; stroke-dasharray: 4 4; }
+.net-cut-drop {
+  fill: none;
+  stroke: var(--ca-ring);
+  stroke-width: 2.2;
+  stroke-dasharray: 4 3;
+}
+.net-cut-drop.state-detached { stroke: var(--active-ring); }
+.net-cut-drop.state-accepted { stroke: var(--inf-stroke); stroke-dasharray: none; }
+.net-cut-pill rect {
+  fill: var(--panel);
+  stroke: var(--ca-ring);
+  stroke-width: 1.6;
+}
+.net-cut-pill text {
+  fill: var(--fg);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.net-capsule { cursor: pointer; }
+.net-capsule rect {
+  fill: var(--panel);
+  stroke: var(--muted);
+  stroke-width: 1.4;
+  stroke-dasharray: 5 3;
+}
+.net-capsule:hover rect { stroke: var(--focus); }
+.net-capsule text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.input-overview-card {
+  max-width: 640px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  padding: 14px 16px;
+  pointer-events: auto;
+}
+.input-overview-card h3 { margin: 0 0 8px; font-size: 13px; color: var(--fg); }
+.input-overview-row { margin: 8px 0; }
+.input-overview-role { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .dag-edge {
   fill: none;
   stroke: var(--muted);
@@ -314,11 +570,14 @@ details.raw-term-toggle summary {
 .empty-stage-hint {
   position: absolute;
   inset: 0;
+  z-index: 5;
+  background: var(--bg);
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
   padding: 20px;
+  overflow-y: auto;
   color: var(--muted);
   font-size: 12.5px;
   pointer-events: none;
@@ -339,7 +598,7 @@ dl.receipt-dl dd { margin: 0; font-family: var(--vscode-editor-font-family, mono
   .canvas-pane { border-right: none; border-bottom: 1px solid var(--border); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dag-edge, .dag-node rect { transition: none; }
+  .dag-edge, .dag-node rect, .net-wire, .net-cut-arch, .gentzen-conclusion { transition: none; }
 }
 </style>
 </head>
@@ -367,20 +626,37 @@ dl.receipt-dl dd { margin: 0; font-family: var(--vscode-editor-font-family, mono
 <main class="workspace">
   <div class="canvas-pane">
     <div class="canvas-toolbar">
+      <div class="view-tabs" role="tablist" aria-label="Proof display mode">
+        <button type="button" id="view-gentzen" class="view-tab active" role="tab" data-view="gentzen" aria-selected="true" title="Gentzen-style derivation tree (1)">Gentzen Tree</button>
+        <button type="button" id="view-proofnet" class="view-tab" role="tab" data-view="proofnet" aria-selected="false" title="Animated proof-net geometric view (2)">Proof Net</button>
+        <button type="button" id="view-dag" class="view-tab" role="tab" data-view="dag" aria-selected="false" title="Full Hilbert derivation graph (3)">Hilbert Graph</button>
+      </div>
       <div class="legend">
         <span class="legend-swatch"><span class="dot dot-major"></span>Major</span>
         <span class="legend-swatch"><span class="dot dot-minor"></span>Minor</span>
         <span class="legend-swatch"><span class="dot dot-inf"></span>New inference</span>
         <span class="legend-swatch"><span class="dot dot-ca"></span>Common antecedent</span>
       </div>
-      <div>
-        <button type="button" id="btn-zoom-out" title="Zoom out">−</button>
-        <button type="button" id="btn-zoom-in" title="Zoom in">+</button>
-        <button type="button" id="btn-fit" title="Fit proof graph">Fit</button>
+      <div class="toolbar-right">
+        <button type="button" id="btn-logical-core" aria-pressed="true" title="Fold syntactic well-formedness lines into expandable capsules (C)">Logical core</button>
+        <div id="zoom-controls">
+          <button type="button" id="btn-zoom-out" title="Zoom out">−</button>
+          <button type="button" id="btn-zoom-in" title="Zoom in">+</button>
+          <button type="button" id="btn-fit" title="Fit diagram">Fit</button>
+        </div>
       </div>
     </div>
     <div id="graph-stage">
       <div id="empty-stage-hint" class="empty-stage-hint" hidden></div>
+      <div id="gentzen-stage" class="view-panel">
+        <div class="stage-subbar" id="gentzen-subbar"></div>
+        <div id="gentzen-scroll"></div>
+      </div>
+      <div id="proofnet-stage" class="view-panel" hidden>
+        <div class="stage-subbar" id="proofnet-subbar">Proof-net geometric view of the checked Hilbert derivation (not an MLL translation). Click any dashed syntax capsule to unfold its wires.</div>
+        <div id="proofnet-canvas-wrap"></div>
+      </div>
+      <div id="dag-stage" class="view-panel" hidden></div>
     </div>
   </div>
   <aside class="inspector">

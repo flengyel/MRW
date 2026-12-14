@@ -5,6 +5,7 @@
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const BASE_STEP_MS = 900;
   const { milestoneSteps: computeMilestones, projectStep, layoutGraph } = window.MRWSelectorProjection;
+  const proofViewsApi = window.MRWSelectorProofViews || null;
   const formulaApi = window.MRWSelectorFormula || {
     formatFormula: raw => ({ parsed: false, latex: null, unicode: raw || '', judgment: null, raw: raw || '' }),
     formatRuleLabel: rule => {
@@ -106,8 +107,23 @@
     const hiddenIds = new Set();
     let selectedNodeId = null;
     let lastProjection = null;
+    let activeView = proofViewsApi && rootDoc.getElementById('gentzen-stage') ? 'gentzen' : 'dag';
+    let logicalCoreOnly = true;
+    const expandedRefs = new Set();
+    const expandedCapsules = new Set();
 
-    const svgWrap = rootDoc.getElementById('graph-stage');
+    const svgWrap = rootDoc.getElementById('dag-stage') || rootDoc.getElementById('graph-stage');
+    const gentzenStage = rootDoc.getElementById('gentzen-stage');
+    const gentzenSubbar = rootDoc.getElementById('gentzen-subbar');
+    const gentzenScroll = rootDoc.getElementById('gentzen-scroll');
+    const proofnetStage = rootDoc.getElementById('proofnet-stage');
+    const proofnetWrap = rootDoc.getElementById('proofnet-canvas-wrap');
+    const dagStage = rootDoc.getElementById('dag-stage');
+    const viewGentzenBtn = rootDoc.getElementById('view-gentzen');
+    const viewProofnetBtn = rootDoc.getElementById('view-proofnet');
+    const viewDagBtn = rootDoc.getElementById('view-dag');
+    const logicalCoreBtn = rootDoc.getElementById('btn-logical-core');
+    const zoomControls = rootDoc.getElementById('zoom-controls');
     const emptyHint = rootDoc.getElementById('empty-stage-hint');
     const stepSlider = rootDoc.getElementById('step-slider');
     const stepCounter = rootDoc.getElementById('step-counter');
@@ -151,14 +167,27 @@
     const edgesLayer = svgEl('g', { class: 'edges-layer' }, svg);
     const nodesLayer = svgEl('g', { class: 'nodes-layer' }, svg);
 
+    // Build Proof-Net SVG canvas
+    const netSvg = proofnetWrap
+      ? svgEl(
+          'svg',
+          {
+            class: 'selector-canvas proofnet-canvas',
+            role: 'group',
+            tabindex: '0',
+            'aria-label': 'Animated proof-net geometric view. Drag to pan, Ctrl+wheel to zoom.',
+          },
+          proofnetWrap
+        )
+      : null;
+    const netWiresLayer = netSvg ? svgEl('g', { class: 'net-wires-layer' }, netSvg) : null;
+    const netCutLayer = netSvg ? svgEl('g', { class: 'net-cut-layer' }, netSvg) : null;
+    const netNodesLayer = netSvg ? svgEl('g', { class: 'net-nodes-layer' }, netSvg) : null;
+
     let positions = {};
     let bounds = { width: 520, height: 380 };
-    let camera = null;
-    let manualCamera = false;
+    let netBounds = { width: 600, height: 380 };
     let layoutAnim = null;
-    let cameraAnim = null;
-    let dragging = null;
-    let dragged = false;
     const nodeGroups = new Map();
     const edgePaths = new Map();
 
@@ -169,102 +198,132 @@
       if (id !== null && id !== undefined) win.cancelAnimationFrame?.(id);
     };
 
-    function setCamera(value) {
-      camera = value;
-      svg.setAttribute('viewBox', `${value.x} ${value.y} ${value.w} ${value.h}`);
-    }
+    function createCameraController(targetSvg, getBounds) {
+      let cam = null;
+      let manual = false;
+      let anim = null;
+      let drag = null;
+      let didDrag = false;
 
-    function moveCamera(target, animated = true) {
-      cancelFrame(cameraAnim);
-      if (!camera || reducedMotion() || !animated || !win.requestAnimationFrame) {
-        setCamera(target);
-        return;
+      function setCam(value) {
+        cam = value;
+        targetSvg.setAttribute('viewBox', `${value.x} ${value.y} ${value.w} ${value.h}`);
       }
-      const start = { ...camera };
-      const t0 = now();
-      function tick(t) {
-        const f = Math.min(1, (t - t0) / 240);
-        const ease = 1 - (1 - f) ** 3;
-        setCamera({
-          x: start.x + (target.x - start.x) * ease,
-          y: start.y + (target.y - start.y) * ease,
-          w: start.w + (target.w - start.w) * ease,
-          h: start.h + (target.h - start.h) * ease,
+
+      function moveCam(target, animated = true) {
+        cancelFrame(anim);
+        if (!cam || reducedMotion() || !animated || !win.requestAnimationFrame) {
+          setCam(target);
+          return;
+        }
+        const start = { ...cam };
+        const t0 = now();
+        function tick(t) {
+          const f = Math.min(1, (t - t0) / 240);
+          const ease = 1 - (1 - f) ** 3;
+          setCam({
+            x: start.x + (target.x - start.x) * ease,
+            y: start.y + (target.y - start.y) * ease,
+            w: start.w + (target.w - start.w) * ease,
+            h: start.h + (target.h - start.h) * ease,
+          });
+          if (f < 1) anim = reqFrame(tick);
+        }
+        anim = reqFrame(tick);
+      }
+
+      function fit(animated = true) {
+        manual = false;
+        const b = getBounds();
+        const rect = targetSvg.getBoundingClientRect?.();
+        const aspect = rect?.width && rect?.height ? rect.width / rect.height : 1.45;
+        const w = Math.max(b.width + 40, (b.height + 40) * aspect);
+        const h = w / aspect;
+        moveCam({ x: (b.width - w) / 2, y: (b.height - h) / 2, w, h }, animated);
+      }
+
+      function zoom(factor, anchor = null) {
+        if (!cam) return;
+        manual = true;
+        cancelFrame(anim);
+        const b = getBounds();
+        const minW = Math.max(180, b.width * 0.18);
+        const maxW = Math.max(1200, b.width * 4.5);
+        const nextW = Math.max(minW, Math.min(maxW, cam.w * factor));
+        const actualFactor = nextW / cam.w;
+        const pivot = anchor || { x: cam.x + cam.w / 2, y: cam.y + cam.h / 2 };
+        setCam({
+          x: pivot.x - (pivot.x - cam.x) * actualFactor,
+          y: pivot.y - (pivot.y - cam.y) * actualFactor,
+          w: cam.w * actualFactor,
+          h: cam.h * actualFactor,
         });
-        if (f < 1) cameraAnim = reqFrame(tick);
       }
-      cameraAnim = reqFrame(tick);
-    }
 
-    function fitCamera(animated = true) {
-      manualCamera = false;
-      const rect = svg.getBoundingClientRect?.();
-      const aspect = rect?.width && rect?.height ? rect.width / rect.height : 1.45;
-      const w = Math.max(bounds.width + 40, (bounds.height + 40) * aspect);
-      const h = w / aspect;
-      moveCamera({ x: (bounds.width - w) / 2, y: (bounds.height - h) / 2, w, h }, animated);
-    }
+      function pt(e) {
+        const rect = targetSvg.getBoundingClientRect?.() || { left: 0, top: 0, width: 800, height: 500 };
+        const w = rect.width || 800;
+        const h = rect.height || 500;
+        return {
+          x: cam.x + ((e.clientX - rect.left) * cam.w) / w,
+          y: cam.y + ((e.clientY - rect.top) * cam.h) / h,
+        };
+      }
 
-    function zoomCamera(factor, anchor = null) {
-      if (!camera) return;
-      manualCamera = true;
-      cancelFrame(cameraAnim);
-      const minW = Math.max(180, bounds.width * 0.18);
-      const maxW = Math.max(1200, bounds.width * 4.5);
-      const nextW = Math.max(minW, Math.min(maxW, camera.w * factor));
-      const actualFactor = nextW / camera.w;
-      const pivot = anchor || { x: camera.x + camera.w / 2, y: camera.y + camera.h / 2 };
-      setCamera({
-        x: pivot.x - (pivot.x - camera.x) * actualFactor,
-        y: pivot.y - (pivot.y - camera.y) * actualFactor,
-        w: camera.w * actualFactor,
-        h: camera.h * actualFactor,
+      targetSvg.addEventListener('pointerdown', e => {
+        if (e.button !== 0 || !cam) return;
+        drag = { x: e.clientX, y: e.clientY, camera: { ...cam } };
+        didDrag = false;
       });
-    }
+      targetSvg.addEventListener('pointermove', e => {
+        if (!drag) return;
+        const dx = e.clientX - drag.x;
+        const dy = e.clientY - drag.y;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) didDrag = true;
+        if (!didDrag) return;
+        manual = true;
+        const rect = targetSvg.getBoundingClientRect?.() || { width: 800, height: 500 };
+        setCam({
+          ...drag.camera,
+          x: drag.camera.x - (dx * drag.camera.w) / (rect.width || 800),
+          y: drag.camera.y - (dy * drag.camera.h) / (rect.height || 500),
+        });
+      });
+      const stopDrag = () => {
+        drag = null;
+      };
+      targetSvg.addEventListener('pointerup', stopDrag);
+      targetSvg.addEventListener('pointercancel', stopDrag);
+      targetSvg.addEventListener(
+        'wheel',
+        e => {
+          if (!e.ctrlKey && !e.metaKey) return;
+          e.preventDefault();
+          zoom(e.deltaY > 0 ? 1.18 : 1 / 1.18, pt(e));
+        },
+        { passive: false }
+      );
 
-    function svgPoint(e) {
-      const rect = svg.getBoundingClientRect?.() || { left: 0, top: 0, width: 800, height: 500 };
-      const w = rect.width || 800;
-      const h = rect.height || 500;
       return {
-        x: camera.x + ((e.clientX - rect.left) * camera.w) / w,
-        y: camera.y + ((e.clientY - rect.top) * camera.h) / h,
+        fit,
+        zoom,
+        hasCamera: () => Boolean(cam),
+        isManual: () => manual,
+        wasDragged: () => didDrag,
+        dispose: () => cancelFrame(anim),
       };
     }
 
-    svg.addEventListener('pointerdown', e => {
-      if (e.button !== 0 || !camera) return;
-      dragging = { x: e.clientX, y: e.clientY, camera: { ...camera } };
-      dragged = false;
-    });
-    svg.addEventListener('pointermove', e => {
-      if (!dragging) return;
-      const dx = e.clientX - dragging.x;
-      const dy = e.clientY - dragging.y;
-      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragged = true;
-      if (!dragged) return;
-      manualCamera = true;
-      const rect = svg.getBoundingClientRect?.() || { width: 800, height: 500 };
-      setCamera({
-        ...dragging.camera,
-        x: dragging.camera.x - (dx * dragging.camera.w) / (rect.width || 800),
-        y: dragging.camera.y - (dy * dragging.camera.h) / (rect.height || 500),
-      });
-    });
-    const endDrag = () => {
-      dragging = null;
+    const dagCam = createCameraController(svg, () => bounds);
+    const netCam = netSvg ? createCameraController(netSvg, () => netBounds) : null;
+    const fitCamera = (animated = true) => {
+      if (activeView === 'proofnet' && netCam) netCam.fit(animated);
+      else dagCam.fit(animated);
     };
-    svg.addEventListener('pointerup', endDrag);
-    svg.addEventListener('pointercancel', endDrag);
-    svg.addEventListener(
-      'wheel',
-      e => {
-        if (!e.ctrlKey && !e.metaKey) return;
-        e.preventDefault();
-        zoomCamera(e.deltaY > 0 ? 1.18 : 1 / 1.18, svgPoint(e));
-      },
-      { passive: false }
-    );
+    const zoomCamera = (factor, anchor = null) => {
+      if (activeView === 'proofnet' && netCam) netCam.zoom(factor, anchor);
+      else dagCam.zoom(factor, anchor);
+    };
 
     function paintGeometry(edges) {
       for (const [id, group] of nodeGroups) {
@@ -322,7 +381,7 @@
           const title = svgEl('title', {}, group);
           title.textContent = `${node.id} · ${shortRule(node.rule)} (${node.rule})\n${formatted.unicode || node.formula}\nKernel term: ${node.formula}`;
           group.addEventListener('click', () => {
-            if (dragged) return;
+            if (dagCam.wasDragged()) return;
             selectedNodeId = node.id;
             renderAll();
           });
@@ -378,15 +437,411 @@
         if (f < 1) layoutAnim = reqFrame(tick);
       }
       layoutAnim = reqFrame(tick);
-      if (emptyHint) {
-        if (proj.nodes.length === 0) {
-          emptyHint.hidden = false;
-          emptyHint.textContent = `Step ${proj.step} / ${proj.totalSteps}: Checking input files — press Play or click Major proof to view the derivation.`;
-        } else {
-          emptyHint.hidden = true;
+      if (!dagCam.isManual() || !dagCam.hasCamera()) dagCam.fit(dagCam.hasCamera());
+    }
+
+    function renderEmptyStageHint(proj) {
+      if (!emptyHint) return;
+      clearChildren(emptyHint);
+      if (proj.nodes.length > 0) {
+        emptyHint.hidden = true;
+        return;
+      }
+      emptyHint.hidden = false;
+      const card = el('div', { class: 'input-overview-card' });
+      card.appendChild(
+        el(
+          'h3',
+          {},
+          `Step ${proj.step} / ${proj.totalSteps} — Checking Input Proofs & Goal`
+        )
+      );
+      card.appendChild(
+        el(
+          'p',
+          { class: 'meta-small' },
+          'Press Play, click Forward, or jump to Major proof / New inferences / Verdict to watch the derivation.'
+        )
+      );
+      const labels = { major: 'Major implication (A → B)', minor: 'Minor premise (A)', goal: 'Goal conclusion (B)' };
+      for (const inp of trace.inputs || []) {
+        const row = el('div', { class: 'input-overview-row' });
+        const extra = inp.line_count !== null ? ` · ${inp.line_count} lines` : '';
+        row.appendChild(el('div', { class: 'input-overview-role' }, `${labels[inp.role] || inp.role}${extra}`));
+        if (inp.conclusion) {
+          const mathBox = el('div', { class: 'math-display' });
+          renderMathInto(mathBox, inp.conclusion, { display: false, win });
+          row.appendChild(mathBox);
+        }
+        card.appendChild(row);
+      }
+      emptyHint.appendChild(card);
+    }
+
+    function renderGentzenNode(treeNode) {
+      if (!treeNode) return el('div');
+      if (treeNode.kind === 'syntax_capsule') {
+        const btn = el('button', {
+          type: 'button',
+          class: 'gentzen-capsule-btn',
+          'data-capsule': treeNode.id,
+          title: `Expand ${treeNode.count} syntactic well-formedness step(s)`,
+        });
+        const mathSpan = el('span', {});
+        renderMathInto(mathSpan, treeNode.node.formula, { display: false, win });
+        btn.appendChild(mathSpan);
+        btn.appendChild(
+          el(
+            'span',
+            { class: 'gentzen-capsule-meta' },
+            `${treeNode.id} · +${treeNode.count} syntax ${treeNode.count === 1 ? 'step' : 'steps'} (click to unfold)`
+          )
+        );
+        btn.addEventListener('click', () => {
+          expandedCapsules.add(treeNode.id);
+          renderAll();
+        });
+        return btn;
+      }
+
+      if (treeNode.kind === 'ref') {
+        const btn = el('button', {
+          type: 'button',
+          class: 'gentzen-ref-btn',
+          'data-ref': treeNode.id,
+          title: `Shared derivation ${treeNode.id} — click to expand inline`,
+        });
+        const mathSpan = el('span', {});
+        renderMathInto(mathSpan, treeNode.node.formula, { display: false, win });
+        btn.appendChild(mathSpan);
+        btn.appendChild(el('span', { class: 'gentzen-capsule-meta' }, `↑ ${treeNode.id} (shared · click to expand)`));
+        btn.addEventListener('click', () => {
+          expandedRefs.add(treeNode.pathKey);
+          selectedNodeId = treeNode.id;
+          renderAll();
+        });
+        return btn;
+      }
+
+      const wrap = el('div', { class: 'gentzen-tree', 'data-gentzen-node': treeNode.id });
+      if (treeNode.premises.length) {
+        const premRow = el('div', { class: 'gentzen-premises' });
+        for (const child of treeNode.premises) {
+          premRow.appendChild(renderGentzenNode(child));
+        }
+        wrap.appendChild(premRow);
+      }
+
+      const barRow = el('div', { class: 'gentzen-bar-row' });
+      barRow.appendChild(el('span', { class: `gentzen-bar-line${treeNode.premises.length ? '' : ' axiom-bar'}` }));
+      const ruleCls = `gentzen-rule-tag origin-${treeNode.node.origin}`;
+      barRow.appendChild(
+        el(
+          'span',
+          { class: ruleCls, title: `${treeNode.node.rule || 'axiom'} · step ${treeNode.node.step}` },
+          `${shortRule(treeNode.node.rule) || 'Axiom'} · ${treeNode.id}`
+        )
+      );
+      wrap.appendChild(barRow);
+
+      const conclClasses = ['gentzen-conclusion', `origin-${treeNode.node.origin}`];
+      if (treeNode.node.isCommonAntecedent) conclClasses.push('common-antecedent');
+      if (treeNode.node.isActive) conclClasses.push('active');
+      if (treeNode.id === selectedNodeId) conclClasses.push('selected');
+
+      const conclBtn = el('button', {
+        type: 'button',
+        class: conclClasses.join(' '),
+        'data-node': treeNode.id,
+        'aria-pressed': String(treeNode.id === selectedNodeId),
+      });
+      renderMathInto(conclBtn, treeNode.node.formula, { display: false, win });
+      conclBtn.addEventListener('click', () => {
+        selectedNodeId = treeNode.id;
+        renderAll();
+      });
+      wrap.appendChild(conclBtn);
+      return wrap;
+    }
+
+    function renderGentzenView(proj) {
+      if (!gentzenStage || !gentzenScroll || !proofViewsApi) return;
+      clearChildren(gentzenScroll);
+      if (gentzenSubbar) clearChildren(gentzenSubbar);
+      if (proj.nodes.length === 0) return;
+
+      const rootPick = proofViewsApi.pickGentzenRoots(proj, selectedNodeId);
+      if (gentzenSubbar) {
+        const left = el(
+          'span',
+          {},
+          rootPick.mode === 'antecedent_pair'
+            ? `Gentzen derivation · comparing Major (${rootPick.rootIds[0]}) & Minor (${rootPick.rootIds[1]}) before modus ponens`
+            : `Gentzen derivation · rooted at ${rootPick.rootIds.join(', ')} (${logicalCoreOnly ? 'Logical core' : 'Full proof'})`
+        );
+        gentzenSubbar.appendChild(left);
+        const actions = el('span', { class: 'toolbar-right' });
+        if (rootPick.followingSelection) {
+          const resetBtn = el('button', { type: 'button', 'data-action': 'follow-active' }, 'Follow active step');
+          resetBtn.addEventListener('click', () => {
+            selectedNodeId = null;
+            renderAll();
+          });
+          actions.appendChild(resetBtn);
+        }
+        if (expandedCapsules.size || expandedRefs.size) {
+          const collapseBtn = el('button', { type: 'button', 'data-action': 'collapse-expanded' }, 'Refold expanded');
+          collapseBtn.addEventListener('click', () => {
+            expandedCapsules.clear();
+            expandedRefs.clear();
+            renderAll();
+          });
+          actions.appendChild(collapseBtn);
+        }
+        gentzenSubbar.appendChild(actions);
+      }
+
+      const opts = { logicalCoreOnly, expandedRefs, expandedCapsules };
+      if (rootPick.mode === 'antecedent_pair' && proj.commonAntecedent) {
+        const pairWrap = el('div', { class: 'gentzen-pair-wrap' });
+        const pairTrees = el('div', { class: 'gentzen-pair-trees' });
+        for (const rid of rootPick.rootIds) {
+          const tree = proofViewsApi.buildGentzenTree(proj, rid, opts);
+          if (tree) pairTrees.appendChild(renderGentzenNode(tree));
+        }
+        pairWrap.appendChild(pairTrees);
+        const bridge = el('div', { class: 'gentzen-cut-bridge' });
+        bridge.appendChild(
+          el(
+            'div',
+            { class: 'gentzen-cut-bridge-title' },
+            proj.commonAntecedent.matched
+              ? 'Common Antecedent Matched — Ready for Modus Ponens (Cut / Detachment)'
+              : 'Common Antecedent Mismatch'
+          )
+        );
+        const bridgeMath = el('div', {});
+        renderMathInto(bridgeMath, proj.commonAntecedent.formula, { display: false, win });
+        bridge.appendChild(bridgeMath);
+        pairWrap.appendChild(bridge);
+        gentzenScroll.appendChild(pairWrap);
+      } else {
+        for (const rid of rootPick.rootIds) {
+          const tree = proofViewsApi.buildGentzenTree(proj, rid, opts);
+          if (tree) gentzenScroll.appendChild(renderGentzenNode(tree));
         }
       }
-      if (!manualCamera || !camera) fitCamera(Boolean(camera));
+    }
+
+    function renderProofNetView(proj) {
+      if (!netSvg || !netWiresLayer || !netCutLayer || !netNodesLayer || !proofViewsApi) return;
+      clearChildren(netWiresLayer);
+      clearChildren(netCutLayer);
+      clearChildren(netNodesLayer);
+      if (proj.nodes.length === 0) return;
+
+      const layout = proofViewsApi.layoutProofNet(proj, { logicalCoreOnly, expandedCapsules });
+      netBounds = layout.bounds;
+
+      // 1. Wires (top-to-bottom cubic Bezier proof wires)
+      for (const w of layout.wires) {
+        const cls = ['net-wire'];
+        if (w.omitted) cls.push('omitted');
+        if (w.active) cls.push('active');
+        if (w.kind === 'conclusion') cls.push('conclusion-wire');
+        let d;
+        if (w.kind === 'conclusion') {
+          d = `M ${w.fromX} ${w.fromY} L ${w.toX} ${w.toY} M ${w.toX - 6} ${w.toY - 7} L ${w.toX} ${w.toY} L ${w.toX + 6} ${w.toY - 7}`;
+        } else {
+          const midY = (w.fromY + w.toY) / 2;
+          d = `M ${w.fromX} ${w.fromY} C ${w.fromX} ${midY}, ${w.toX} ${midY}, ${w.toX} ${w.toY}`;
+        }
+        svgEl('path', { class: cls.join(' '), d }, netWiresLayer);
+        if (w.kind === 'conclusion' && proj.verdictReached && trace.verification.verdict === 'accepted') {
+          const lbl = svgEl(
+            'text',
+            { class: 'node-head', x: w.toX, y: w.toY + 15, 'text-anchor': 'middle' },
+            netWiresLayer
+          );
+          lbl.textContent = 'Accepted (concrete instance)';
+        }
+      }
+
+      // 2. Contraction / sharing fan-out dots
+      for (const dot of layout.contractions) {
+        const g = svgEl('g', { class: `net-contraction origin-${dot.origin}` }, netWiresLayer);
+        svgEl('line', { x1: dot.x, y1: dot.y - 18, x2: dot.x, y2: dot.y, class: 'net-wire' }, g);
+        svgEl('circle', { cx: dot.x, cy: dot.y, r: 5.5 }, g);
+        const title = svgEl('title', {}, g);
+        title.textContent = `Shared premise ${dot.sourceId} · fans out to ${dot.targets.length} inferences (${dot.targets.join(', ')})`;
+      }
+
+      // 3. Girard-style Cut / Detachment Arch
+      if (layout.cutArch) {
+        const c = layout.cutArch;
+        const midX = (c.x1 + c.x2) / 2;
+        const archPath = `M ${c.x1} ${c.y1} C ${c.x1} ${c.apexY}, ${c.x2} ${c.apexY}, ${c.x2} ${c.y2}`;
+        svgEl('path', { class: `net-cut-arch state-${c.state}`, d: archPath, 'data-cut-arch': c.state }, netCutLayer);
+        if (c.modusPonensId) {
+          svgEl(
+            'path',
+            {
+              class: `net-cut-drop state-${c.state}`,
+              d: `M ${midX} ${c.apexY - 8} C ${midX} ${(c.apexY + c.mpY) / 2}, ${c.mpX} ${(c.apexY + c.mpY) / 2}, ${c.mpX} ${c.mpY}`,
+            },
+            netCutLayer
+          );
+        }
+        const formatted = formulaApi.formatFormula(c.formula);
+        const labelText = `Cut · ${truncateFormula(formatted.unicode || c.formula, 24)}`;
+        const pillW = Math.max(104, labelText.length * 6.8 + 18);
+        const pillG = svgEl('g', { class: 'net-cut-pill', transform: `translate(${midX} ${c.apexY - 12})` }, netCutLayer);
+        svgEl('rect', { x: -pillW / 2, y: -11, width: pillW, height: 22, rx: 11 }, pillG);
+        const txt = svgEl('text', { x: 0, y: 4, 'text-anchor': 'middle' }, pillG);
+        txt.textContent = labelText;
+        const title = svgEl('title', {}, pillG);
+        title.textContent = `Common antecedent cut (${c.majorId} ↔ ${c.minorId}): ${formatted.unicode || c.formula}`;
+      }
+
+      // 4. Net nodes (lines + clickable syntax capsules)
+      for (const n of layout.nodes) {
+        if (n.kind === 'capsule') {
+          const g = svgEl(
+            'g',
+            {
+              class: 'net-capsule',
+              role: 'button',
+              tabindex: '0',
+              'data-capsule': n.id,
+              transform: `translate(${n.x} ${n.y})`,
+            },
+            netNodesLayer
+          );
+          svgEl('rect', { x: -n.width / 2, y: -n.height / 2, width: n.width, height: n.height, rx: 14 }, g);
+          const lbl = svgEl('text', { x: 0, y: 4, 'text-anchor': 'middle' }, g);
+          lbl.textContent = `+${n.count} syntax ${n.count === 1 ? 'step' : 'steps'} (click)`;
+          const title = svgEl('title', {}, g);
+          title.textContent = `Collapsed syntax lines for ${n.targetId}: ${n.lineIds.join(', ')}\nClick to expand wires.`;
+          const expand = () => {
+            if (netCam && netCam.wasDragged()) return;
+            for (const rid of n.expandRootIds || []) expandedCapsules.add(rid);
+            renderAll();
+          };
+          g.addEventListener('click', expand);
+          g.addEventListener('keydown', e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              expand();
+            }
+          });
+          continue;
+        }
+
+        const classes = ['dag-node', `origin-${n.origin}`];
+        if (n.isActive) classes.push('active');
+        if (n.isActivePremise) classes.push('active-premise');
+        if (n.isCommonAntecedent) classes.push('common-antecedent');
+        if (n.id === selectedNodeId) classes.push('selected');
+
+        const g = svgEl(
+          'g',
+          {
+            class: classes.join(' '),
+            role: 'button',
+            tabindex: '0',
+            'data-node': n.id,
+            'aria-pressed': String(n.id === selectedNodeId),
+            transform: `translate(${n.x} ${n.y})`,
+          },
+          netNodesLayer
+        );
+
+        // Classic axiom cap arch on top of 0-premise leaves
+        if (n.isAxiom) {
+          svgEl(
+            'path',
+            {
+              class: `net-axiom-cap origin-${n.origin}`,
+              d: `M ${-n.width / 2 + 24} ${-n.height / 2} C ${-n.width / 2 + 24} ${-n.height / 2 - 14}, ${n.width / 2 - 24} ${-n.height / 2 - 14}, ${n.width / 2 - 24} ${-n.height / 2}`,
+            },
+            g
+          );
+        }
+
+        const formatted = formulaApi.formatFormula(n.formula);
+        svgEl('rect', { x: -n.width / 2, y: -n.height / 2, width: n.width, height: n.height, rx: 10 }, g);
+        const head = svgEl('text', { class: 'node-head', x: 0, y: -8, 'text-anchor': 'middle' }, g);
+        head.textContent = `${n.id} · ${shortRule(n.rule)}`;
+        const sub = svgEl('text', { class: 'node-formula', x: 0, y: 13, 'text-anchor': 'middle' }, g);
+        sub.textContent = truncateFormula(formatted.unicode || n.formula, 30);
+        const title = svgEl('title', {}, g);
+        title.textContent = `${n.id} · ${shortRule(n.rule)} (${n.rule})\n${formatted.unicode || n.formula}`;
+        g.addEventListener('click', () => {
+          if (netCam && netCam.wasDragged()) return;
+          selectedNodeId = n.id;
+          renderAll();
+        });
+        g.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            selectedNodeId = n.id;
+            renderAll();
+          }
+        });
+      }
+
+      if (netCam && (!netCam.isManual() || !netCam.hasCamera())) {
+        netCam.fit(netCam.hasCamera());
+      }
+    }
+
+    function syncViewPanels() {
+      const setTab = (btn, isActive) => {
+        if (!btn) return;
+        btn.setAttribute('aria-selected', String(isActive));
+        btn.setAttribute('class', `view-tab${isActive ? ' active' : ''}`);
+      };
+      setTab(viewGentzenBtn, activeView === 'gentzen');
+      setTab(viewProofnetBtn, activeView === 'proofnet');
+      setTab(viewDagBtn, activeView === 'dag');
+      if (gentzenStage) gentzenStage.hidden = activeView !== 'gentzen';
+      if (proofnetStage) proofnetStage.hidden = activeView !== 'proofnet';
+      if (dagStage) dagStage.hidden = activeView !== 'dag';
+      if (logicalCoreBtn) {
+        logicalCoreBtn.hidden = activeView === 'dag';
+        logicalCoreBtn.setAttribute('aria-pressed', String(logicalCoreOnly));
+        logicalCoreBtn.textContent = logicalCoreOnly ? 'Logical core' : 'Full proof';
+      }
+      if (zoomControls) {
+        zoomControls.hidden = activeView === 'gentzen';
+      }
+    }
+
+    function setView(nextView) {
+      if (!['gentzen', 'proofnet', 'dag'].includes(nextView)) return;
+      if (nextView !== 'dag' && !proofViewsApi) return;
+      activeView = nextView;
+      syncViewPanels();
+      if (lastProjection) {
+        if (activeView === 'gentzen') renderGentzenView(lastProjection);
+        else if (activeView === 'proofnet') {
+          renderProofNetView(lastProjection);
+          netCam?.fit(false);
+        } else {
+          renderGraph(lastProjection);
+          dagCam.fit(false);
+        }
+      }
+    }
+
+    function setLogicalCore(flag) {
+      logicalCoreOnly = Boolean(flag);
+      expandedCapsules.clear();
+      syncViewPanels();
+      if (lastProjection) {
+        renderGentzenView(lastProjection);
+        renderProofNetView(lastProjection);
+      }
     }
 
     function originLabel() {
@@ -692,10 +1147,18 @@
     function renderAll() {
       const proj = projectStep(trace, currentStep, hiddenIds);
       lastProjection = proj;
+      syncViewPanels();
       renderBanner(proj);
       renderMilestones(proj);
       renderControls(proj);
-      renderGraph(proj);
+      renderEmptyStageHint(proj);
+      if (activeView === 'gentzen') {
+        renderGentzenView(proj);
+      } else if (activeView === 'proofnet') {
+        renderProofNetView(proj);
+      } else {
+        renderGraph(proj);
+      }
       renderStepInspector(proj);
       renderAntecedentInspector(proj);
       renderNodeInspector(proj);
@@ -768,6 +1231,10 @@
     fitBtn.addEventListener('click', () => fitCamera(true));
     zoomInBtn.addEventListener('click', () => zoomCamera(1 / 1.25));
     zoomOutBtn.addEventListener('click', () => zoomCamera(1.25));
+    if (viewGentzenBtn) viewGentzenBtn.addEventListener('click', () => setView('gentzen'));
+    if (viewProofnetBtn) viewProofnetBtn.addEventListener('click', () => setView('proofnet'));
+    if (viewDagBtn) viewDagBtn.addEventListener('click', () => setView('dag'));
+    if (logicalCoreBtn) logicalCoreBtn.addEventListener('click', () => setLogicalCore(!logicalCoreOnly));
     if (saveBtn) {
       saveBtn.addEventListener('click', () => {
         vscodeApi?.postMessage({ type: 'save_receipt' });
@@ -796,6 +1263,14 @@
         e.preventDefault();
         pause();
         goToStep(trace.steps.length);
+      } else if (e.key === '1') {
+        setView('gentzen');
+      } else if (e.key === '2') {
+        setView('proofnet');
+      } else if (e.key === '3') {
+        setView('dag');
+      } else if (e.key === 'c' || e.key === 'C') {
+        if (activeView !== 'dag') setLogicalCore(!logicalCoreOnly);
       }
     });
 
@@ -808,6 +1283,8 @@
         totalSteps: trace.steps.length,
         playing,
         speed,
+        activeView,
+        logicalCoreOnly,
         hiddenIds: [...hiddenIds],
         selectedNodeId,
         projection: lastProjection,
@@ -815,6 +1292,8 @@
       play,
       pause,
       goToStep,
+      setView,
+      setLogicalCore,
       setSpeed: next => {
         speed = next > 0 ? next : 1;
         speedSelect.value = String(speed);
@@ -830,7 +1309,8 @@
       dispose: () => {
         pause();
         cancelFrame(layoutAnim);
-        cancelFrame(cameraAnim);
+        dagCam.dispose();
+        netCam?.dispose();
       },
     };
   }

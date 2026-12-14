@@ -630,3 +630,101 @@ test('mrw.openSelectorTrace honors editor/title Uri, preserves palette/picker/st
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('mrw.openSelectorExample, workspace QuickPick, and binary-picker .json/.buss guards work cleanly', async () => {
+  const dir = fs.realpathSync(makeTempDir());
+  const { createReceipt } = require('../src/selectorTrace');
+  const { BUNDLED_EXAMPLE_PATH, listSavedSelectorRecords } = require('../src/selectorController');
+  const receipt = createReceipt({
+    binaryPath: '/opt/ask-kernel',
+    binarySha256: 'c'.repeat(64),
+    kernelInfo: {
+      schema: 'ask.kernel-info',
+      version: 1,
+      kernel: {
+        name: 'ask-kernel',
+        crate: 'artemov-selector-kernel',
+        version: '0.1.0',
+        git_commit: null,
+        profile: 'release',
+        apply_flat_trace_schema: 'ask.apply-flat-trace',
+        apply_flat_trace_version: 1,
+      },
+    },
+    inputFiles: FIXTURE_OBJ.inputs.map(i => ({ ...i, path: `/tmp/${i.role}.buss` })),
+    rawTraceText: FIXTURE_RAW,
+    trace: JSON.parse(FIXTURE_RAW),
+    exitCode: 0,
+    capturedAt: '2026-12-13T12:00:00.000Z',
+  });
+
+  try {
+    assert.equal(fs.existsSync(BUNDLED_EXAMPLE_PATH), true);
+    const proofsDir = path.join(dir, 'selector-proofs');
+    fs.mkdirSync(proofsDir);
+    const recPath = path.join(proofsDir, 'demo.mrw-selector.json');
+    await writeReceiptFile(recPath, receipt);
+    const listed = listSavedSelectorRecords(dir);
+    assert.equal(listed.length, 1);
+    assert.equal(listed[0].filePath, recPath);
+
+    const handlers = new Map();
+    const panels = [];
+    const quickPicks = [];
+    let openDialogSelection = null;
+    const vscode = {
+      Uri: { file: p => ({ scheme: 'file', path: p, fsPath: p }) },
+      ViewColumn: { Beside: 2 },
+      workspace: {
+        workspaceFolders: [{ uri: { fsPath: dir } }],
+        getConfiguration: () => ({ get: (_k, d) => d }),
+      },
+      window: {
+        activeTextEditor: null,
+        showQuickPick: async items => quickPicks.shift()?.(items),
+        showOpenDialog: async () => openDialogSelection,
+        createWebviewPanel: (viewType, title) => {
+          const panel = { viewType, title, webview: { html: '', onDidReceiveMessage() {} }, dispose() {} };
+          panels.push(panel);
+          return panel;
+        },
+      },
+    };
+    registerSelectorKernel({
+      vscode,
+      context: { subscriptions: [] },
+      register: (id, fn) => handlers.set(id, fn),
+    });
+
+    // 1. Bundled example opens directly offline with zero executable.
+    const ex = await handlers.get('mrw.openSelectorExample')();
+    assert.equal(ex.filePath, fs.realpathSync(BUNDLED_EXAMPLE_PATH));
+    assert.equal(ex.trace.steps.length, 37);
+    assert.match(panels[0].title, /Example.*PA Modus Ponens/);
+
+    // 2. QuickPick lists saved workspace record, bundled example, and browse fallback.
+    quickPicks.push(items => {
+      assert.ok(items.some(i => i.label === 'demo.mrw-selector.json'));
+      assert.ok(items.some(i => i.action === 'example'));
+      assert.ok(items.some(i => i.action === 'browse'));
+      return items.find(i => i.label === 'demo.mrw-selector.json');
+    });
+    const pickedRec = await handlers.get('mrw.openSelectorTrace')();
+    assert.equal(pickedRec.filePath, recPath);
+    assert.equal(pickedRec.originMode, 'saved_receipt');
+
+    // 3. Binary picker rejects accidental .json and .buss selections with helpful guidance.
+    openDialogSelection = [{ fsPath: recPath }];
+    await assert.rejects(
+      () => handlers.get('mrw.inspectSelectorKernel')({ envPath: '' }),
+      /Play Artemov Proof/
+    );
+    openDialogSelection = [{ fsPath: path.join(dir, 'major-0.buss') }];
+    await assert.rejects(
+      () => handlers.get('mrw.inspectSelectorKernel')({ envPath: '' }),
+      /\.buss proof file/
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
