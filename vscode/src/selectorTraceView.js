@@ -8,9 +8,11 @@ let cachedPlaybackScript = null;
 
 function playbackScriptSource() {
   if (cachedPlaybackScript === null) {
+    const katex = fs.readFileSync(path.join(__dirname, '..', 'media', 'katex', 'katex.min.js'), 'utf8');
+    const formula = fs.readFileSync(path.join(__dirname, 'selectorFormula.js'), 'utf8');
     const projection = fs.readFileSync(path.join(__dirname, 'selectorProjection.js'), 'utf8');
     const playback = fs.readFileSync(path.join(__dirname, 'selectorPlayback.js'), 'utf8');
-    cachedPlaybackScript = `${projection}\n${playback}`;
+    cachedPlaybackScript = `${katex}\n${formula}\n${projection}\n${playback}`;
   }
   return cachedPlaybackScript;
 }
@@ -89,12 +91,12 @@ body {
   overflow: hidden;
 }
 header.topbar {
-  padding: 10px 14px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 #verdict-banner {
   display: flex;
@@ -251,6 +253,77 @@ pre.formula-box {
   max-height: 140px;
   overflow-y: auto;
 }
+.math-display {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 13.5px;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+.math-display math {
+  font-size: 1.05em;
+}
+.inference-box {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  overflow-x: auto;
+}
+.inference-premises {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 5px;
+}
+.inference-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 5px;
+}
+.inference-bar-line {
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--fg);
+  opacity: 0.7;
+}
+.inference-bar-rule {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.inference-premise-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+}
+details.raw-term-toggle {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+details.raw-term-toggle summary {
+  cursor: pointer;
+}
+.empty-stage-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+  color: var(--muted);
+  font-size: 12.5px;
+  pointer-events: none;
+}
+.empty-stage-hint[hidden] { display: none; }
 .premise-list { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px; }
 .premise-btn { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; padding: 2px 6px; }
 .action-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -259,7 +332,7 @@ details.receipt-drawer { border: 1px solid var(--border); border-radius: 6px; pa
 details.receipt-drawer summary { cursor: pointer; font-weight: 600; font-size: 12.5px; }
 dl.receipt-dl { margin: 8px 0 0; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 8px; font-size: 11.5px; }
 dl.receipt-dl dt { color: var(--muted); }
-dl.receipt-dl dd { margin: 0; font-family: var(--vscode-editor-font-family, monospace); word-break: break-all; }
+dl.receipt-dl dd { margin: 0; font-family: var(--vscode-editor-font-family, monospace); overflow-wrap: anywhere; word-break: normal; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 @media (max-width: 820px) {
   main.workspace { grid-template-columns: 1fr; grid-template-rows: 55% 45%; }
@@ -287,7 +360,7 @@ dl.receipt-dl dd { margin: 0; font-family: var(--vscode-editor-font-family, mono
     </select>
     <input type="range" id="step-slider" min="1" max="1" value="1" aria-label="Proof construction step">
     <span id="step-counter"></span>
-    <button type="button" id="btn-save-receipt" title="Save immutable verification receipt (.mrw-selector.json)">Save Receipt…</button>
+    <button type="button" id="btn-save-receipt" title="Save immutable verification record (.mrw-selector.json)">Save Verification Record…</button>
   </div>
   <div id="milestone-bar" aria-label="Proof milestones"></div>
 </header>
@@ -306,14 +379,16 @@ dl.receipt-dl dd { margin: 0; font-family: var(--vscode-editor-font-family, mono
         <button type="button" id="btn-fit" title="Fit proof graph">Fit</button>
       </div>
     </div>
-    <div id="graph-stage"></div>
+    <div id="graph-stage">
+      <div id="empty-stage-hint" class="empty-stage-hint" hidden></div>
+    </div>
   </div>
   <aside class="inspector">
     <section class="card" id="step-inspector"></section>
     <section class="card" id="antecedent-inspector" hidden></section>
     <section class="card" id="node-inspector"></section>
-    <details class="receipt-drawer" open>
-      <summary>Verification Receipt &amp; Digests</summary>
+    <details class="receipt-drawer">
+      <summary>Verification Record &amp; Digests</summary>
       <div id="receipt-inspector"></div>
     </details>
   </aside>

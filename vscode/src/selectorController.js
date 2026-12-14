@@ -130,13 +130,13 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
     const defaultUri =
       rootFolder && vscode.Uri?.joinPath ? vscode.Uri.joinPath(rootFolder, defaultName) : undefined;
     const target = await vscode.window.showSaveDialog({
-      title: 'Save Selector Kernel Verification Receipt',
-      filters: { 'MRW Selector Receipt': ['json'] },
+      title: 'Save Selector Verification Record',
+      filters: { 'MRW Selector Record': ['json'] },
       ...(defaultUri ? { defaultUri } : {}),
     });
     if (!target) return null;
     const saved = await kernelRunner.writeReceiptFile(target.fsPath, receipt);
-    void vscode.window.showInformationMessage(`Saved selector kernel verification receipt: ${saved}`);
+    void vscode.window.showInformationMessage(`Saved selector verification record: ${saved}`);
     return saved;
   }
 
@@ -273,8 +273,8 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
     }
     if (!targetPath) {
       targetPath = await pickSingleFile(vscode, {
-        title: 'Open saved selector trace or verification receipt (.json)',
-        filters: { 'Selector Trace / Receipt': ['json'] },
+        title: 'Open saved selector trace or verification record (.json)',
+        filters: { 'Selector Trace / Record': ['json'] },
       });
     }
     if (!targetPath) return null;
@@ -282,7 +282,7 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
     const { realPath, bytes } = await readBoundedUtf8File(targetPath, MAX_TRACE_BYTES);
     const parsed = parseSavedDocument(bytes);
     const baseName = path.basename(realPath);
-    const modeLabel = parsed.originMode === 'saved_receipt' ? 'Saved Receipt' : 'Imported Trace';
+    const modeLabel = parsed.originMode === 'saved_receipt' ? 'Saved Record' : 'Imported Trace';
     const panel = openPlayback({
       title: `Selector Playback (${modeLabel}) · ${baseName}`,
       trace: parsed.trace,

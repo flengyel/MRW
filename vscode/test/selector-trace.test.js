@@ -22,8 +22,11 @@ const { renderSelectorTraceHtml, safeJsonForScript } = require('../src/selectorT
 const FIXTURE_PATH = path.join(__dirname, 'fixtures', 'rust-trace-0.json');
 const FIXTURE_RAW = fs.readFileSync(FIXTURE_PATH, 'utf8');
 const FIXTURE_OBJ = JSON.parse(FIXTURE_RAW);
+const FORMULA_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'selectorFormula.js'), 'utf8');
 const PROJECTION_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'selectorProjection.js'), 'utf8');
 const PLAYBACK_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'selectorPlayback.js'), 'utf8');
+const { formatFormula, formatRuleLabel } = require('../src/selectorFormula');
+const katex = require('../media/katex/katex.min.js');
 
 function clone(obj) {
   return JSON.parse(JSON.stringify(obj));
@@ -118,6 +121,7 @@ function makeFakeDom() {
   const root = new FakeElement('div');
   const ids = [
     'graph-stage',
+    'empty-stage-hint',
     'step-slider',
     'step-counter',
     'btn-play',
@@ -342,7 +346,7 @@ test('selectorPlayback UI supports Play/Pause, stepping, milestones, vertex hidi
     performance: { now: () => 0 },
   };
   const sandbox = { window, document };
-  vm.runInNewContext(`${PROJECTION_SOURCE}\n${PLAYBACK_SOURCE}`, sandbox);
+  vm.runInNewContext(`${FORMULA_SOURCE}\n${PROJECTION_SOURCE}\n${PLAYBACK_SOURCE}`, sandbox);
 
   const trace = validateApplyFlatTrace(clone(FIXTURE_OBJ));
   const receipt = createReceipt({
@@ -564,22 +568,22 @@ test('selectorPlayback distinguishes live verification, saved receipt (verified/
       originMode: 'live',
       receipt,
       rawTraceBinding: { status: 'verified_exact_stdout' },
-      expectBanner: /Live verification: Accepted/,
-      expectDrawer: /Verified exact captured stdout bytes/,
+      expectBanner: /Live check: Accepted/,
+      expectDrawer: /Exact kernel output matches Trace SHA-256/,
     },
     {
       originMode: 'saved_receipt',
       receipt: legacyReceipt,
       rawTraceBinding: { status: 'legacy_unverifiable' },
-      expectBanner: /Historical recorded verdict: Accepted/,
+      expectBanner: /Recorded verdict: Accepted/,
       expectDrawer: /Unverifiable legacy v1 digest/,
     },
     {
       originMode: 'raw_trace',
       receipt: null,
       rawTraceBinding: { status: 'raw_trace_only' },
-      expectBanner: /Historical imported raw trace/,
-      expectDrawer: /Imported raw ask\.apply-flat-trace JSON/,
+      expectBanner: /Imported trace \(offline/,
+      expectDrawer: /Imported ask\.apply-flat-trace JSON/,
     },
   ]) {
     const { document, byId } = makeFakeDom();
@@ -590,7 +594,7 @@ test('selectorPlayback distinguishes live verification, saved receipt (verified/
       clearInterval: () => {},
       performance: { now: () => 0 },
     };
-    vm.runInNewContext(`${PROJECTION_SOURCE}\n${PLAYBACK_SOURCE}`, { window, document });
+    vm.runInNewContext(`${FORMULA_SOURCE}\n${PROJECTION_SOURCE}\n${PLAYBACK_SOURCE}`, { window, document });
     const ui = window.MRWSelectorPlayback.mount(
       {
         trace,
@@ -603,8 +607,62 @@ test('selectorPlayback distinguishes live verification, saved receipt (verified/
       window
     );
     assert.match(byId.get('verdict-banner').textContent, scenario.expectBanner);
+    assert.doesNotMatch(byId.get('verdict-banner').textContent, /\bhistorical\b|\braw\b|\breceipt\b/i);
     assert.match(byId.get('verdict-banner').textContent, /cannot authenticate external authorship/);
     assert.match(byId.get('receipt-inspector').textContent, scenario.expectDrawer);
+    assert.equal(byId.get('empty-stage-hint').hidden, true);
+    ui.goToStep(1);
+    assert.equal(byId.get('empty-stage-hint').hidden, false);
+    assert.match(byId.get('empty-stage-hint').textContent, /Checking input files/);
     ui.dispose();
   }
+});
+
+test('selectorFormula formats all PA constructors and every formula in rust-trace-0.json into strict KaTeX MathML', () => {
+  // Every single formula in the archived 31-line PA induction proof must parse and render cleanly in strict KaTeX!
+  for (const step of FIXTURE_OBJ.steps) {
+    if (!step.formula) continue;
+    const f = formatFormula(step.formula);
+    assert.equal(f.parsed, true, `Failed to parse step ${step.step} formula: ${step.formula}`);
+    assert.ok(f.latex && f.unicode);
+    const mathml = katex.renderToString(f.latex, {
+      output: 'mathml',
+      displayMode: true,
+      trust: false,
+      strict: 'error',
+      throwOnError: true,
+    });
+    assert.match(mathml, /<math\b/);
+  }
+
+  // Spot-check judgments and mathematical notation.
+  const thEq = formatFormula('th(eq(num(0), num(0)))');
+  assert.equal(thEq.judgment, 'PA theorem');
+  assert.equal(thEq.latex, '\\vdash_{\\mathrm{PA}} 0 = 0');
+  assert.equal(thEq.unicode, '⊢_PA 0 = 0');
+
+  const sent = formatFormula('sentence(all(0, eq(var(0), var(0))))');
+  assert.equal(sent.judgment, 'Closed PA theorem (sentence)');
+  assert.equal(sent.latex, '\\vdash_{\\mathrm{PA}}^{\\mathrm{sent}} \\forall x_{0}\\, x_{0} = x_{0}');
+  assert.equal(sent.unicode, '⊢_PAˢᵉⁿᵗ ∀x₀ x₀ = x₀');
+
+  const subst = formatFormula('sf(0, succ(var(0)), eq(var(0), var(0)), eq(succ(var(0)), succ(var(0))))');
+  assert.equal(subst.judgment, 'Formula substitution');
+  assert.equal(subst.unicode, '(x₀ = x₀)[x₀ := S(x₀)] ≡ (S(x₀) = S(x₀))');
+
+  const arith = formatFormula('eq(mul(add(var(0), num(1)), var(1)), bot)');
+  assert.equal(arith.unicode, '(x₀ + 1) · x₁ = ⊥');
+
+  const fresh = formatFormula('ff(2, imp(bot, eq(var(0), num(0))))');
+  assert.equal(fresh.judgment, 'Fresh variable (formula)');
+  assert.equal(fresh.unicode, 'x₂ ∉ FV(⊥ → x₀ = 0)');
+
+  assert.equal(formatRuleLabel('rule_47:modus_ponens'), 'Modus ponens');
+  assert.equal(formatRuleLabel('rule_59:pa_induction'), 'PA induction');
+
+  // Unknown or hostile strings safely fall back to inert raw text without throwing.
+  const bad = formatFormula('<script>alert(1)</script>');
+  assert.equal(bad.parsed, false);
+  assert.equal(bad.latex, null);
+  assert.equal(bad.unicode, '<script>alert(1)</script>');
 });

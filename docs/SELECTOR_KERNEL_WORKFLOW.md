@@ -42,9 +42,13 @@ verification receipt.
     Start/End, speed control, step scrubber, milestone jumps, common-antecedent
     and inference highlighting, path-specific reversible intermediate-vertex
     hiding with ordered and repeated premises preserved on expansion, and
-    `prefers-reduced-motion` support), clearly distinguishing **live Rust
-    verification** from **historical saved receipts** and **historical imported
-    raw traces**.
+    `prefers-reduced-motion` support). Peano Arithmetic terms, formulas, and
+    Hilbert proof judgments ($\vdash_{\mathrm{PA}} A$,
+    $\vdash_{\mathrm{PA}}^{\mathrm{sent}} A$, bounded contexts, and
+    substitutions) are typeset locally via bundled KaTeX MathML alongside
+    inference-rule displays and a collapsible exact kernel term view. The
+    banner clearly separates **live checks**, **saved verification records
+    (offline)**, and **imported traces (offline)**.
   - Completely offline playback of saved `.mrw-selector.json` receipts and raw
     `ask.apply-flat-trace` v1 JSON traces when `ask-kernel` is not configured.
     Opening from an editor title action honors the supplied file URI over any
@@ -102,9 +106,10 @@ All commands are available from the Command Palette and under **MRW → Proofs**
      reports CLI or I/O usage diagnostics without producing a receipt.
    - Use **Save Receipt…** in the playback toolbar to save an immutable
      `.mrw-selector.json` receipt (refuses to overwrite existing files).
-3. **MRW: Open Saved Selector Trace / Receipt…** (`mrw.openSelectorTrace`)
-   - Opens any saved `.mrw-selector.json` receipt or raw `ask.apply-flat-trace`
-     v1 JSON file completely offline with zero `ask-kernel` execution.
+3. **MRW: Open Saved Selector Trace / Record…** (`mrw.openSelectorTrace`)
+   - Opens any saved `.mrw-selector.json` verification record or imported
+     `ask.apply-flat-trace` v1 JSON trace completely offline with zero
+     `ask-kernel` execution.
 
 ### Playback controls and reversible vertex hiding
 

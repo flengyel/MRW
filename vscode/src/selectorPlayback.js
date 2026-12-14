@@ -5,6 +5,14 @@
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const BASE_STEP_MS = 900;
   const { milestoneSteps: computeMilestones, projectStep, layoutGraph } = window.MRWSelectorProjection;
+  const formulaApi = window.MRWSelectorFormula || {
+    formatFormula: raw => ({ parsed: false, latex: null, unicode: raw || '', judgment: null, raw: raw || '' }),
+    formatRuleLabel: rule => {
+      if (!rule) return '';
+      const idx = rule.indexOf(':');
+      return idx >= 0 ? rule.slice(idx + 1) : rule;
+    },
+  };
 
   function el(tag, attrs = {}, text = null) {
     const node = document.createElement(tag);
@@ -34,9 +42,48 @@
   }
 
   function shortRule(rule) {
-    if (!rule) return '';
-    const idx = rule.indexOf(':');
-    return idx >= 0 ? rule.slice(idx + 1) : rule;
+    return formulaApi.formatRuleLabel(rule);
+  }
+
+  function renderMathInto(container, rawFormula, { display = true, win = window } = {}) {
+    const formatted = formulaApi.formatFormula(rawFormula);
+    if (formatted.parsed && formatted.latex && win.katex && typeof win.katex.render === 'function') {
+      try {
+        win.katex.render(formatted.latex, container, {
+          output: 'mathml',
+          displayMode: display,
+          trust: false,
+          strict: 'error',
+          throwOnError: true,
+          maxExpand: 1000,
+          maxSize: 20,
+          macros: {},
+          globalGroup: false,
+        });
+        return formatted;
+      } catch {
+        // Fall back to inert Unicode math text below.
+      }
+    }
+    container.textContent = formatted.unicode || rawFormula || '';
+    return formatted;
+  }
+
+  function buildFormulaView(rawFormula, win = window) {
+    const wrap = el('div', { class: 'formula-view' });
+    const mathBox = el('div', { class: 'math-display' });
+    const formatted = renderMathInto(mathBox, rawFormula, { display: true, win });
+    if (formatted.judgment) {
+      wrap.appendChild(el('div', { class: 'meta-small' }, `Judgment: ${formatted.judgment}`));
+    }
+    wrap.appendChild(mathBox);
+    if (formatted.parsed) {
+      const details = el('details', { class: 'raw-term-toggle' });
+      details.appendChild(el('summary', {}, 'Exact kernel term'));
+      details.appendChild(el('pre', { class: 'formula-box' }, rawFormula));
+      wrap.appendChild(details);
+    }
+    return wrap;
   }
 
   function shortHash(hex) {
@@ -61,6 +108,7 @@
     let lastProjection = null;
 
     const svgWrap = rootDoc.getElementById('graph-stage');
+    const emptyHint = rootDoc.getElementById('empty-stage-hint');
     const stepSlider = rootDoc.getElementById('step-slider');
     const stepCounter = rootDoc.getElementById('step-counter');
     const playBtn = rootDoc.getElementById('btn-play');
@@ -265,13 +313,14 @@
             },
             nodesLayer
           );
+          const formatted = formulaApi.formatFormula(node.formula);
           svgEl('rect', { x: -96, y: -28, width: 192, height: 56, rx: 8 }, group);
           const head = svgEl('text', { class: 'node-head', x: 0, y: -7, 'text-anchor': 'middle' }, group);
           head.textContent = `${node.id} · ${shortRule(node.rule)}`;
           const sub = svgEl('text', { class: 'node-formula', x: 0, y: 13, 'text-anchor': 'middle' }, group);
-          sub.textContent = truncateFormula(node.formula, 27);
+          sub.textContent = truncateFormula(formatted.unicode || node.formula, 27);
           const title = svgEl('title', {}, group);
-          title.textContent = `${node.id} (${node.rule})\n${node.formula}`;
+          title.textContent = `${node.id} · ${shortRule(node.rule)} (${node.rule})\n${formatted.unicode || node.formula}\nKernel term: ${node.formula}`;
           group.addEventListener('click', () => {
             if (dragged) return;
             selectedNodeId = node.id;
@@ -329,13 +378,21 @@
         if (f < 1) layoutAnim = reqFrame(tick);
       }
       layoutAnim = reqFrame(tick);
+      if (emptyHint) {
+        if (proj.nodes.length === 0) {
+          emptyHint.hidden = false;
+          emptyHint.textContent = `Step ${proj.step} / ${proj.totalSteps}: Checking input files — press Play or click Major proof to view the derivation.`;
+        } else {
+          emptyHint.hidden = true;
+        }
+      }
       if (!manualCamera || !camera) fitCamera(Boolean(camera));
     }
 
     function originLabel() {
-      if (originMode === 'live') return 'Live Rust verification';
-      if (originMode === 'saved_receipt') return 'Historical saved receipt (offline — no kernel run)';
-      return 'Historical imported raw trace (offline — no kernel run, no receipt)';
+      if (originMode === 'live') return 'Live check';
+      if (originMode === 'saved_receipt') return 'Saved verification record (offline — kernel not run)';
+      return 'Imported trace (offline — kernel not run)';
     }
 
     function renderBanner(proj) {
@@ -347,7 +404,7 @@
       let badgeText = `Step ${proj.step} / ${proj.totalSteps} · ${proj.activeStep.kind.replace(/_/g, ' ')}`;
       let badgeClass = 'badge badge-progress';
       if (proj.verdictReached) {
-        const prefix = isLive ? 'Live verification: ' : 'Historical recorded verdict: ';
+        const prefix = isLive ? 'Live check: ' : 'Recorded verdict: ';
         if (trace.verification.verdict === 'accepted') {
           badgeText = `${prefix}Accepted after complete literal replay (concrete instance only)`;
           badgeClass = 'badge badge-accepted';
@@ -357,8 +414,8 @@
         }
       } else if (proj.replayed) {
         badgeText = isLive
-          ? 'Live verification: Complete literal replay checked (concrete instance only)'
-          : 'Historical recorded step: Complete literal replay checked (concrete instance only)';
+          ? 'Live check: Complete literal replay checked (concrete instance only)'
+          : 'Recorded step: Complete literal replay checked (concrete instance only)';
         badgeClass = 'badge badge-replay';
       }
       verdictBanner.appendChild(el('span', { class: badgeClass }, badgeText));
@@ -394,6 +451,37 @@
       }
     }
 
+    function renderInferenceRule(proj, rule, premises, conclusionFormula) {
+      if (!premises.length || !conclusionFormula) return null;
+      const box = el('div', { class: 'inference-box' });
+      const premList = el('div', { class: 'inference-premises' });
+      for (const p of premises) {
+        const row = el('div', { class: 'inference-premise-row' });
+        const btn = el('button', { type: 'button', class: 'premise-btn', 'data-premise': p }, p);
+        btn.addEventListener('click', () => {
+          selectedNodeId = p;
+          renderAll();
+        });
+        row.appendChild(btn);
+        const pNode = proj.byId.get(p);
+        if (pNode?.formula) {
+          const span = el('span', { class: 'premise-math' });
+          renderMathInto(span, pNode.formula, { display: false, win });
+          row.appendChild(span);
+        }
+        premList.appendChild(row);
+      }
+      box.appendChild(premList);
+      const bar = el('div', { class: 'inference-bar' });
+      bar.appendChild(el('span', { class: 'inference-bar-line' }));
+      if (rule) bar.appendChild(el('span', { class: 'inference-bar-rule' }, shortRule(rule)));
+      box.appendChild(bar);
+      const concl = el('div', { class: 'inference-conclusion' });
+      renderMathInto(concl, conclusionFormula, { display: false, win });
+      box.appendChild(concl);
+      return box;
+    }
+
     function renderStepInspector(proj) {
       clearChildren(stepDetailEl);
       const s = proj.activeStep;
@@ -402,13 +490,17 @@
       if (s.node_id || s.rule) {
         const meta = el('div', { class: 'meta-row' });
         if (s.node_id) meta.appendChild(el('span', { class: 'pill' }, s.node_id));
-        if (s.rule) meta.appendChild(el('span', { class: 'pill pill-rule' }, s.rule));
+        if (s.rule) meta.appendChild(el('span', { class: 'pill pill-rule', title: s.rule }, shortRule(s.rule)));
         stepDetailEl.appendChild(meta);
       }
-      if (s.formula) {
-        stepDetailEl.appendChild(el('pre', { class: 'formula-box' }, s.formula));
+      const infCard = s.premises.length && s.formula ? renderInferenceRule(proj, s.rule, s.premises, s.formula) : null;
+      if (infCard) {
+        stepDetailEl.appendChild(infCard);
       }
-      if (s.premises.length) {
+      if (s.formula) {
+        stepDetailEl.appendChild(buildFormulaView(s.formula, win));
+      }
+      if (s.premises.length && !infCard) {
         const wrap = el('div', { class: 'premise-list' });
         wrap.appendChild(el('span', { class: 'label' }, 'Joint premises: '));
         for (const p of s.premises) {
@@ -434,7 +526,7 @@
       antecedentEl.appendChild(
         el('h3', {}, ca.matched ? 'Common Antecedent Matched' : 'Common Antecedent Mismatch')
       );
-      antecedentEl.appendChild(el('pre', { class: 'formula-box' }, ca.formula));
+      antecedentEl.appendChild(buildFormulaView(ca.formula, win));
       antecedentEl.appendChild(
         el(
           'p',
@@ -453,15 +545,17 @@
       nodeDetailEl.appendChild(el('h3', {}, node ? `Vertex ${node.id}` : 'Selected Vertex'));
       if (!node) {
         nodeDetailEl.appendChild(
-          el('p', { class: 'muted' }, 'Step forward or click any proof vertex to inspect its formula and premises.')
+          el('p', { class: 'muted' }, 'Step forward or click any proof vertex to inspect its judgment and premises.')
         );
       } else {
         const meta = el('div', { class: 'meta-row' });
         meta.appendChild(el('span', { class: `pill pill-${node.origin}` }, node.origin));
-        if (node.rule) meta.appendChild(el('span', { class: 'pill pill-rule' }, node.rule));
+        if (node.rule) meta.appendChild(el('span', { class: 'pill pill-rule', title: node.rule }, shortRule(node.rule)));
         meta.appendChild(el('span', { class: 'pill' }, `step ${node.step}`));
         nodeDetailEl.appendChild(meta);
-        nodeDetailEl.appendChild(el('pre', { class: 'formula-box' }, node.formula));
+        const nodeInf = node.premises.length ? renderInferenceRule(proj, node.rule, node.premises, node.formula) : null;
+        if (nodeInf) nodeDetailEl.appendChild(nodeInf);
+        nodeDetailEl.appendChild(buildFormulaView(node.formula, win));
 
         const deriv = proj.derivations[node.id];
         if (deriv && deriv.omittedNodes.length) {
@@ -542,7 +636,7 @@
       };
 
       const k = trace.kernel;
-      addRow('Origin', originLabel());
+      addRow('Mode', originLabel());
       addRow('Kernel', `${k.name} ${k.version} (${k.profile})`);
       addRow('Crate', k.crate);
       if (k.git_commit) addRow('Git commit', k.git_commit);
@@ -550,16 +644,16 @@
         addRow('Binary SHA-256', shortHash(receipt.kernel_binary.sha256));
         addRow('Exit code', receipt.exit_code);
         addRow('Captured', receipt.captured_at);
-        addRow('Raw trace SHA-256', shortHash(receipt.raw_trace_sha256));
+        addRow('Trace SHA-256', shortHash(receipt.raw_trace_sha256));
         const bindingStatus = rawTraceBinding?.status || (receipt.raw_trace_utf8 ? 'verified_exact_stdout' : 'legacy_unverifiable');
         addRow(
-          'Stdout binding',
+          'Trace binding',
           bindingStatus === 'verified_exact_stdout'
-            ? 'Verified exact captured stdout bytes (local integrity only; cannot authenticate authorship)'
-            : 'Unverifiable legacy v1 digest (original stdout bytes not embedded)'
+            ? 'Exact kernel output matches Trace SHA-256 (local integrity only; cannot authenticate external authorship)'
+            : 'Unverifiable legacy v1 digest (original kernel output not embedded)'
         );
       } else {
-        addRow('Source', 'Imported raw ask.apply-flat-trace JSON (offline historical view; no receipt metadata)');
+        addRow('Source', 'Imported ask.apply-flat-trace JSON (offline view; no verification record metadata)');
       }
 
       for (const inp of trace.inputs) {

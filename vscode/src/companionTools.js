@@ -51,7 +51,7 @@ const GROUPS={
   ['Correspondence review…','correspondenceReview'],
   ['Justification…','openJustification'],['Open Proof Outline…','openProofOutline'],['Open Lean proof and keep Return','openProof'],['Resume Lean study','resumeLeanStudy'],['Actions for selected lesson…','leanStudyActions'],['Work through a proof…','prepareProofStudy'],['Continue proof work','resumeProofStudy'],
   ['Run Selector Kernel Application (Rust)…','runSelectorApplication'],
-  ['Open Saved Selector Trace / Receipt…','openSelectorTrace'],
+  ['Open Saved Selector Trace / Record…','openSelectorTrace'],
   ['Check Selector Kernel Identity','inspectSelectorKernel']],
  earlierWork:[['Resume saved study','resumeStudy'],['Resume investigation','resumeInvestigation'],
   ['Correspondence reports…','correspondenceReports'],

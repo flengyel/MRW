@@ -821,7 +821,7 @@
       },
       {
         "command": "mrw.openSelectorTrace",
-        "title": "Open Saved Selector Trace / Receipt…",
+        "title": "Open Saved Selector Trace / Record…",
         "category": "MRW"
       },
       {
