@@ -131,6 +131,10 @@ function makeFakeDom() {
     'empty-stage-hint',
     'gentzen-stage',
     'gentzen-subbar',
+    'gentzen-breadcrumbs',
+    'gentzen-dotted-style',
+    'gentzen-branch-action',
+    'btn-gentzen-refold',
     'gentzen-scroll',
     'proofnet-stage',
     'proofnet-canvas-wrap',
@@ -164,7 +168,7 @@ function makeFakeDom() {
     const tag =
       id === 'step-slider'
         ? 'input'
-        : id === 'speed-select'
+        : id === 'speed-select' || id === 'gentzen-dotted-style' || id === 'gentzen-branch-action'
           ? 'select'
           : id.startsWith('btn-') || id.startsWith('view-')
             ? 'button'
@@ -172,6 +176,8 @@ function makeFakeDom() {
     const node = new FakeElement(tag);
     node.setAttribute('id', id);
     if (id === 'speed-select') node.value = '1';
+    if (id === 'gentzen-dotted-style') node.value = 'vertical';
+    if (id === 'gentzen-branch-action') node.value = 'drill';
     root.appendChild(node);
   }
 
@@ -724,23 +730,26 @@ test('selectorProofViews builds faithful Gentzen trees and animated proof-net la
 
   const roots37 = pickGentzenRoots(p37);
   assert.deepEqual(roots37.rootIds, ['line:31']);
-  const treeCore = buildGentzenTree(p37, 'line:31', { logicalCoreOnly: true });
+  const treeCore = buildGentzenTree(p37, 'line:31', { logicalCoreOnly: true, maxDepth: 2 });
   assert.equal(treeCore.kind, 'rule');
   assert.equal(treeCore.id, 'line:31');
-  assert.equal(treeCore.premises[0].kind, 'syntax_capsule'); // line:22 folded as syntax capsule
+  assert.equal(treeCore.premises[0].kind, 'dotted_subproof'); // line:22 folded as 𝒟₁
+  assert.equal(treeCore.premises[0].label, '𝒟₁');
   assert.equal(treeCore.premises[1].kind, 'rule'); // line:30 modus ponens
-  assert.deepEqual(
-    treeCore.premises[1].premises.map(p => p.id),
-    ['line:11', 'line:26']
-  );
+  assert.equal(treeCore.premises[1].premises[0].kind, 'dotted_subproof'); // line:11 depth-bounded as 𝒟₂
+  assert.equal(treeCore.premises[1].premises[0].label, '𝒟₂');
+  assert.equal(treeCore.premises[1].premises[1].kind, 'dotted_subproof'); // line:26 depth-bounded as 𝒟₃
+  assert.equal(treeCore.premises[1].premises[1].label, '𝒟₃');
 
-  // Expanding a syntax capsule reveals its literal inference bar inline.
+  // Expanding a dotted sub-derivation reveals its literal inference bar inline.
   const treeExpanded = buildGentzenTree(p37, 'line:31', {
     logicalCoreOnly: true,
+    maxDepth: 2,
     expandedCapsules: new Set(['line:22']),
   });
   assert.equal(treeExpanded.premises[0].kind, 'rule');
   assert.equal(treeExpanded.premises[0].id, 'line:22');
+  assert.equal(treeExpanded.premises[0].expandedInline, true);
 
   // Full proof-net layout exposes explicit fan-out contraction junctions for reused lines (e.g. line:2).
   const net37Core = layoutProofNet(p37, { logicalCoreOnly: true });
@@ -779,9 +788,12 @@ test('selectorPlayback switches between Gentzen Tree, Proof Net, and Hilbert Gra
   const cutArch = byId.get('proofnet-canvas-wrap').findAll(n => n.getAttribute('data-cut-arch') === 'accepted')[0];
   assert.ok(cutArch);
 
-  // Switch to Gentzen Tree via tab click, test zoom controls, and unfold a syntax capsule inline.
+  // Switch to Gentzen Tree via tab click, test zoom controls, dotted styles (vertical vs cone),
+  // and click behaviors (drill-in with breadcrumbs vs expand inline with refold).
   byId.get('view-gentzen').dispatch('click');
   assert.equal(ui.getState().activeView, 'gentzen');
+  assert.equal(ui.getState().gentzenDottedStyle, 'vertical');
+  assert.equal(ui.getState().gentzenBranchAction, 'drill');
   assert.equal(byId.get('gentzen-stage').hidden, false);
   assert.equal(byId.get('proofnet-stage').hidden, true);
   assert.equal(byId.get('gentzen-scroll').getAttribute('class'), 'gentzen-scale-80');
@@ -790,11 +802,48 @@ test('selectorPlayback switches between Gentzen Tree, Proof Net, and Hilbert Gra
   byId.get('btn-zoom-in').dispatch('click');
   assert.equal(byId.get('gentzen-scroll').getAttribute('class'), 'gentzen-scale-80');
   assert.ok(byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-gentzen-node') === 'line:30').length > 0);
+  assert.ok(byId.get('gentzen-scroll').findAll(n => n.getAttribute('class')?.includes('gentzen-vertical-dots')).length > 0);
 
-  const capsuleBtn = byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-capsule') === 'line:22')[0];
-  assert.ok(capsuleBtn);
-  capsuleBtn.dispatch('click');
+  // Clicking a conclusion node inspects it WITHOUT hijacking or collapsing the Gentzen root!
+  const line30Concl = byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-node') === 'line:30')[0];
+  assert.ok(line30Concl);
+  line30Concl.dispatch('click');
+  assert.equal(ui.getState().selectedNodeId, 'line:30');
+  assert.ok(byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-gentzen-node') === 'line:31').length > 0);
+
+  // Switch dotted style to cone (△ 𝒟ᵢ) via dropdown.
+  byId.get('gentzen-dotted-style').value = 'cone';
+  byId.get('gentzen-dotted-style').dispatch('change');
+  assert.equal(ui.getState().gentzenDottedStyle, 'cone');
+  assert.ok(byId.get('gentzen-scroll').findAll(n => n.getAttribute('class') === 'gentzen-cone-svg').length > 0);
+
+  // Default click action ('drill'): clicking 𝒟₁ (line:22) drills into line:22 with breadcrumbs.
+  const drillTrigger = byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-capsule') === 'line:22')[0];
+  assert.ok(drillTrigger);
+  drillTrigger.dispatch('click');
+  assert.equal(ui.getState().gentzenDrillStack.length, 1);
+  assert.equal(ui.getState().gentzenDrillStack[0].id, 'line:22');
+  assert.match(byId.get('gentzen-breadcrumbs').textContent, /Main \(line:31\)/);
   assert.ok(byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-gentzen-node') === 'line:22').length > 0);
+
+  // Stepping via goToStep clears drill stack automatically so Gentzen never stays stuck.
+  ui.goToStep(36);
+  assert.equal(ui.getState().gentzenDrillStack.length, 0);
+  ui.goToStep(37);
+  assert.ok(byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-gentzen-node') === 'line:31').length > 0);
+
+  // Switch click action to 'inline': clicking 𝒟₁ (line:22) unfolds line:22 in place with a refold button.
+  byId.get('gentzen-branch-action').value = 'inline';
+  byId.get('gentzen-branch-action').dispatch('change');
+  assert.equal(ui.getState().gentzenBranchAction, 'inline');
+  const inlineTrigger = byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-capsule') === 'line:22')[0];
+  assert.ok(inlineTrigger);
+  inlineTrigger.dispatch('click');
+  assert.ok(byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-gentzen-node') === 'line:22').length > 0);
+  const refoldBtn = byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-refold-node') === 'line:22')[0];
+  assert.ok(refoldBtn);
+  refoldBtn.dispatch('click');
+  assert.equal(byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-gentzen-node') === 'line:22').length, 0);
 
   // Toggle Logical core -> Full proof via button and keyboard shortcuts 3 -> 2 -> 1.
   byId.get('btn-logical-core').dispatch('click');

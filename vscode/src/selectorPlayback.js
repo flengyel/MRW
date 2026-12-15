@@ -111,12 +111,18 @@
     let logicalCoreOnly = true;
     const GENTZEN_SCALES = [65, 80, 100, 115];
     let gentzenScaleIdx = 1; // 80% default so wide trees fit comfortably on standard monitors
+    let gentzenDottedStyle = 'vertical'; // 'vertical' (⋮ 𝒟ᵢ) | 'cone' (△ 𝒟ᵢ)
+    let gentzenBranchAction = 'drill'; // 'drill' | 'inline'
+    let gentzenDrillStack = []; // [{ id, label }]
     const expandedRefs = new Set();
     const expandedCapsules = new Set();
 
     const svgWrap = rootDoc.getElementById('dag-stage') || rootDoc.getElementById('graph-stage');
     const gentzenStage = rootDoc.getElementById('gentzen-stage');
-    const gentzenSubbar = rootDoc.getElementById('gentzen-subbar');
+    const gentzenBreadcrumbs = rootDoc.getElementById('gentzen-breadcrumbs');
+    const gentzenDottedSelect = rootDoc.getElementById('gentzen-dotted-style');
+    const gentzenBranchSelect = rootDoc.getElementById('gentzen-branch-action');
+    const gentzenRefoldBtn = rootDoc.getElementById('btn-gentzen-refold');
     const gentzenScroll = rootDoc.getElementById('gentzen-scroll');
     const proofnetStage = rootDoc.getElementById('proofnet-stage');
     const proofnetWrap = rootDoc.getElementById('proofnet-canvas-wrap');
@@ -503,14 +509,86 @@
       emptyHint.appendChild(card);
     }
 
+    function renderGentzenConclusionBtn(node) {
+      const conclClasses = ['gentzen-conclusion', `origin-${node.origin}`];
+      if (node.isCommonAntecedent) conclClasses.push('common-antecedent');
+      if (node.isActive) conclClasses.push('active');
+      if (node.id === selectedNodeId) conclClasses.push('selected');
+
+      const conclBtn = el('button', {
+        type: 'button',
+        class: conclClasses.join(' '),
+        'data-node': node.id,
+        'aria-pressed': String(node.id === selectedNodeId),
+        title: `Inspect ${node.id} (${shortRule(node.rule) || 'axiom'}) in the right panel`,
+      });
+      renderMathInto(conclBtn, node.formula, { display: false, win });
+      conclBtn.addEventListener('click', () => {
+        selectedNodeId = node.id;
+        renderAll();
+      });
+      return conclBtn;
+    }
+
     function renderGentzenNode(treeNode) {
       if (!treeNode) return el('div');
-      if (treeNode.kind === 'syntax_capsule') {
+      if (treeNode.kind === 'dotted_subproof') {
+        const branch = el('div', { class: 'gentzen-dotted-branch', 'data-dotted-branch': treeNode.id });
+        const stepWord = treeNode.count === 1 ? 'step' : 'steps';
+        const actionHint =
+          gentzenBranchAction === 'drill'
+            ? `Click to drill into ${treeNode.label} (${treeNode.id})`
+            : `Click to expand ${treeNode.label} (${treeNode.id}) inline`;
+        const trigger = el('button', {
+          type: 'button',
+          class: 'gentzen-dotted-trigger',
+          'data-capsule': treeNode.id,
+          'data-dotted-style': gentzenDottedStyle,
+          'data-subproof-label': treeNode.label,
+          title: `${treeNode.label}: ${treeNode.count} ${stepWord} (${shortRule(treeNode.node.rule) || 'derivation'}) — ${actionHint}`,
+        });
+
+        if (gentzenDottedStyle === 'cone') {
+          const coneSvg = svgEl(
+            'svg',
+            { class: 'gentzen-cone-svg', viewBox: '0 0 116 44', 'aria-hidden': 'true' },
+            trigger
+          );
+          svgEl('polygon', { class: `gentzen-cone-poly origin-${treeNode.node.origin}`, points: '58,3 4,41 112,41' }, coneSvg);
+          const lbl = svgEl('text', { class: 'gentzen-cone-title', x: 58, y: 24, 'text-anchor': 'middle' }, coneSvg);
+          lbl.textContent = treeNode.label;
+          const sub = svgEl('text', { class: 'gentzen-cone-sub', x: 58, y: 36, 'text-anchor': 'middle' }, coneSvg);
+          sub.textContent = `${treeNode.count} ${stepWord}`;
+        } else {
+          trigger.appendChild(el('span', { class: 'gentzen-dotted-label' }, treeNode.label));
+          trigger.appendChild(
+            el('span', { class: 'gentzen-dotted-meta' }, `${treeNode.count} ${stepWord}`)
+          );
+          trigger.appendChild(
+            el('span', { class: `gentzen-vertical-dots origin-${treeNode.node.origin}`, 'aria-hidden': 'true' })
+          );
+        }
+
+        trigger.addEventListener('click', () => {
+          if (gentzenBranchAction === 'drill') {
+            gentzenDrillStack.push({ id: treeNode.id, label: treeNode.label });
+            selectedNodeId = treeNode.id;
+          } else {
+            expandedCapsules.add(treeNode.pathKey);
+          }
+          renderAll();
+        });
+        branch.appendChild(trigger);
+        branch.appendChild(renderGentzenConclusionBtn(treeNode.node));
+        return branch;
+      }
+
+      if (treeNode.kind === 'ref') {
         const btn = el('button', {
           type: 'button',
-          class: 'gentzen-capsule-btn',
-          'data-capsule': treeNode.id,
-          title: `Expand ${treeNode.count} syntactic well-formedness step(s)`,
+          class: 'gentzen-ref-btn',
+          'data-ref': treeNode.id,
+          title: `Shared derivation ${treeNode.id} — click to ${gentzenBranchAction === 'drill' ? 'drill in' : 'expand inline'}`,
         });
         const mathSpan = el('span', {});
         renderMathInto(mathSpan, treeNode.node.formula, { display: false, win });
@@ -519,29 +597,15 @@
           el(
             'span',
             { class: 'gentzen-capsule-meta' },
-            `${treeNode.id} · +${treeNode.count} syntax ${treeNode.count === 1 ? 'step' : 'steps'} (click to unfold)`
+            `↑ ${treeNode.id} (shared · click to ${gentzenBranchAction === 'drill' ? 'drill in' : 'expand'})`
           )
         );
         btn.addEventListener('click', () => {
-          expandedCapsules.add(treeNode.id);
-          renderAll();
-        });
-        return btn;
-      }
-
-      if (treeNode.kind === 'ref') {
-        const btn = el('button', {
-          type: 'button',
-          class: 'gentzen-ref-btn',
-          'data-ref': treeNode.id,
-          title: `Shared derivation ${treeNode.id} — click to expand inline`,
-        });
-        const mathSpan = el('span', {});
-        renderMathInto(mathSpan, treeNode.node.formula, { display: false, win });
-        btn.appendChild(mathSpan);
-        btn.appendChild(el('span', { class: 'gentzen-capsule-meta' }, `↑ ${treeNode.id} (shared · click to expand)`));
-        btn.addEventListener('click', () => {
-          expandedRefs.add(treeNode.pathKey);
+          if (gentzenBranchAction === 'drill') {
+            gentzenDrillStack.push({ id: treeNode.id, label: treeNode.id });
+          } else {
+            expandedRefs.add(treeNode.pathKey);
+          }
           selectedNodeId = treeNode.id;
           renderAll();
         });
@@ -567,66 +631,91 @@
           `${shortRule(treeNode.node.rule) || 'Axiom'} · ${treeNode.id}`
         )
       );
+      if (treeNode.expandedInline) {
+        const refoldOne = el(
+          'button',
+          {
+            type: 'button',
+            class: 'gentzen-refold-btn',
+            'data-refold-node': treeNode.id,
+            title: `Refold ${treeNode.id} back into a dotted sub-derivation`,
+          },
+          '↩'
+        );
+        refoldOne.addEventListener('click', () => {
+          expandedCapsules.delete(treeNode.pathKey);
+          expandedCapsules.delete(treeNode.id);
+          renderAll();
+        });
+        barRow.appendChild(refoldOne);
+      }
       wrap.appendChild(barRow);
 
-      const conclClasses = ['gentzen-conclusion', `origin-${treeNode.node.origin}`];
-      if (treeNode.node.isCommonAntecedent) conclClasses.push('common-antecedent');
-      if (treeNode.node.isActive) conclClasses.push('active');
-      if (treeNode.id === selectedNodeId) conclClasses.push('selected');
-
-      const conclBtn = el('button', {
-        type: 'button',
-        class: conclClasses.join(' '),
-        'data-node': treeNode.id,
-        'aria-pressed': String(treeNode.id === selectedNodeId),
-      });
-      renderMathInto(conclBtn, treeNode.node.formula, { display: false, win });
-      conclBtn.addEventListener('click', () => {
-        selectedNodeId = treeNode.id;
-        renderAll();
-      });
-      wrap.appendChild(conclBtn);
+      wrap.appendChild(renderGentzenConclusionBtn(treeNode.node));
       return wrap;
     }
 
     function renderGentzenView(proj) {
       if (!gentzenStage || !gentzenScroll || !proofViewsApi) return;
       clearChildren(gentzenScroll);
-      if (gentzenSubbar) clearChildren(gentzenSubbar);
+      if (gentzenBreadcrumbs) clearChildren(gentzenBreadcrumbs);
       if (proj.nodes.length === 0) return;
 
-      const rootPick = proofViewsApi.pickGentzenRoots(proj, selectedNodeId);
-      if (gentzenSubbar) {
-        const left = el(
-          'span',
-          {},
-          rootPick.mode === 'antecedent_pair'
-            ? `Gentzen derivation · comparing Major (${rootPick.rootIds[0]}) & Minor (${rootPick.rootIds[1]}) before modus ponens`
-            : `Gentzen derivation · rooted at ${rootPick.rootIds.join(', ')} (${logicalCoreOnly ? 'Logical core' : 'Full proof'})`
-        );
-        gentzenSubbar.appendChild(left);
-        const actions = el('span', { class: 'toolbar-right' });
-        if (rootPick.followingSelection) {
-          const resetBtn = el('button', { type: 'button', 'data-action': 'follow-active' }, 'Follow active step');
-          resetBtn.addEventListener('click', () => {
-            selectedNodeId = null;
+      // Prune drill stack if any drilled line is no longer present at current step.
+      gentzenDrillStack = gentzenDrillStack.filter(entry => proj.byId.has(entry.id));
+      const drillRoot = gentzenDrillStack.length ? gentzenDrillStack[gentzenDrillStack.length - 1].id : null;
+      const rootPick = proofViewsApi.pickGentzenRoots(proj, drillRoot);
+      const basePick = proofViewsApi.pickGentzenRoots(proj, null);
+
+      if (gentzenDottedSelect) gentzenDottedSelect.value = gentzenDottedStyle;
+      if (gentzenBranchSelect) gentzenBranchSelect.value = gentzenBranchAction;
+      if (gentzenRefoldBtn) gentzenRefoldBtn.hidden = !(expandedCapsules.size || expandedRefs.size);
+
+      if (gentzenBreadcrumbs) {
+        if (gentzenDrillStack.length > 0) {
+          const mainLabel = `Main (${basePick.rootIds.join(', ') || 'active'})`;
+          const mainBtn = el('button', { type: 'button', class: 'gentzen-crumb-btn', 'data-crumb': 'main' }, mainLabel);
+          mainBtn.addEventListener('click', () => {
+            gentzenDrillStack = [];
             renderAll();
           });
-          actions.appendChild(resetBtn);
-        }
-        if (expandedCapsules.size || expandedRefs.size) {
-          const collapseBtn = el('button', { type: 'button', 'data-action': 'collapse-expanded' }, 'Refold expanded');
-          collapseBtn.addEventListener('click', () => {
-            expandedCapsules.clear();
-            expandedRefs.clear();
-            renderAll();
+          gentzenBreadcrumbs.appendChild(mainBtn);
+          gentzenDrillStack.forEach((entry, idx) => {
+            gentzenBreadcrumbs.appendChild(el('span', { class: 'gentzen-crumb-sep' }, '›'));
+            const isLast = idx === gentzenDrillStack.length - 1;
+            const crumbBtn = el(
+              'button',
+              {
+                type: 'button',
+                class: `gentzen-crumb-btn${isLast ? ' current' : ''}`,
+                'data-crumb': entry.id,
+              },
+              entry.label === entry.id ? entry.id : `${entry.label} (${entry.id})`
+            );
+            if (!isLast) {
+              crumbBtn.addEventListener('click', () => {
+                gentzenDrillStack = gentzenDrillStack.slice(0, idx + 1);
+                renderAll();
+              });
+            }
+            gentzenBreadcrumbs.appendChild(crumbBtn);
           });
-          actions.appendChild(collapseBtn);
+        } else {
+          gentzenBreadcrumbs.appendChild(
+            el(
+              'span',
+              {},
+              rootPick.mode === 'antecedent_pair'
+                ? `Comparing Major (${rootPick.rootIds[0]}) & Minor (${rootPick.rootIds[1]}) before modus ponens`
+                : `Gentzen derivation · ${rootPick.rootIds.join(', ')} (${logicalCoreOnly ? 'Logical core' : 'Full proof'})`
+            )
+          );
         }
-        gentzenSubbar.appendChild(actions);
       }
 
-      const opts = { logicalCoreOnly, expandedRefs, expandedCapsules };
+      const stageInner = el('div', { class: 'gentzen-stage-inner' });
+      const labelCounter = { next: 1 };
+      const opts = { logicalCoreOnly, maxDepth: 2, expandedRefs, expandedCapsules, labelCounter };
       if (rootPick.mode === 'antecedent_pair' && proj.commonAntecedent) {
         const pairWrap = el('div', { class: 'gentzen-pair-wrap' });
         const pairTrees = el('div', { class: 'gentzen-pair-trees' });
@@ -649,13 +738,14 @@
         renderMathInto(bridgeMath, proj.commonAntecedent.formula, { display: false, win });
         bridge.appendChild(bridgeMath);
         pairWrap.appendChild(bridge);
-        gentzenScroll.appendChild(pairWrap);
+        stageInner.appendChild(pairWrap);
       } else {
         for (const rid of rootPick.rootIds) {
           const tree = proofViewsApi.buildGentzenTree(proj, rid, opts);
-          if (tree) gentzenScroll.appendChild(renderGentzenNode(tree));
+          if (tree) stageInner.appendChild(renderGentzenNode(tree));
         }
       }
+      gentzenScroll.appendChild(stageInner);
     }
 
     function renderProofNetView(proj) {
@@ -1089,6 +1179,18 @@
           renderAll();
         });
         actions.appendChild(hideBtn);
+        if (activeView === 'gentzen' && node.premises.length > 0) {
+          const focusBtn = el(
+            'button',
+            { type: 'button', class: 'btn-secondary', 'data-action': 'focus-gentzen' },
+            'Focus subtree in Gentzen'
+          );
+          focusBtn.addEventListener('click', () => {
+            gentzenDrillStack = [{ id: node.id, label: node.id }];
+            renderAll();
+          });
+          actions.appendChild(focusBtn);
+        }
         nodeDetailEl.appendChild(actions);
       }
 
@@ -1215,6 +1317,7 @@
           return;
         }
         currentStep += 1;
+        gentzenDrillStack = [];
         renderAll();
         if (currentStep >= trace.steps.length) pause();
       }, intervalMs);
@@ -1222,6 +1325,7 @@
 
     function goToStep(step) {
       currentStep = Math.max(1, Math.min(trace.steps.length, Math.floor(step)));
+      gentzenDrillStack = [];
       return renderAll();
     }
 
@@ -1261,6 +1365,25 @@
     if (viewProofnetBtn) viewProofnetBtn.addEventListener('click', () => setView('proofnet'));
     if (viewDagBtn) viewDagBtn.addEventListener('click', () => setView('dag'));
     if (logicalCoreBtn) logicalCoreBtn.addEventListener('click', () => setLogicalCore(!logicalCoreOnly));
+    if (gentzenDottedSelect) {
+      gentzenDottedSelect.addEventListener('change', () => {
+        gentzenDottedStyle = gentzenDottedSelect.value === 'cone' ? 'cone' : 'vertical';
+        renderAll();
+      });
+    }
+    if (gentzenBranchSelect) {
+      gentzenBranchSelect.addEventListener('change', () => {
+        gentzenBranchAction = gentzenBranchSelect.value === 'inline' ? 'inline' : 'drill';
+        renderAll();
+      });
+    }
+    if (gentzenRefoldBtn) {
+      gentzenRefoldBtn.addEventListener('click', () => {
+        expandedCapsules.clear();
+        expandedRefs.clear();
+        renderAll();
+      });
+    }
     if (saveBtn) {
       saveBtn.addEventListener('click', () => {
         vscodeApi?.postMessage({ type: 'save_receipt' });
@@ -1311,6 +1434,9 @@
         speed,
         activeView,
         logicalCoreOnly,
+        gentzenDottedStyle,
+        gentzenBranchAction,
+        gentzenDrillStack: gentzenDrillStack.map(x => ({ ...x })),
         hiddenIds: [...hiddenIds],
         selectedNodeId,
         projection: lastProjection,
@@ -1320,6 +1446,16 @@
       goToStep,
       setView,
       setLogicalCore,
+      setGentzenDottedStyle: style => {
+        gentzenDottedStyle = style === 'cone' ? 'cone' : 'vertical';
+        if (gentzenDottedSelect) gentzenDottedSelect.value = gentzenDottedStyle;
+        renderAll();
+      },
+      setGentzenBranchAction: action => {
+        gentzenBranchAction = action === 'inline' ? 'inline' : 'drill';
+        if (gentzenBranchSelect) gentzenBranchSelect.value = gentzenBranchAction;
+        renderAll();
+      },
       setSpeed: next => {
         speed = next > 0 ? next : 1;
         speedSelect.value = String(speed);

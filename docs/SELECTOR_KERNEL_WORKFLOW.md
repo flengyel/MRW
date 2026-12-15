@@ -39,12 +39,15 @@ verification receipt.
     Receipts are published via same-directory `0600` staging, `fsync`, atomic
     no-overwrite `link(2)`, parent-directory `fsync`, and safe cleanup.
   - Stepwise animated proof-construction playback with three synchronized views:
-    **Gentzen Tree** (nested horizontal inference bars typeset in bundled KaTeX
-    MathML with click-to-expand shared lines and syntax capsules), **Proof Net**
-    (top-to-bottom Girard-style geometric view with axiom caps, fan-out
-    contraction nodes, and an animated common-antecedent cut/detachment arch,
-    explicitly labeled as a geometric view of the checked Hilbert derivation,
-    not an MLL translation), and **Hilbert Graph** (the full left-to-right DAG
+    **Proof Net** (default: top-to-bottom Girard-style geometric view with axiom
+    links, fan-out contraction nodes, and an animated common-antecedent
+    cut/detachment arch, explicitly labeled as a geometric view of the checked
+    Hilbert derivation, not an MLL translation), **Gentzen Tree** (paper-style
+    depth-bounded horizontal inference bars typeset in bundled KaTeX MathML,
+    folding deeper sub-derivations into labeled dotted sub-proofs $\mathcal{D}_1,
+    \mathcal{D}_2, \dots$ with user-selectable **vertical dots (`⋮`)** or
+    **dotted cone (`△`)** style and **Drill in (breadcrumbs)** or **Expand
+    inline** click behavior), and **Hilbert Graph** (the full left-to-right DAG
     with path-specific reversible intermediate-vertex hiding preserving ordered
     and repeated premises on expansion). Supports Play/Pause, Forward/Back,
     Start/End, speed control, step scrubber, milestone jumps, Logical core /

@@ -15,6 +15,36 @@
     return 'syntax';
   }
 
+  const SUBSCRIPT_DIGITS = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
+
+  function formatSubproofLabel(index) {
+    const digits = String(Math.max(1, index))
+      .split('')
+      .map(d => SUBSCRIPT_DIGITS[Number(d)] || d)
+      .join('');
+    return `𝒟${digits}`;
+  }
+
+  function collectSubproofClosure(proj, startId) {
+    const start = proj.byId.get(startId);
+    if (!start) return { count: 0, lineIds: [] };
+    const seen = new Set();
+    const stack = [startId];
+    let guard = 0;
+    while (stack.length && ++guard <= MAX_CLOSURE_STEPS) {
+      const id = stack.pop();
+      if (seen.has(id)) continue;
+      const n = proj.byId.get(id);
+      if (!n) continue;
+      seen.add(id);
+      for (const p of n.premises || []) {
+        if (!seen.has(p)) stack.push(p);
+      }
+    }
+    const lineIds = [...seen].sort((a, b) => (proj.byId.get(a)?.step || 0) - (proj.byId.get(b)?.step || 0));
+    return { count: lineIds.length, lineIds };
+  }
+
   function collectSyntaxClosure(proj, startId) {
     const start = proj.byId.get(startId);
     if (!start) return { count: 0, lineIds: [] };
@@ -35,12 +65,12 @@
     return { count: lineIds.length, lineIds };
   }
 
-  function pickGentzenRoots(proj, selectedNodeId = null) {
+  function pickGentzenRoots(proj, drillRootId = null) {
     if (!proj || !proj.nodes || !proj.nodes.length) {
-      return { mode: 'empty', rootIds: [], followingSelection: false };
+      return { mode: 'empty', rootIds: [], followingDrill: false };
     }
-    if (selectedNodeId && proj.byId.has(selectedNodeId)) {
-      return { mode: 'single', rootIds: [selectedNodeId], followingSelection: true };
+    if (drillRootId && proj.byId.has(drillRootId)) {
+      return { mode: 'single', rootIds: [drillRootId], followingDrill: true };
     }
     const s = proj.activeStep;
     if (s && s.kind === 'antecedent_identification' && proj.commonAntecedent) {
@@ -48,23 +78,23 @@
       const minorId = `line:${proj.commonAntecedent.minor_theorem_line}`;
       const pair = [majorId, minorId].filter(id => proj.byId.has(id));
       if (pair.length === 2) {
-        return { mode: 'antecedent_pair', rootIds: pair, followingSelection: false };
+        return { mode: 'antecedent_pair', rootIds: pair, followingDrill: false };
       }
     }
     if (s && s.node_id && proj.byId.has(s.node_id)) {
-      return { mode: 'single', rootIds: [s.node_id], followingSelection: false };
+      return { mode: 'single', rootIds: [s.node_id], followingDrill: false };
     }
     if (s && Array.isArray(s.premises) && s.premises.length) {
       const valid = s.premises.filter(id => proj.byId.has(id));
-      if (valid.length === 1) return { mode: 'single', rootIds: valid, followingSelection: false };
-      if (valid.length > 1) return { mode: 'multi', rootIds: valid, followingSelection: false };
+      if (valid.length === 1) return { mode: 'single', rootIds: valid, followingDrill: false };
+      if (valid.length > 1) return { mode: 'multi', rootIds: valid, followingDrill: false };
     }
     for (let i = proj.nodes.length - 1; i >= 0; i--) {
       if (classifyLineRole(proj.nodes[i]) === 'theorem') {
-        return { mode: 'single', rootIds: [proj.nodes[i].id], followingSelection: false };
+        return { mode: 'single', rootIds: [proj.nodes[i].id], followingDrill: false };
       }
     }
-    return { mode: 'single', rootIds: [proj.nodes[proj.nodes.length - 1].id], followingSelection: false };
+    return { mode: 'single', rootIds: [proj.nodes[proj.nodes.length - 1].id], followingDrill: false };
   }
 
   function buildGentzenTree(
@@ -72,33 +102,56 @@
     rootId,
     {
       logicalCoreOnly = true,
+      maxDepth = 2,
       expandedRefs = null,
       expandedCapsules = null,
       maxNodes = MAX_TREE_NODES,
+      labelCounter = null,
     } = {}
   ) {
     const refExpanded = expandedRefs instanceof Set ? expandedRefs : new Set(expandedRefs || []);
     const capExpanded = expandedCapsules instanceof Set ? expandedCapsules : new Set(expandedCapsules || []);
+    const counter = labelCounter || { next: 1 };
     const renderedOnce = new Set();
     let count = 0;
 
-    function walk(id, depth, parentIsTheorem, pathKey) {
+    function walk(id, depth, parentIsTheorem, pathKey, localDepthLimit) {
       const node = proj.byId.get(id);
       if (!node) return null;
+      const hasPremises = Array.isArray(node.premises) && node.premises.length > 0;
+      const isExpandedInline = capExpanded.has(pathKey) || capExpanded.has(id);
 
-      // In Logical Core mode, fold pure syntax premises under theorem rules unless explicitly expanded.
+      // In Logical Core mode, fold pure syntax premises directly under theorem rules into dotted sub-derivations.
       if (
         depth > 0 &&
         logicalCoreOnly &&
         parentIsTheorem &&
         classifyLineRole(node) === 'syntax' &&
-        !capExpanded.has(id)
+        !isExpandedInline
       ) {
         const closure = collectSyntaxClosure(proj, id);
         return {
-          kind: 'syntax_capsule',
+          kind: 'dotted_subproof',
           id,
           pathKey,
+          label: formatSubproofLabel(counter.next++),
+          isSyntaxOnly: true,
+          node,
+          count: closure.count,
+          lineIds: closure.lineIds,
+        };
+      }
+
+      // Depth-bound deeper sub-derivations into paper-style dotted sub-derivations (𝒟₁, 𝒟₂, …)
+      // so wide derivations always stay readable on standard monitors.
+      if (depth >= localDepthLimit && hasPremises && !isExpandedInline) {
+        const closure = collectSubproofClosure(proj, id);
+        return {
+          kind: 'dotted_subproof',
+          id,
+          pathKey,
+          label: formatSubproofLabel(counter.next++),
+          isSyntaxOnly: classifyLineRole(node) === 'syntax',
           node,
           count: closure.count,
           lineIds: closure.lineIds,
@@ -127,11 +180,12 @@
 
       renderedOnce.add(id);
       const isTheorem = classifyLineRole(node) === 'theorem';
+      const nextDepthLimit = isExpandedInline ? depth + Math.max(1, maxDepth) : localDepthLimit;
       const premises = [];
       const rawPremises = node.premises || [];
       for (let i = 0; i < rawPremises.length; i++) {
         const pid = rawPremises[i];
-        const child = walk(pid, depth + 1, isTheorem, `${pathKey}>${i}:${pid}`);
+        const child = walk(pid, depth + 1, isTheorem, `${pathKey}>${i}:${pid}`, nextDepthLimit);
         if (child) premises.push(child);
       }
 
@@ -141,11 +195,12 @@
         pathKey,
         node,
         role: isTheorem ? 'theorem' : 'syntax',
+        expandedInline: depth > 0 && isExpandedInline,
         premises,
       };
     }
 
-    return walk(rootId, 0, false, `root:${rootId}`);
+    return walk(rootId, 0, false, `root:${rootId}`, Math.max(1, maxDepth));
   }
 
   function layoutProofNet(
@@ -478,7 +533,9 @@
   }
 
   const api = {
+    formatSubproofLabel,
     classifyLineRole,
+    collectSubproofClosure,
     collectSyntaxClosure,
     pickGentzenRoots,
     buildGentzenTree,

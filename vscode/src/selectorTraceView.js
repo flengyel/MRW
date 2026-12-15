@@ -251,9 +251,115 @@ button#btn-logical-core[aria-pressed="true"] {
   padding: 20px 24px 32px;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: flex-start;
   gap: 18px;
+}
+.gentzen-stage-inner {
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: max-content;
+}
+.gentzen-breadcrumbs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.gentzen-crumb-btn {
+  padding: 1px 6px;
+  font-size: 11px;
+  border-radius: 4px;
+}
+.gentzen-crumb-btn.current {
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  border-color: transparent;
+}
+.gentzen-crumb-sep { color: var(--muted); font-size: 11px; }
+.gentzen-subcontrols {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.gentzen-subcontrols select {
+  padding: 2px 6px;
+  font-size: 11px;
+}
+.gentzen-dotted-branch {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.gentzen-dotted-trigger {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: var(--muted);
+}
+.gentzen-dotted-trigger:hover {
+  border-color: var(--focus);
+  background: rgba(127, 127, 127, 0.1);
+  color: var(--fg);
+}
+.gentzen-dotted-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--fg);
+  white-space: nowrap;
+}
+.gentzen-dotted-meta {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.gentzen-vertical-dots {
+  width: 0;
+  height: 24px;
+  border-left: 2px dotted var(--muted);
+  margin: 1px 0;
+}
+.gentzen-vertical-dots.origin-major { border-left-color: var(--major-stroke); }
+.gentzen-vertical-dots.origin-minor { border-left-color: var(--minor-stroke); }
+.gentzen-vertical-dots.origin-inference { border-left-color: var(--inf-stroke); }
+.gentzen-cone-svg {
+  width: 116px;
+  height: 44px;
+  display: block;
+  overflow: visible;
+}
+.gentzen-cone-poly {
+  fill: rgba(127, 127, 127, 0.08);
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+.gentzen-cone-poly.origin-major { stroke: var(--major-stroke); fill: var(--major-fill); }
+.gentzen-cone-poly.origin-minor { stroke: var(--minor-stroke); fill: var(--minor-fill); }
+.gentzen-cone-poly.origin-inference { stroke: var(--inf-stroke); fill: var(--inf-fill); }
+.gentzen-cone-title {
+  fill: var(--fg);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.gentzen-cone-sub {
+  fill: var(--muted);
+  font-size: 9.5px;
+}
+.gentzen-refold-btn {
+  padding: 0 5px;
+  font-size: 10.5px;
+  margin-left: 4px;
+  border-radius: 3px;
 }
 #gentzen-scroll.gentzen-scale-65 .gentzen-conclusion { font-size: 9.5px; padding: 4px 7px; }
 #gentzen-scroll.gentzen-scale-65 .gentzen-premises { gap: 10px; }
@@ -656,7 +762,22 @@ dl.receipt-dl dd { margin: 0; font-family: var(--vscode-editor-font-family, mono
     <div id="graph-stage">
       <div id="empty-stage-hint" class="empty-stage-hint" hidden></div>
       <div id="gentzen-stage" class="view-panel" hidden>
-        <div class="stage-subbar" id="gentzen-subbar"></div>
+        <div class="stage-subbar" id="gentzen-subbar">
+          <div id="gentzen-breadcrumbs" class="gentzen-breadcrumbs"></div>
+          <div class="gentzen-subcontrols">
+            <label for="gentzen-dotted-style" class="sr-only">Dotted sub-derivation style</label>
+            <select id="gentzen-dotted-style" title="Sub-derivation notation style">
+              <option value="vertical" selected>Dotted: ⋮ 𝒟ᵢ</option>
+              <option value="cone">Dotted: △ 𝒟ᵢ cone</option>
+            </select>
+            <label for="gentzen-branch-action" class="sr-only">Click dotted sub-derivation action</label>
+            <select id="gentzen-branch-action" title="Behavior when clicking a dotted sub-derivation">
+              <option value="drill" selected>Click 𝒟ᵢ: Drill in</option>
+              <option value="inline">Click 𝒟ᵢ: Expand inline</option>
+            </select>
+            <button type="button" id="btn-gentzen-refold" hidden>Refold expanded</button>
+          </div>
+        </div>
         <div id="gentzen-scroll"></div>
       </div>
       <div id="proofnet-stage" class="view-panel">
