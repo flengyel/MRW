@@ -112,17 +112,21 @@ Kernel (Rust)**:
    - Also available directly under **MRW → Examples…**; opens the bundled
      31-line PA modus ponens derivation offline in one click.
 3. **MRW: Run Artemov Selector Kernel (Modus Ponens)…** (`mrw.runSelectorApplication`)
-   - Prompts for three local `.buss` files (`major`, `minor`, `goal`), hashes
-     them before and after execution, runs `ask-kernel apply-flat --trace-json`
-     inside a cancellable progress notification, and opens the animated
-     playback panel.
+   - Offers one-click bundled PA proof samples (`0 = 0` accepted, `1 = 1`
+     accepted, and `1 = 1` vs `0 = 0` antecedent mismatch) or lets you pick any
+     three local `.buss` files (`major`, `minor`, `goal`), remembering your
+     last-used `.buss` folder.
+   - Hashes the inputs before and after execution, runs `ask-kernel apply-flat
+     --trace-json` inside a cancellable progress notification, and opens the
+     animated playback panel.
    - Exit code `0` opens the accepted construction; exit codes `1`, `3`, `4`,
      and `5` open the partial trace up to the rejection point; exit code `2`
      reports CLI or I/O usage diagnostics without producing a verification
      record.
    - Use **Save Verification Record…** in the playback toolbar to save an
      immutable `.mrw-selector.json` verification record (refuses to overwrite
-     existing files).
+     existing files; recently saved records appear directly in **MRW: Play
+     Artemov Proof…**).
 4. **MRW: Check Artemov Selector Kernel (Rust)** (`mrw.inspectSelectorKernel`)
    - Hashes the configured `ask-kernel` binary, runs `ask-kernel info --json`,
      validates `ask.kernel-info` v1, and displays the binary SHA-256, crate
@@ -130,9 +134,11 @@ Kernel (Rust)**:
 
 ### Playback views, controls, and reversible vertex hiding
 
-- **Views:** Switch between **Gentzen Tree** (`1`), **Proof Net** (`2`), and
-  **Hilbert Graph** (`3`); press `C` (or click **Logical core / Full proof**) to
-  fold or unfold syntactic well-formedness subtrees.
+- **Views:** Switch between **Proof Net** (`1`, default), **Gentzen Tree**
+  (`2`), and **Hilbert Graph** (`3`); use `+`, `−`, and `Fit` to scale any view
+  (including compact scaling on wide Gentzen trees), and press `C` (or click
+  **Logical core / Full proof**) to fold or unfold syntactic well-formedness
+  subtrees.
 - **Transport:** `⏮ Start` (`Home`), `◀ Back` (`←`), `▶ Play / ⏸ Pause`
   (`Space`), `Forward ▶` (`→`), `End ⏭` (`End`), speed (`0.5×`, `1×`, `2×`),
   and step scrubber (`1..N`).

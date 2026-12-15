@@ -255,6 +255,13 @@ button#btn-logical-core[aria-pressed="true"] {
   justify-content: flex-start;
   gap: 18px;
 }
+#gentzen-scroll.gentzen-scale-65 .gentzen-conclusion { font-size: 9.5px; padding: 4px 7px; }
+#gentzen-scroll.gentzen-scale-65 .gentzen-premises { gap: 10px; }
+#gentzen-scroll.gentzen-scale-65 .gentzen-rule-tag { font-size: 9px; padding: 1px 4px; }
+#gentzen-scroll.gentzen-scale-80 .gentzen-conclusion { font-size: 11.5px; padding: 5px 9px; }
+#gentzen-scroll.gentzen-scale-80 .gentzen-premises { gap: 14px; }
+#gentzen-scroll.gentzen-scale-80 .gentzen-rule-tag { font-size: 10px; }
+#gentzen-scroll.gentzen-scale-115 .gentzen-conclusion { font-size: 15.5px; padding: 8px 14px; }
 .gentzen-tree {
   display: inline-flex;
   flex-direction: column;
@@ -627,8 +634,8 @@ dl.receipt-dl dd { margin: 0; font-family: var(--vscode-editor-font-family, mono
   <div class="canvas-pane">
     <div class="canvas-toolbar">
       <div class="view-tabs" role="tablist" aria-label="Proof display mode">
-        <button type="button" id="view-gentzen" class="view-tab active" role="tab" data-view="gentzen" aria-selected="true" title="Gentzen-style derivation tree (1)">Gentzen Tree</button>
-        <button type="button" id="view-proofnet" class="view-tab" role="tab" data-view="proofnet" aria-selected="false" title="Animated proof-net geometric view (2)">Proof Net</button>
+        <button type="button" id="view-proofnet" class="view-tab active" role="tab" data-view="proofnet" aria-selected="true" title="Animated proof-net geometric view (1)">Proof Net</button>
+        <button type="button" id="view-gentzen" class="view-tab" role="tab" data-view="gentzen" aria-selected="false" title="Gentzen-style derivation tree (2)">Gentzen Tree</button>
         <button type="button" id="view-dag" class="view-tab" role="tab" data-view="dag" aria-selected="false" title="Full Hilbert derivation graph (3)">Hilbert Graph</button>
       </div>
       <div class="legend">
@@ -648,11 +655,11 @@ dl.receipt-dl dd { margin: 0; font-family: var(--vscode-editor-font-family, mono
     </div>
     <div id="graph-stage">
       <div id="empty-stage-hint" class="empty-stage-hint" hidden></div>
-      <div id="gentzen-stage" class="view-panel">
+      <div id="gentzen-stage" class="view-panel" hidden>
         <div class="stage-subbar" id="gentzen-subbar"></div>
         <div id="gentzen-scroll"></div>
       </div>
-      <div id="proofnet-stage" class="view-panel" hidden>
+      <div id="proofnet-stage" class="view-panel">
         <div class="stage-subbar" id="proofnet-subbar">Proof-net geometric view of the checked Hilbert derivation (not an MLL translation). Click any dashed syntax capsule to unfold its wires.</div>
         <div id="proofnet-canvas-wrap"></div>
       </div>

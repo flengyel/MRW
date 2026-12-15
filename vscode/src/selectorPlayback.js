@@ -107,8 +107,10 @@
     const hiddenIds = new Set();
     let selectedNodeId = null;
     let lastProjection = null;
-    let activeView = proofViewsApi && rootDoc.getElementById('gentzen-stage') ? 'gentzen' : 'dag';
+    let activeView = proofViewsApi && rootDoc.getElementById('proofnet-stage') ? 'proofnet' : 'dag';
     let logicalCoreOnly = true;
+    const GENTZEN_SCALES = [65, 80, 100, 115];
+    let gentzenScaleIdx = 1; // 80% default so wide trees fit comfortably on standard monitors
     const expandedRefs = new Set();
     const expandedCapsules = new Set();
 
@@ -316,13 +318,36 @@
 
     const dagCam = createCameraController(svg, () => bounds);
     const netCam = netSvg ? createCameraController(netSvg, () => netBounds) : null;
+
+    function applyGentzenScale() {
+      if (!gentzenScroll) return;
+      const pct = GENTZEN_SCALES[gentzenScaleIdx] || 100;
+      gentzenScroll.setAttribute('class', pct === 100 ? '' : `gentzen-scale-${pct}`);
+    }
+
     const fitCamera = (animated = true) => {
-      if (activeView === 'proofnet' && netCam) netCam.fit(animated);
-      else dagCam.fit(animated);
+      if (activeView === 'gentzen') {
+        gentzenScaleIdx =
+          gentzenScroll && gentzenScroll.scrollWidth > gentzenScroll.clientWidth ? 0 : 1;
+        applyGentzenScale();
+      } else if (activeView === 'proofnet' && netCam) {
+        netCam.fit(animated);
+      } else {
+        dagCam.fit(animated);
+      }
     };
     const zoomCamera = (factor, anchor = null) => {
-      if (activeView === 'proofnet' && netCam) netCam.zoom(factor, anchor);
-      else dagCam.zoom(factor, anchor);
+      if (activeView === 'gentzen') {
+        gentzenScaleIdx = Math.max(
+          0,
+          Math.min(GENTZEN_SCALES.length - 1, gentzenScaleIdx + (factor < 1 ? 1 : -1))
+        );
+        applyGentzenScale();
+      } else if (activeView === 'proofnet' && netCam) {
+        netCam.zoom(factor, anchor);
+      } else {
+        dagCam.zoom(factor, anchor);
+      }
     };
 
     function paintGeometry(edges) {
@@ -813,8 +838,9 @@
         logicalCoreBtn.textContent = logicalCoreOnly ? 'Logical core' : 'Full proof';
       }
       if (zoomControls) {
-        zoomControls.hidden = activeView === 'gentzen';
+        zoomControls.hidden = false;
       }
+      applyGentzenScale();
     }
 
     function setView(nextView) {
@@ -1264,9 +1290,9 @@
         pause();
         goToStep(trace.steps.length);
       } else if (e.key === '1') {
-        setView('gentzen');
-      } else if (e.key === '2') {
         setView('proofnet');
+      } else if (e.key === '2') {
+        setView('gentzen');
       } else if (e.key === '3') {
         setView('dag');
       } else if (e.key === 'c' || e.key === 'C') {

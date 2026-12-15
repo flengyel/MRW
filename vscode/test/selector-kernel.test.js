@@ -319,7 +319,7 @@ test('selectorController opens traces offline with zero executable and wires run
       vscode,
       context,
       register: (id, fn) => handlers.set(id, fn),
-      show: async (title, md) => shown.push({ title, md }),
+      show: async (body, title) => shown.push({ body, title }),
     });
 
     // 1. Offline trace viewing works with empty mrw.selectorKernelExecutable.
@@ -369,7 +369,9 @@ test('selectorController opens traces offline with zero executable and wires run
     assert.equal(updates[0].key, 'selectorKernelExecutable');
     assert.equal(updates[0].value, fs.realpathSync(acceptBin));
     assert.equal(shown.length, 2);
-    assert.match(shown[1].md, /concrete_instance_only/);
+    assert.equal(shown[1].title, 'Artemov-selector-kernel-identity');
+    assert.match(shown[1].body, /concrete_instance_only/);
+    assert.match(shown[1].body, /Binary SHA-256/);
 
     // 3. Subsequent run uses the saved setting directly without re-prompting.
     const { majorPath, minorPath, goalPath } = writeSampleInputs(dir);
@@ -634,7 +636,7 @@ test('mrw.openSelectorTrace honors editor/title Uri, preserves palette/picker/st
 test('mrw.openSelectorExample, workspace QuickPick, and binary-picker .json/.buss guards work cleanly', async () => {
   const dir = fs.realpathSync(makeTempDir());
   const { createReceipt } = require('../src/selectorTrace');
-  const { BUNDLED_EXAMPLE_PATH, listSavedSelectorRecords } = require('../src/selectorController');
+  const { BUNDLED_EXAMPLE_PATH, BUNDLED_RUN_SAMPLES, resolveDefaultBussDir, listSavedSelectorRecords } = require('../src/selectorController');
   const receipt = createReceipt({
     binaryPath: '/opt/ask-kernel',
     binarySha256: 'c'.repeat(64),
@@ -724,6 +726,84 @@ test('mrw.openSelectorExample, workspace QuickPick, and binary-picker .json/.bus
       () => handlers.get('mrw.inspectSelectorKernel')({ envPath: '' }),
       /\.buss proof file/
     );
+
+    // 4. All 3 bundled .buss live samples exist on disk and run with zero file-picker prompts via QuickPick.
+    assert.equal(BUNDLED_RUN_SAMPLES.length, 3);
+    for (const s of BUNDLED_RUN_SAMPLES) {
+      assert.equal(fs.existsSync(s.major), true, `missing ${s.major}`);
+      assert.equal(fs.existsSync(s.minor), true, `missing ${s.minor}`);
+      assert.equal(fs.existsSync(s.goal), true, `missing ${s.goal}`);
+    }
+    const acceptBin = writeFakeKernelScript(dir, 'accept');
+    const stateStore = new Map();
+    const handlers2 = new Map();
+    const panels2 = [];
+    let openDialogCount2 = 0;
+    const quickPicks2 = [];
+    const vscode2 = {
+      Uri: { file: p => ({ scheme: 'file', path: p, fsPath: p }) },
+      ViewColumn: { Beside: 2 },
+      workspace: {
+        workspaceFolders: [{ uri: { fsPath: dir } }],
+        getConfiguration: () => ({ get: (k, d) => (k === 'selectorKernelExecutable' ? acceptBin : d) }),
+      },
+      window: {
+        activeTextEditor: null,
+        showQuickPick: async items => quickPicks2.shift()?.(items),
+        showOpenDialog: async () => {
+          openDialogCount2 += 1;
+          return null;
+        },
+        showSaveDialog: async () => ({ fsPath: path.join(os.tmpdir(), `mrw-recent-${Date.now()}.mrw-selector.json`) }),
+        showInformationMessage: () => {},
+        createWebviewPanel: (viewType, title) => {
+          let onMsg = null;
+          const panel = {
+            viewType,
+            title,
+            webview: { html: '', onDidReceiveMessage: fn => { onMsg = fn; } },
+            sendMessage: msg => onMsg?.(msg),
+            dispose() {},
+          };
+          panels2.push(panel);
+          return panel;
+        },
+        withProgress: async (_opts, fn) => fn({}, { onCancellationRequested: () => ({ dispose() {} }) }),
+      },
+    };
+    registerSelectorKernel({
+      vscode: vscode2,
+      context: {
+        subscriptions: [],
+        globalState: {
+          get: (k, d) => (stateStore.has(k) ? stateStore.get(k) : d),
+          update: async (k, v) => { stateStore.set(k, v); },
+        },
+      },
+      register: (id, fn) => handlers2.set(id, fn),
+    });
+
+    quickPicks2.push(items => {
+      assert.equal(items.filter(i => i.action === 'sample').length, 3);
+      return items.find(i => i.sample?.id === 'pa-0');
+    });
+    const sampleRun = await handlers2.get('mrw.runSelectorApplication')();
+    assert.equal(sampleRun.receipt.exit_code, 0);
+    assert.equal(openDialogCount2, 0);
+    assert.ok(resolveDefaultBussDir('', dir) === dir);
+
+    // Saving a verification record outside the workspace remembers it in recent records for Play Artemov Proof.
+    let savedRecent = null;
+    try {
+      await panels2[0].sendMessage({ type: 'save_receipt' });
+      const recentList = stateStore.get('mrw.selectorRecentRecords') || [];
+      assert.equal(recentList.length, 1);
+      savedRecent = recentList[0];
+      const merged = listSavedSelectorRecords(dir, recentList);
+      assert.ok(merged.some(r => r.filePath === savedRecent));
+    } finally {
+      if (savedRecent && fs.existsSync(savedRecent)) fs.unlinkSync(savedRecent);
+    }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

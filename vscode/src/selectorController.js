@@ -7,41 +7,110 @@ const { resolveKernelExecutable, inspectKernel, runApplyFlat, writeReceiptFile }
 const { createSelectorTracePanel } = require('./selectorTraceView');
 
 const O_NOFOLLOW = fs.constants.O_NOFOLLOW || 0;
-const BUNDLED_EXAMPLE_PATH = path.join(__dirname, '..', 'media', 'selector-examples', 'pa-modus-ponens.json');
+const BUNDLED_EXAMPLES_DIR = path.join(__dirname, '..', 'media', 'selector-examples');
+const BUNDLED_EXAMPLE_PATH = path.join(BUNDLED_EXAMPLES_DIR, 'pa-modus-ponens.json');
+const BUNDLED_RUN_SAMPLES = [
+  {
+    id: 'pa-0',
+    label: 'Sample: PA modus ponens (0 = 0 · 31 lines, accepted)',
+    description: 'major-0.buss + minor-0.buss → goal-0.buss (live Rust check)',
+    major: path.join(BUNDLED_EXAMPLES_DIR, 'major-0.buss'),
+    minor: path.join(BUNDLED_EXAMPLES_DIR, 'minor-0.buss'),
+    goal: path.join(BUNDLED_EXAMPLES_DIR, 'goal-0.buss'),
+  },
+  {
+    id: 'pa-1',
+    label: 'Sample: PA modus ponens (1 = 1 · 39 lines, accepted)',
+    description: 'major-1.buss + minor-1.buss → goal-1.buss (live Rust check)',
+    major: path.join(BUNDLED_EXAMPLES_DIR, 'major-1.buss'),
+    minor: path.join(BUNDLED_EXAMPLES_DIR, 'minor-1.buss'),
+    goal: path.join(BUNDLED_EXAMPLES_DIR, 'goal-1.buss'),
+  },
+  {
+    id: 'mismatch',
+    label: 'Sample: Antecedent mismatch (1 = 1 vs 0 = 0, rejected)',
+    description: 'major-1.buss + minor-0.buss → goal-1.buss (demonstrates live rejection)',
+    major: path.join(BUNDLED_EXAMPLES_DIR, 'major-1.buss'),
+    minor: path.join(BUNDLED_EXAMPLES_DIR, 'minor-0.buss'),
+    goal: path.join(BUNDLED_EXAMPLES_DIR, 'goal-1.buss'),
+  },
+];
 const MAX_WORKSPACE_RECORDS = 50;
+const MAX_RECENT_RECORDS = 12;
+const STATE_LAST_BUSS_DIR = 'mrw.selectorLastBussDir';
+const STATE_RECENT_RECORDS = 'mrw.selectorRecentRecords';
 
-function listSavedSelectorRecords(workspaceRoot) {
-  if (!workspaceRoot || typeof workspaceRoot !== 'string') return [];
-  const dirs = [
-    { dir: path.join(workspaceRoot, 'selector-proofs'), folderLabel: 'selector-proofs/' },
-    { dir: workspaceRoot, folderLabel: 'workspace root' },
-  ];
+function isExistingDir(dirPath) {
+  if (!dirPath || typeof dirPath !== 'string') return false;
+  try {
+    return fs.statSync(dirPath).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function resolveDefaultBussDir(executable = '', lastDir = '') {
+  if (isExistingDir(lastDir)) return lastDir;
+  if (executable && typeof executable === 'string') {
+    let resolvedExe = executable;
+    try {
+      resolvedExe = fs.realpathSync(executable);
+    } catch {
+      // Keep configured path if realpath is unavailable.
+    }
+    const repoCandidate = path.resolve(path.dirname(resolvedExe), '..', '..', 'research', 'feasible-pa', 'evidence', 'hilbert-application');
+    if (isExistingDir(repoCandidate)) return repoCandidate;
+  }
+  if (isExistingDir(BUNDLED_EXAMPLES_DIR)) return BUNDLED_EXAMPLES_DIR;
+  return null;
+}
+
+function listSavedSelectorRecords(workspaceRoot, recentPaths = []) {
   const found = [];
   const seen = new Set();
-  for (const { dir, folderLabel } of dirs) {
-    let entries;
+
+  const tryAddFile = (fullPath, folderLabel) => {
+    if (found.length >= MAX_WORKSPACE_RECORDS) return;
+    if (!fullPath || typeof fullPath !== 'string') return;
+    const normalized = path.resolve(fullPath);
+    if (seen.has(normalized)) return;
     try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
+      const stat = fs.lstatSync(normalized);
+      if (!stat.isFile() || stat.isSymbolicLink()) return;
+      seen.add(normalized);
+      found.push({
+        name: path.basename(normalized),
+        filePath: normalized,
+        folderLabel,
+        mtimeMs: stat.mtimeMs || 0,
+      });
     } catch {
-      continue;
+      // Ignore unreadable or removed files.
     }
-    for (const entry of entries) {
-      if (found.length >= MAX_WORKSPACE_RECORDS) break;
-      if (!entry.isFile() || !/\.mrw-selector\.json$/i.test(entry.name)) continue;
-      const fullPath = path.join(dir, entry.name);
-      if (seen.has(fullPath)) continue;
-      seen.add(fullPath);
+  };
+
+  for (const recent of Array.isArray(recentPaths) ? recentPaths : []) {
+    if (typeof recent === 'string' && /\.mrw-selector\.json$/i.test(recent)) {
+      tryAddFile(recent, path.dirname(recent));
+    }
+  }
+
+  if (workspaceRoot && typeof workspaceRoot === 'string') {
+    const dirs = [
+      { dir: path.join(workspaceRoot, 'selector-proofs'), folderLabel: 'selector-proofs/' },
+      { dir: workspaceRoot, folderLabel: 'workspace root' },
+    ];
+    for (const { dir, folderLabel } of dirs) {
+      let entries;
       try {
-        const stat = fs.lstatSync(fullPath);
-        if (!stat.isFile() || stat.isSymbolicLink()) continue;
-        found.push({
-          name: entry.name,
-          filePath: fullPath,
-          folderLabel,
-          mtimeMs: stat.mtimeMs || 0,
-        });
+        entries = fs.readdirSync(dir, { withFileTypes: true });
       } catch {
-        // Ignore unreadable or transiently removed files.
+        continue;
+      }
+      for (const entry of entries) {
+        if (found.length >= MAX_WORKSPACE_RECORDS) break;
+        if (!entry.isFile() || !/\.mrw-selector\.json$/i.test(entry.name)) continue;
+        tryAddFile(path.join(dir, entry.name), folderLabel);
       }
     }
   }
@@ -201,6 +270,11 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
     });
     if (!target) return null;
     const saved = await kernelRunner.writeReceiptFile(target.fsPath, receipt);
+    if (context?.globalState?.update) {
+      const prev = context.globalState.get(STATE_RECENT_RECORDS, []);
+      const next = [saved, ...(Array.isArray(prev) ? prev.filter(p => p !== saved) : [])].slice(0, MAX_RECENT_RECORDS);
+      await context.globalState.update(STATE_RECENT_RECORDS, next);
+    }
     void vscode.window.showInformationMessage(`Saved selector verification record: ${saved}`);
     return saved;
   }
@@ -232,7 +306,7 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
         kernelRunner.inspectKernel(resolved.executable, { signal })
       ));
     if (typeof show === 'function') {
-      await show('Selector Kernel Identity', formatIdentityMarkdown(identity));
+      await show(formatIdentityMarkdown(identity), 'Artemov-selector-kernel-identity');
     }
     return identity;
   });
@@ -245,29 +319,76 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
     if (!resolved) return null;
     const executable = resolved.executable;
 
+    let majorPath = options?.majorPath || null;
+    let minorPath = options?.minorPath || null;
+    let goalPath = options?.goalPath || null;
+
+    if (!majorPath && !minorPath && !goalPath && typeof vscode.window.showQuickPick === 'function') {
+      const availableSamples = BUNDLED_RUN_SAMPLES.filter(
+        s => fs.existsSync(s.major) && fs.existsSync(s.minor) && fs.existsSync(s.goal)
+      );
+      const pickItems = [
+        ...availableSamples.map(s => ({
+          label: s.label,
+          description: s.description,
+          action: 'sample',
+          sample: s,
+        })),
+        {
+          label: 'Choose .buss proof files from disk…',
+          description: 'Select major implication, minor premise, and goal .buss files',
+          action: 'browse',
+        },
+      ];
+      const choice = await vscode.window.showQuickPick(pickItems, {
+        title: 'Run Artemov Selector Kernel (Modus Ponens)',
+        placeHolder: 'Choose a bundled PA proof sample or browse for .buss files',
+        matchOnDescription: true,
+      });
+      if (!choice) return null;
+      if (choice.action === 'sample') {
+        majorPath = choice.sample.major;
+        minorPath = choice.sample.minor;
+        goalPath = choice.sample.goal;
+      }
+    }
+
     const bussFilters = { 'Buss proof / formula': ['buss'], 'All files': ['*'] };
-    const majorPath =
-      options?.majorPath ||
-      (await pickSingleFile(vscode, { title: 'Select major implication proof (.buss)', filters: bussFilters }));
+    const savedLastDir = context?.globalState?.get?.(STATE_LAST_BUSS_DIR, '') || '';
+    const defaultBussDir = resolveDefaultBussDir(executable, savedLastDir);
+    const initialDirUri = defaultBussDir && vscode.Uri?.file ? vscode.Uri.file(defaultBussDir) : undefined;
+
+    if (!majorPath) {
+      majorPath = await pickSingleFile(vscode, {
+        title: 'Select major implication proof (.buss)',
+        filters: bussFilters,
+        defaultUri: initialDirUri,
+      });
+    }
     if (!majorPath) return null;
 
-    const baseDir = vscode.Uri?.file ? vscode.Uri.file(path.dirname(majorPath)) : undefined;
-    const minorPath =
-      options?.minorPath ||
-      (await pickSingleFile(vscode, {
+    const pickedDir = path.dirname(majorPath);
+    if (pickedDir !== BUNDLED_EXAMPLES_DIR && context?.globalState?.update) {
+      await context.globalState.update(STATE_LAST_BUSS_DIR, pickedDir);
+    }
+
+    const baseDir = vscode.Uri?.file ? vscode.Uri.file(pickedDir) : undefined;
+    if (!minorPath) {
+      minorPath = await pickSingleFile(vscode, {
         title: 'Select minor premise proof (.buss)',
         filters: bussFilters,
         defaultUri: baseDir,
-      }));
+      });
+    }
     if (!minorPath) return null;
 
-    const goalPath =
-      options?.goalPath ||
-      (await pickSingleFile(vscode, {
+    if (!goalPath) {
+      goalPath = await pickSingleFile(vscode, {
         title: 'Select standalone goal formula (.buss)',
         filters: bussFilters,
         defaultUri: baseDir,
-      }));
+      });
+    }
     if (!goalPath) return null;
 
     const outPath = options?.outPath ?? null;
@@ -372,7 +493,8 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
     }
     if (!targetPath && typeof vscode.window.showQuickPick === 'function') {
       const workspaceRoot = vscode.workspace?.workspaceFolders?.[0]?.uri?.fsPath || null;
-      const savedRecords = listSavedSelectorRecords(workspaceRoot);
+      const recentRecords = context?.globalState?.get?.(STATE_RECENT_RECORDS, []) || [];
+      const savedRecords = listSavedSelectorRecords(workspaceRoot, recentRecords);
       const items = savedRecords.map(rec => ({
         label: rec.name,
         description: `Saved verification record · ${rec.folderLabel}`,
@@ -419,7 +541,10 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
 }
 
 module.exports = {
+  BUNDLED_EXAMPLES_DIR,
   BUNDLED_EXAMPLE_PATH,
+  BUNDLED_RUN_SAMPLES,
+  resolveDefaultBussDir,
   listSavedSelectorRecords,
   readBoundedUtf8File,
   formatIdentityMarkdown,

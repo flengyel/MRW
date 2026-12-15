@@ -770,29 +770,33 @@ test('selectorPlayback switches between Gentzen Tree, Proof Net, and Hilbert Gra
   const trace = validateApplyFlatTrace(clone(FIXTURE_OBJ));
   const ui = window.MRWSelectorPlayback.mount({ trace, initialStep: 37 }, document, window);
 
-  // Default view is Gentzen Tree in Logical core mode.
-  assert.equal(ui.getState().activeView, 'gentzen');
+  // Default view is Proof Net in Logical core mode with animated cut arch.
+  assert.equal(ui.getState().activeView, 'proofnet');
   assert.equal(ui.getState().logicalCoreOnly, true);
+  assert.equal(byId.get('proofnet-stage').hidden, false);
+  assert.equal(byId.get('gentzen-stage').hidden, true);
+  assert.equal(byId.get('dag-stage').hidden, true);
+  const cutArch = byId.get('proofnet-canvas-wrap').findAll(n => n.getAttribute('data-cut-arch') === 'accepted')[0];
+  assert.ok(cutArch);
+
+  // Switch to Gentzen Tree via tab click, test zoom controls, and unfold a syntax capsule inline.
+  byId.get('view-gentzen').dispatch('click');
+  assert.equal(ui.getState().activeView, 'gentzen');
   assert.equal(byId.get('gentzen-stage').hidden, false);
   assert.equal(byId.get('proofnet-stage').hidden, true);
-  assert.equal(byId.get('dag-stage').hidden, true);
+  assert.equal(byId.get('gentzen-scroll').getAttribute('class'), 'gentzen-scale-80');
+  byId.get('btn-zoom-out').dispatch('click');
+  assert.equal(byId.get('gentzen-scroll').getAttribute('class'), 'gentzen-scale-65');
+  byId.get('btn-zoom-in').dispatch('click');
+  assert.equal(byId.get('gentzen-scroll').getAttribute('class'), 'gentzen-scale-80');
   assert.ok(byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-gentzen-node') === 'line:30').length > 0);
 
-  // Clicking a syntax capsule unfolds it inline.
   const capsuleBtn = byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-capsule') === 'line:22')[0];
   assert.ok(capsuleBtn);
   capsuleBtn.dispatch('click');
   assert.ok(byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-gentzen-node') === 'line:22').length > 0);
 
-  // Switch to Proof Net via tab click and verify animated cut arch renders.
-  byId.get('view-proofnet').dispatch('click');
-  assert.equal(ui.getState().activeView, 'proofnet');
-  assert.equal(byId.get('proofnet-stage').hidden, false);
-  assert.equal(byId.get('gentzen-stage').hidden, true);
-  const cutArch = byId.get('proofnet-canvas-wrap').findAll(n => n.getAttribute('data-cut-arch') === 'accepted')[0];
-  assert.ok(cutArch);
-
-  // Toggle Logical core -> Full proof via button and keyboard shortcuts 3 -> 1.
+  // Toggle Logical core -> Full proof via button and keyboard shortcuts 3 -> 2 -> 1.
   byId.get('btn-logical-core').dispatch('click');
   assert.equal(ui.getState().logicalCoreOnly, false);
   assert.equal(byId.get('btn-logical-core').textContent, 'Full proof');
@@ -801,10 +805,13 @@ test('selectorPlayback switches between Gentzen Tree, Proof Net, and Hilbert Gra
   assert.equal(ui.getState().activeView, 'dag');
   assert.equal(byId.get('dag-stage').hidden, false);
 
-  document.dispatchKey('1');
+  document.dispatchKey('2');
   assert.equal(ui.getState().activeView, 'gentzen');
   ui.goToStep(33);
   assert.match(byId.get('gentzen-scroll').textContent, /Common Antecedent Matched/);
+
+  document.dispatchKey('1');
+  assert.equal(ui.getState().activeView, 'proofnet');
 
   ui.dispose();
 });
