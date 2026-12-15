@@ -121,7 +121,8 @@ test('the Examples picker opens only the chosen material and permits cancelling'
     ['Operads from finite lists', 'mrw.openOperadsNotes'],
     ['Counting fibers in simplicial tensors', 'simplicial-fibers'],
     ['Sums of odd integers', 'mrw.openStudyExample'],
-    ['Artemov selector proof (PA modus ponens)', 'mrw.openSelectorExample'],
+    ['Artemov selector theory', 'mrw.openSelectorTutorial'],
+    ['PA modus ponens', 'mrw.openSelectorExample'],
     ['Lean 4 lessons', 'mrw.studyLean4'],
   ]);
   let choice;

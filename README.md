@@ -44,6 +44,7 @@ It requires VS Code 1.95 or later and Python 3.11 or later.
 | Sample a statement or read a feed | Enable [**Book Sampler…** or **Mathematics News…**](docs/READING_COMPANIONS.md) for the workspace. Choose which works or feeds each companion reads. |
 | Review a question | Select a saved passage and run **Study Current Material**. Write a recall question and choose **Keep for spaced review**. **Resume Study** reopens the question and draft. [Spaced review](docs/ACTIVE_STUDY_WORKFLOW.md#review-and-effort) |
 | Examine a justification | In [**Justification…**](docs/JUSTIFICATION_WORKFLOW.md), **Explore Euclid’s lemma** compares a proof using Bézout’s identity with one using unique factorization. MRW’s Lean checker verifies derivations from admitted premises in a fragment of Artemov’s Justification Logic. |
+| Construct a proof selector | Choose [**Examples… → Artemov selector theory**](vscode/media/selector-proofs.md) to build a selector and its verifier on paper. Follow one premise through the recorded **PA modus ponens** example offline. |
 | Compare calculations | [**Retain Notebook Result…**](docs/NOTEBOOK_RESULTS.md) copies a saved `.ipynb` file, including its code and outputs. Open a copy and choose **Compare with another retained result**. |
 
 ## Related research

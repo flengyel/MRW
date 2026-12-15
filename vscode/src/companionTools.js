@@ -18,6 +18,7 @@ const SETUP = {
   ['Check Artemov Selector Kernel (Rust)','inspectSelectorKernel'],
  ]},
  selectorKernel: {title: 'Artemov Selector Kernel (Rust)', rows: [
+  ['Open Artemov Selector Theory Tutorial','openSelectorTutorial'],
   ['Play Artemov Proof Example (PA Modus Ponens)','openSelectorExample'],
   ['Play Artemov Proof…','openSelectorTrace'],
   ['Run Artemov Selector Kernel (Modus Ponens)…','runSelectorApplication'],
@@ -58,6 +59,7 @@ const GROUPS={
   ['Open Mathematical Atlas…','openAtlas'],
   ['Correspondence review…','correspondenceReview'],
   ['Justification…','openJustification'],['Open Proof Outline…','openProofOutline'],['Open Lean proof and keep Return','openProof'],['Resume Lean study','resumeLeanStudy'],['Actions for selected lesson…','leanStudyActions'],['Work through a proof…','prepareProofStudy'],['Continue proof work','resumeProofStudy'],
+  ['Open Artemov Selector Theory Tutorial','openSelectorTutorial'],
   ['Play Artemov Proof…','openSelectorTrace'],
   ['Play Artemov Proof Example (PA Modus Ponens)','openSelectorExample'],
   ['Run Artemov Selector Kernel (Modus Ponens)…','runSelectorApplication'],
@@ -127,7 +129,8 @@ function registerCompanionTools({vscode,register,openSimplicialFibers}){
    {label:'Operads from finite lists', description:'Notes · list monad and operad substitution', command:'mrw.openOperadsNotes'},
    {label:'Counting fibers in simplicial tensors', description:'Ordered coefficients and sphere boundaries', open:openSimplicialFibers},
    {label:'Sums of odd integers', description:'Induction and two questions', command:'mrw.openStudyExample'},
-   {label:'Artemov selector proof (PA modus ponens)', description:'Animated Gentzen tree & proof-net · 31-line Hilbert derivation', command:'mrw.openSelectorExample'},
+   {label:'Artemov selector theory', description:'Tutorial · construct a selector and prove it works for every input', command:'mrw.openSelectorTutorial'},
+   {label:'PA modus ponens', description:'Artemov proof playback · 31-line Hilbert derivation', command:'mrw.openSelectorExample'},
    {label:'Lean 4 lessons', description:'Built-in and registered lesson packs', command:'mrw.studyLean4'},
   ], {title:'Examples', placeHolder:'Choose an example or lesson', matchOnDescription:true});
   if (selected?.open) return selected.open();

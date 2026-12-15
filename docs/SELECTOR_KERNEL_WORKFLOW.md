@@ -1,9 +1,21 @@
 # Selector Kernel Workflow (Rust `ask-kernel`)
 
-MRW integrates with an external Rust `ask-kernel` executable from
-[artemov-selector-kernel](https://github.com/flengyel/artemov-selector-kernel)
-to construct, literally replay, inspect, and animate concrete Hilbert modus
-ponens proofs directly from VS Code without Python or shell mediation.
+## Start with the offline tutorial
+
+Run **MRW: Open Artemov Selector Theory Tutorial** (`mrw.openSelectorTutorial`)
+or choose **Examples… → Artemov selector theory**. The
+[lesson](../vscode/media/selector-proofs.md) builds a selector and its
+verifier on paper. Choose **Examples… → PA modus ponens** to inspect the
+recording used in the lesson. Both commands work without a Rust installation.
+The tutorial is also available under **Proofs** and in the selector kernel
+setup menu. Opening it starts no proof check.
+
+## Concrete applications
+
+MRW invokes the Rust `ask-kernel` executable from the
+[Artemov Selector Proof Kernel](https://github.com/flengyel/artemov-selector-kernel)
+directly from VS Code. It constructs, replays and displays concrete Hilbert
+modus ponens proofs without Python or shell mediation.
 
 ## Purpose and mathematical scope
 

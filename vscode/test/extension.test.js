@@ -1353,6 +1353,14 @@ test('the offline tutorial opens a read-only Markdown preview without creating f
   assert.ok(doc.getText().includes('Active extension: **MRW'));
   assert.ok(doc.getText().includes('Open Document'));
   assert.ok(doc.getText().includes('https://github.com/flengyel/MRW/blob/main/docs/'));
+  const count = h.commandCalls.length;
+  await h.commands.get('mrw.openSelectorTutorial')();
+  assert.deepEqual(h.commandCalls.slice(count).map(c => c.name), ['markdown.showPreview']);
+  const selector = await h.api.workspace.openTextDocument(h.commandCalls.at(-1).args[0]);
+  assert.match(selector.getText(), /^# Artemov selector theory/);
+  assert.match(selector.getText(), /concrete_instance_only/);
+  assert.notEqual(selector.uri.path, doc.uri.path);
+  assert.deepEqual(h.errors, []);
   assert.equal(h.workspaceEdits.length, 0); assert.equal(h.requests.length, 0);
   assert.deepEqual(await fs.readdir(root), []);
 });

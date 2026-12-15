@@ -43,3 +43,21 @@ test('Artemov Selector Kernel setup entry opens actions and Examples includes bu
  await h.handlers.get('mrw.openLearningMaterials')();
  assert.deepEqual(h.calls,[['mrw.openSelectorExample'],['mrw.openSelectorExample']]);
 });
+
+test('the Artemov tutorial has a single command across Proofs, Examples and companion setup', async () => {
+  const id = 'mrw.openSelectorTutorial';
+  const c = require('../package.json').contributes;
+  const command = c.commands.find(entry => entry.command === id);
+  assert.equal(command.title, 'Open Artemov Selector Theory Tutorial');
+  assert.ok(!c.menus.commandPalette.some(entry => entry.command === id && entry.when === 'false'));
+  const h = harness();
+  const tutorial = rows => rows.find(row => row.command === id);
+  h.picks.push(tutorial, tutorial,
+    rows => rows.find(row => row.label === 'Companions and setup status'),
+    rows => rows.find(row => row.label === 'Artemov Selector Kernel (Rust)'),
+    tutorial);
+  for (const route of ['mrw.proofTools', 'mrw.openLearningMaterials', 'mrw.companionTools']) {
+    await h.handlers.get(route)();
+  }
+  assert.deepEqual(h.calls, [[id], [id], [id]]);
+});

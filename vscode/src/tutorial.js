@@ -43,17 +43,27 @@ function registerTutorial({ vscode, context, register }) {
 
   // Snapshot the active package once. A later on-disk install does not change
   // this activation's help or claim that the new extension has been adopted.
-  const content = renderTutorial(fs.readFileSync(path.join(context.extensionPath, 'media', 'first-steps.md'), 'utf8'), identity);
+  const query = `activation=${randomUUID()}`;
+  const contents = new Map();
   const changed = new vscode.EventEmitter();
-  const uri = vscode.Uri.from({ scheme: 'mrw-help', path: '/Using MRW.md', query: `activation=${randomUUID()}` });
-  const provider = { onDidChange: changed.event, provideTextDocumentContent: () => content };
+  const provider = {
+    onDidChange: changed.event,
+    provideTextDocumentContent: uri => contents.get(uri.path),
+  };
   context.subscriptions.push(changed, vscode.workspace.registerTextDocumentContentProvider('mrw-help', provider));
-  register('mrw.openTutorial', async () => {
-    // A closed/reopened or already visible virtual document is refreshed even
-    // when VS Code keeps its text model. A new activation has a fresh URI too.
-    changed.fire(uri);
-    return vscode.commands.executeCommand('markdown.showPreview', uri, undefined, { locked: true });
-  });
+  function page(command, title, file) {
+    const uri = vscode.Uri.from({ scheme: 'mrw-help', path: `/${title}.md`, query });
+    const source = fs.readFileSync(path.join(context.extensionPath, 'media', file), 'utf8');
+    contents.set(uri.path, renderTutorial(source, identity));
+    register(command, async () => {
+      // Invalidate only this page, even if VS Code retained both text models.
+      changed.fire(uri);
+      return vscode.commands.executeCommand('markdown.showPreview', uri, undefined, { locked: true });
+    });
+    return uri;
+  }
+  const uri = page('mrw.openTutorial', 'Using MRW', 'first-steps.md');
+  page('mrw.openSelectorTutorial', 'Artemov selector theory', 'selector-proofs.md');
   return { identity: Object.freeze(identity), uri, provider };
 }
 

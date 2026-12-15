@@ -35,6 +35,12 @@ reader, practice example or lesson command is a child operation. The preview's
 **Annotate saved copy…** records `mrw.annotateBundledNote` when it opens the
 workspace's saved copy. Saving the comment remains a reader action.
 
+The palette, **Proofs**, **Examples…** and the selector kernel setup menu
+all open the same tutorial through `mrw.openSelectorTutorial`. The command
+records a preview request. Expanding an answer in the Markdown preview
+produces no study event. Playback (`mrw.openSelectorExample`) and live
+application (`mrw.runSelectorApplication`) are separate actions.
+
 TikZ and Xy-pic share **Render diagram**. Saved-source annotation renders
 record `reader.render_diagram` with `bridge.outline_render_diagram` as a child
 operation. Markdown preview renders record `bridge.document_render_diagram`.

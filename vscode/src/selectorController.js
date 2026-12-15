@@ -504,7 +504,7 @@ function registerSelectorKernel({ vscode, context, register, show, runner = null
       if (fs.existsSync(BUNDLED_EXAMPLE_PATH)) {
         items.push({
           label: 'Example: PA modus ponens (31-line Hilbert proof)',
-          description: 'Bundled Artemov selector proof · ready to play offline',
+          description: 'Concrete Hilbert derivation · ready to play offline',
           action: 'example',
           filePath: BUNDLED_EXAMPLE_PATH,
         });

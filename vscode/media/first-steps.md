@@ -395,6 +395,11 @@ Open **Examples…** in **Commands**.
   Use **Annotate saved copy…** to add a reader note.
 - **Sums of odd integers** opens the induction example and its two practice
   questions. Reopen a saved attempt through **Resume Study**.
+- **Artemov selector theory** opens an offline tutorial. Build a proof selector
+  from two proofs of equality, then establish why it works at every index.
+  The same tutorial is available under **Proofs**.
+- **PA modus ponens** plays the recorded 31-line example used in the tutorial.
+  Pause at **Common antecedent** and predict the next inference.
 - **Lean 4 lessons** lists the bundled lessons and any enabled lesson packs.
 
 ## Study Lean 4

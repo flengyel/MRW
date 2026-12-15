@@ -815,6 +815,12 @@
         "category": "MRW"
       },
       {
+        "command": "mrw.openSelectorTutorial",
+        "title": "Open Artemov Selector Theory Tutorial",
+        "category": "MRW",
+        "icon": "$(book)"
+      },
+      {
         "command": "mrw.runSelectorApplication",
         "title": "Run Artemov Selector Kernel (Modus Ponens)…",
         "category": "MRW"

@@ -96,6 +96,15 @@ not establish the two arithmetic proofs or an informal paper–Lean corresponden
 An empty bounded search is not a disproof. **Open an explicit context file…**
 remains available for reviewed developer input. [Guide and limits](../docs/JUSTIFICATION_WORKFLOW.md).
 
+## Artemov selector theory
+
+Choose **Examples… → Artemov selector theory** or run **MRW: Open Artemov
+Selector Theory Tutorial**. Construct a selector for two alternating
+sentences, prove that it works at every index and follow a proof of
+$0=0$ through **Examples… → PA modus ponens**. The lesson and recording
+work offline. [Live checks](../docs/SELECTOR_KERNEL_WORKFLOW.md) require
+the external Rust executable and concern a single proof application.
+
 ## Mathematics and diagrams
 
 Markdown preview renders notation and supported note-local macros. Fenced
