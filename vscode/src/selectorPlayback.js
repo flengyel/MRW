@@ -109,8 +109,9 @@
     let lastProjection = null;
     let activeView = proofViewsApi && rootDoc.getElementById('proofnet-stage') ? 'proofnet' : 'dag';
     let logicalCoreOnly = true;
-    const GENTZEN_SCALES = [65, 80, 100, 115];
-    let gentzenScaleIdx = 1; // 80% default so wide trees fit comfortably on standard monitors
+    const GENTZEN_SCALES = [55, 65, 80, 100, 115];
+    let gentzenScaleIdx = 2; // 80% default so wide trees fit comfortably on standard monitors
+    let gentzenManualZoom = false;
     let gentzenDottedStyle = 'vertical'; // 'vertical' (⋮ 𝒟ᵢ) | 'cone' (△ 𝒟ᵢ)
     let gentzenBranchAction = 'drill'; // 'drill' | 'inline'
     let gentzenDrillStack = []; // [{ id, label }]
@@ -331,11 +332,28 @@
       gentzenScroll.setAttribute('class', pct === 100 ? '' : `gentzen-scale-${pct}`);
     }
 
+    function autoFitGentzen(force = false) {
+      if (!gentzenScroll || (!force && gentzenManualZoom)) return;
+      const clientW = gentzenScroll.clientWidth || 0;
+      if (!clientW) {
+        applyGentzenScale();
+        return;
+      }
+      // Start from comfortable 80% default and step down automatically if the tree overflows.
+      let idx = 2;
+      gentzenScaleIdx = idx;
+      applyGentzenScale();
+      while (idx > 0 && (gentzenScroll.scrollWidth || 0) > clientW + 4) {
+        idx -= 1;
+        gentzenScaleIdx = idx;
+        applyGentzenScale();
+      }
+    }
+
     const fitCamera = (animated = true) => {
       if (activeView === 'gentzen') {
-        gentzenScaleIdx =
-          gentzenScroll && gentzenScroll.scrollWidth > gentzenScroll.clientWidth ? 0 : 1;
-        applyGentzenScale();
+        gentzenManualZoom = false;
+        autoFitGentzen(true);
       } else if (activeView === 'proofnet' && netCam) {
         netCam.fit(animated);
       } else {
@@ -344,6 +362,7 @@
     };
     const zoomCamera = (factor, anchor = null) => {
       if (activeView === 'gentzen') {
+        gentzenManualZoom = true;
         gentzenScaleIdx = Math.max(
           0,
           Math.min(GENTZEN_SCALES.length - 1, gentzenScaleIdx + (factor < 1 ? 1 : -1))
@@ -575,6 +594,7 @@
             selectedNodeId = treeNode.id;
           } else {
             expandedCapsules.add(treeNode.pathKey);
+            gentzenManualZoom = false;
           }
           renderAll();
         });
@@ -659,7 +679,17 @@
       if (!gentzenStage || !gentzenScroll || !proofViewsApi) return;
       clearChildren(gentzenScroll);
       if (gentzenBreadcrumbs) clearChildren(gentzenBreadcrumbs);
-      if (proj.nodes.length === 0) return;
+      if (gentzenDottedSelect) gentzenDottedSelect.value = gentzenDottedStyle;
+      if (gentzenBranchSelect) gentzenBranchSelect.value = gentzenBranchAction;
+      if (gentzenRefoldBtn) gentzenRefoldBtn.hidden = !(expandedCapsules.size || expandedRefs.size);
+      if (proj.nodes.length === 0) {
+        if (gentzenBreadcrumbs) {
+          gentzenBreadcrumbs.appendChild(
+            el('span', {}, `Gentzen derivation · checking inputs (step ${proj.step} / ${proj.totalSteps})`)
+          );
+        }
+        return;
+      }
 
       // Prune drill stack if any drilled line is no longer present at current step.
       gentzenDrillStack = gentzenDrillStack.filter(entry => proj.byId.has(entry.id));
@@ -746,6 +776,7 @@
         }
       }
       gentzenScroll.appendChild(stageInner);
+      autoFitGentzen(false);
     }
 
     function renderProofNetView(proj) {

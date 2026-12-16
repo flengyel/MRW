@@ -845,6 +845,26 @@ test('selectorPlayback switches between Gentzen Tree, Proof Net, and Hilbert Gra
   refoldBtn.dispatch('click');
   assert.equal(byId.get('gentzen-scroll').findAll(n => n.getAttribute('data-gentzen-node') === 'line:22').length, 0);
 
+  // Auto-fit shrinks scale automatically when Gentzen overflows container width (simulated clientWidth/scrollWidth).
+  const scrollEl = byId.get('gentzen-scroll');
+  Object.defineProperty(scrollEl, 'clientWidth', { value: 600, configurable: true });
+  Object.defineProperty(scrollEl, 'scrollWidth', {
+    get() {
+      const cls = scrollEl.getAttribute('class') || '';
+      if (cls === 'gentzen-scale-55') return 580;
+      if (cls === 'gentzen-scale-65') return 660;
+      return 780;
+    },
+    configurable: true,
+  });
+  byId.get('btn-fit').dispatch('click');
+  assert.equal(scrollEl.getAttribute('class'), 'gentzen-scale-55');
+
+  // Gentzen subbar stays populated at Step 1 (checking inputs) so dropdown controls remain visible from the start.
+  ui.goToStep(1);
+  assert.match(byId.get('gentzen-breadcrumbs').textContent, /checking inputs \(step 1 \/ 37\)/);
+  ui.goToStep(37);
+
   // Toggle Logical core -> Full proof via button and keyboard shortcuts 3 -> 2 -> 1.
   byId.get('btn-logical-core').dispatch('click');
   assert.equal(ui.getState().logicalCoreOnly, false);
