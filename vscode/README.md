@@ -5,9 +5,9 @@ MRW keeps the exact passages and saved results used in an argument. Its
 justification engine shows which conclusions depend on premises the reader
 has admitted. [Mathematics in ordinary notes](../docs/MATHEMATICS_WITH_NOTES.md)
 
-**Latest published release — MRW 0.24.30**
-[Download the VSIX](https://github.com/flengyel/MRW/releases/download/v0.24.30/mrw-0.24.30.vsix)
-· [Release and checksums](https://github.com/flengyel/MRW/releases/tag/v0.24.30)
+**Latest published release — MRW 0.24.31**
+[Download the VSIX](https://github.com/flengyel/MRW/releases/download/v0.24.31/mrw-0.24.31.vsix)
+· [Release and checksums](https://github.com/flengyel/MRW/releases/tag/v0.24.31)
 · [Installation](../docs/INSTALLATION.md).
 The extension ID is `flengyel.mrw`. GitHub updates require installing a newer
 VSIX; there is no Marketplace listing. MRW remains experimental.
@@ -125,21 +125,21 @@ store and a trusted file workspace.
 
 ## Package and install a VSIX
 
-Install `mrw-0.24.30.vsix` with **Extensions: Install from VSIX…** in the intended
+Install `mrw-0.24.31.vsix` with **Extensions: Install from VSIX…** in the intended
 workspace host. The recommended optional companion is
-[MRW Diagnostics 0.1.12](https://github.com/flengyel/MRW/releases/download/v0.24.30/mrw-diagnostics-0.1.12.vsix).
+[MRW Diagnostics 0.1.13](https://github.com/flengyel/MRW/releases/download/v0.24.31/mrw-diagnostics-0.1.13.vsix).
 Its weekly reports are opt-in. Save work before a requested reload and retain
 workspace storage when upgrading.
 
-To build MRW 0.24.30 and Diagnostics 0.1.12 from the repository root, use
+To build MRW 0.24.31 and Diagnostics 0.1.13 from the repository root, use
 Python 3.11+, Linux Node.js 22+ and npm:
 
 ```sh
 npm ci --prefix vscode --ignore-scripts
 TZ=UTC SOURCE_DATE_EPOCH=1792094267 npm run package --prefix vscode
-npm run verify-vsix --prefix vscode -- mrw-0.24.30.vsix
+npm run verify-vsix --prefix vscode -- mrw-0.24.31.vsix
 npm run package --prefix diagnostics
-sha256sum vscode/mrw-0.24.30.vsix diagnostics/mrw-diagnostics-0.1.12.vsix
+sha256sum vscode/mrw-0.24.31.vsix diagnostics/mrw-diagnostics-0.1.13.vsix
 ```
 
 Packaging bundles the Python core and pinned Lean source assets, not a compiled
