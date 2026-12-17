@@ -1,139 +1,148 @@
 # Companion software and recommended extensions for MRW
 
-Use VS Code's editing and preview tools alongside MRW. Install a
-companion for a specific task: writing LaTeX, running a SageMath notebook,
-checking Lean proofs or using another PDF reader. Ordinary Markdown navigation
-and retained-source reading work without these companions.
+Use VS Code's built-in editing and preview tools alongside MRW, and install
+optional companions only for the tasks you need—such as compiling LaTeX,
+running SageMath notebooks, checking Lean proofs, running the Rust Artemov
+Selector Kernel, or reading PDFs. Ordinary Markdown reading, navigation, and
+retained-source viewing work without any optional companions.
 
-This guide distinguishes task recommendations from observed compatibility.
-An available extension is not automatically a tested MRW integration. Where
-MRW has host observations, the linked workflow records them; keep a working
-reader or previewer unless another supplies a needed capability.
+This guide separates task recommendations from observed host compatibility. An
+available VS Code extension is not automatically a tested MRW integration.
+Where MRW has host observations, the linked workflow records them.
 
-## Start with Markdown already in VS Code
+## Start with built-in VS Code Markdown
 
-Run **Markdown: Open Preview** or **Markdown: Open Preview to the Side**.
-The [built-in preview](https://code.visualstudio.com/docs/languages/markdown#_math-formula-rendering)
-renders inline `$...$` and displayed `$$...$$` mathematics with KaTeX.
-A separate math extension is unnecessary for this basic workflow.
+Run **Markdown: Open Preview** or **Markdown: Open Preview to the Side**. VS
+Code's [built-in Markdown preview](https://code.visualstudio.com/docs/languages/markdown#_math-formula-rendering)
+renders inline `$...$` and display `$$...$$` mathematics with KaTeX; you do not
+need a separate math extension for basic reading.
 
-MRW opens ordinary Markdown in the native preview and adds note links,
-supported note-local macros and explicit [diagram rendering](TIKZ_WORKFLOW.md).
-Its saved-source reader is a separate view with its own renderer. Installing
-another Markdown previewer does not replace either MRW's native navigation route
-or its saved-source reader.
+MRW opens ordinary Markdown in the native preview and adds scoped WikiLinks,
+supported note-local macros, and explicit [diagram rendering](TIKZ_WORKFLOW.md).
+MRW's saved-source reader is a separate view with its own offline renderer.
+Installing another Markdown preview extension does not replace MRW's native
+navigation route or its saved-source reader.
 
-## Choose companions by task
+## Choose extensions by task
 
-| Extension | Use with MRW | What else is needed |
+| Extension | Use with MRW | Additional requirements |
 | --- | --- | --- |
-| [LaTeX Workshop](https://marketplace.visualstudio.com/items?itemName=James-Yu.latex-workshop) — `James-Yu.latex-workshop` | Recommended for manuscript editing, compilation, PDF preview and source/PDF navigation. | A working TeX distribution and build recipe on its execution host. |
-| [Markdown Preview Enhanced](https://marketplace.visualstudio.com/items?itemName=shd101wyy.markdown-preview-enhanced) — `shd101wyy.markdown-preview-enhanced` | Optional richer Markdown preview, diagrams and export. Open it with its own named preview command. | Some export and diagram features need external tools. It does not automatically replace MRW's native preview route. |
-| [Jupyter](https://marketplace.visualstudio.com/items?itemName=ms-toolsai.jupyter) — `ms-toolsai.jupyter` | Edit notebooks and connect to the SagePod Jupyter server. | The SageMath kernel supplied by [SagePod](https://github.com/flengyel/sagepod); the extension is not a kernel. |
-| [SageMath Enhanced](https://marketplace.visualstudio.com/items?itemName=Lov3.sagemath-enhanced) — `Lov3.sagemath-enhanced` | SageMath language support used by the documented notebook setup and by `.sage` files. | Follow the [SagePod workflow](GETTING_STARTED_WSL_SAGEPOD.md). **Run SageMath File** is a separate execution route. |
-| [Lean 4](https://marketplace.visualstudio.com/items?itemName=leanprover.lean4) — `leanprover.lean4` | Edit formal proofs and inspect goals with Lean. | The project's Lean toolchain. Opening a file from MRW does not itself record a formal check in MRW. |
-| [vscode-pdf](https://marketplace.visualstudio.com/items?itemName=tomoki1207.pdf) — `tomoki1207.pdf` | An optional viewer for standalone PDFs when no suitable reader is installed. | MRW's handoff between the WSL workspace host and this local UI extension remains unobserved. Keep a working viewer. |
+| [LaTeX Workshop](https://marketplace.visualstudio.com/items?itemName=James-Yu.latex-workshop) (`James-Yu.latex-workshop`) | Recommended for manuscript editing, compilation, PDF preview, and source/PDF navigation. | A working TeX distribution and build recipe on its execution host. |
+| [Markdown Preview Enhanced](https://marketplace.visualstudio.com/items?itemName=shd101wyy.markdown-preview-enhanced) (`shd101wyy.markdown-preview-enhanced`) | Optional richer Markdown preview, diagrams, and export (open through its own named command). | Some export and diagram features require external tools; does not replace MRW's native preview route. |
+| [Jupyter](https://marketplace.visualstudio.com/items?itemName=ms-toolsai.jupyter) (`ms-toolsai.jupyter`) | Edit `.ipynb` notebooks and connect to the SagePod Jupyter server. | Requires a kernel such as [SagePod](https://github.com/flengyel/sagepod); the extension does not include a kernel. |
+| [SageMath Enhanced](https://marketplace.visualstudio.com/items?itemName=Lov3.sagemath-enhanced) (`Lov3.sagemath-enhanced`) | SageMath syntax support for notebooks and `.sage` files. | Follow the [SagePod workflow](GETTING_STARTED_WSL_SAGEPOD.md). **Run SageMath File** is a separate execution route. |
+| [Lean 4](https://marketplace.visualstudio.com/items?itemName=leanprover.lean4) (`leanprover.lean4`) | Edit Lean proofs and inspect live goals in InfoView. | The project's Lean toolchain. Opening a file from MRW does not itself record a formal check in MRW. |
+| [vscode-pdf](https://marketplace.visualstudio.com/items?itemName=tomoki1207.pdf) (`tomoki1207.pdf`) | Optional viewer for standalone PDFs when no other reader is installed. | Handoff between a WSL workspace host and this local UI extension remains unobserved; keep a working PDF viewer. |
 
-A PDF viewer supplies reading; MRW currently provides file-level PDF opening and
-return, without PDF Contents, text extraction or page restoration. See
+MRW currently provides file-level PDF opening and Return without PDF Contents,
+text extraction, or page restoration. See
 [Documents and Contents](READING_OUTLINE_WORKFLOW.md).
 
-### LaTeX Workshop and the TeX installation
+### LaTeX Workshop and TeX toolchains
 
-Keep a working LaTeX Workshop configuration. Its
-[installation guide](https://github.com/James-Yu/LaTeX-Workshop/wiki/Install)
-describes TeX Live, TinyTeX and MiKTeX. The default `latexmk` recipe needs Perl;
-MiKTeX does not bundle Perl.
+Keep a working LaTeX Workshop configuration on the same host where it runs. See
+the [LaTeX Workshop installation guide](https://github.com/James-Yu/LaTeX-Workshop/wiki/Install)
+for TeX Live, TinyTeX, and MiKTeX (note that the default `latexmk` recipe needs
+Perl, which MiKTeX does not bundle).
 
-For a WSL-hosted LaTeX Workshop, the configured TeX tools must be accessible to
-that host. A Windows MiKTeX installation alone does not configure the WSL
-toolchain. MRW's [diagram renderer](TIKZ_WORKFLOW.md), used for note fences and reader
-annotations, has its own Linux requirements.
+For a WSL-hosted LaTeX Workshop installation, the TeX tools must be accessible
+inside WSL; a Windows MiKTeX installation alone does not configure the WSL
+toolchain. MRW's [diagram renderer](TIKZ_WORKFLOW.md) has its own Linux
+requirements (`pdflatex`, Poppler, and `bwrap`).
 
 ## OCR for scanned PDFs
 
-A PDF reader can search embedded text; an image-only scan needs OCR first.
-These options were checked against their maintainers' documentation on
-**2026-11-13**. The two extensions below have not been tested in MRW's WSL window.
+A PDF viewer can search embedded text, whereas an image-only scan needs OCR
+first. The two VS Code extensions below were reviewed from their maintainers'
+documentation on **2026-11-13** and have not been tested in MRW's WSL host.
 
 | Tool | Function | Status and requirements |
 | --- | --- | --- |
-| [OCRmyPDF](https://ocrmypdf.readthedocs.io/en/latest/introduction.html) | Add a searchable text layer to a PDF, then open the resulting copy in the current reader. | A command-line tool, not a VS Code extension. Its [installation guide](https://ocrmypdf.readthedocs.io/en/latest/installation.html) supports Debian and WSL. Run it from the integrated terminal; no MRW OCR command is implemented. |
-| [Werkbank / PDF Workbench](https://marketplace.visualstudio.com/items?itemName=juurpa.pdf-workbench) — `juurpa.pdf-workbench` | Local OCR with a searchable, selectable text layer, alongside PDF editing and annotation. | Candidate, not an observed MRW integration. Its documentation warns that formulas are not recognized reliably. |
-| [PDF Extractor Plus](https://marketplace.visualstudio.com/items?itemName=kathirvel-labs.pdf-extractor-plus) — `kathirvel-labs.pdf-extractor-plus` | **OCR Scanned PDF** uses Tesseract and supplies text preview and export. | Candidate, not an observed MRW integration. Requires VS Code 1.115 or later; language data may download on first use. |
+| [OCRmyPDF](https://ocrmypdf.readthedocs.io/en/latest/introduction.html) | Adds a searchable text layer to a PDF so you can open the copy in your reader. | Command-line tool (not a VS Code extension). Supports Debian and WSL ([installation guide](https://ocrmypdf.readthedocs.io/en/latest/installation.html)). Run from the integrated terminal; MRW has no built-in OCR command. |
+| [Werkbank / PDF Workbench](https://marketplace.visualstudio.com/items?itemName=juurpa.pdf-workbench) (`juurpa.pdf-workbench`) | Local OCR with selectable text, PDF editing, and annotation. | Candidate, not an observed MRW integration. Maintainer docs note that formulas are not recognized reliably. |
+| [PDF Extractor Plus](https://marketplace.visualstudio.com/items?itemName=kathirvel-labs.pdf-extractor-plus) (`kathirvel-labs.pdf-extractor-plus`) | **OCR Scanned PDF** using Tesseract with text preview and export. | Candidate, not an observed MRW integration. Requires VS Code 1.115 or later; language data may download on first use. |
 
-For a scanned mathematical book, start with a few representative pages and write
-a separate output file. Keep the original scan and compare copied formulas,
-subscripts and superscripts against it. Searchable OCR text is useful for finding
-passages; it is not an exact retained quotation of the scan or a mathematical
-check. OCRmyPDF does not supply MRW with PDF Contents or page-position recovery.
+For a scanned book, test OCR on a few representative pages first and write a
+separate output file. Keep the original scan and verify copied formulas,
+subscripts, and superscripts against it. OCR text helps locate passages, but it
+is neither an exact retained quotation nor a mathematical verification, and it
+does not add PDF Contents or page restoration to MRW.
 
-## SageMath: SagePod, Jupyter and SageQueue
+## Artemov Selector Kernel (Rust `ask-kernel`)
+
+[artemov-selector-kernel](https://github.com/flengyel/artemov-selector-kernel)
+provides an optional standalone Rust executable (`ask-kernel`) that constructs
+and replays concrete Hilbert modus ponens proofs over `.buss` files.
+
+- **Offline playback** works out of the box with no Rust installation (open
+  **MRW → Examples… → Artemov selector proof (PA modus ponens)** or run
+  **MRW: Play Artemov Proof…**).
+- **Live checks** use `ask-kernel` from your `PATH` or from
+  `mrw.selectorKernelExecutable`, invoked directly without Python or a shell.
+  See [Selector kernel workflow](SELECTOR_KERNEL_WORKFLOW.md).
+
+## SageMath: SagePod, Jupyter, and SageQueue
 
 | Component | Role |
 | --- | --- |
-| [SagePod](https://github.com/flengyel/sagepod) | Run SageMath and Jupyter in a rootless Podman container. It supplies the computation environment. |
-| [Jupyter extension](https://marketplace.visualstudio.com/items?itemName=ms-toolsai.jupyter) | Edit notebooks and connect VS Code to SagePod's SageMath kernel. |
-| [SageQueue](https://github.com/flengyel/sagequeue) | Queue SageMath batch jobs in a running SagePod instance, with task submission, partitions, workers, resource limits and logs. |
-| MRW | Connect reading and retained sources with ordinary working files; [retain, compare and export saved notebook results](NOTEBOOK_RESULTS.md). |
+| [SagePod](https://github.com/flengyel/sagepod) | Runs SageMath and Jupyter in a rootless Podman container. |
+| [Jupyter extension](https://marketplace.visualstudio.com/items?itemName=ms-toolsai.jupyter) | Edits notebooks and connects VS Code to SagePod's SageMath kernel. |
+| [SageQueue](https://github.com/flengyel/sagequeue) | Queues SageMath batch jobs in a running SagePod instance with partitions, workers, resource limits, and logs. |
+| MRW | Connects reading and retained sources with working files and [retains, compares, and exports saved notebook results](NOTEBOOK_RESULTS.md). |
 
-SageQueue uses SagePod's runtime. Its
-[README](https://github.com/flengyel/sagequeue/blob/main/README.md) documents
-Python 3.10+, rootless Podman and Linux/WSL2 ACL tools,
-with scripts under the shared notebook directory. Queue commands do not build,
-restart or remove SagePod. Use the upstream [command reference](https://github.com/flengyel/sagequeue/blob/main/docs/commands.md)
-for submission, cancellation, retries and worker management.
-
-Choose Jupyter for interactive notebook work and SageQueue for batch jobs.
-They share SagePod's resources; set worker concurrency accordingly. MRW has no
-SageQueue submission or job-monitoring controls. Follow the
-[SagePod notebook guide](GETTING_STARTED_WSL_SAGEPOD.md) for interactive setup.
+SageQueue shares SagePod's runtime and requires Python 3.10+, rootless Podman,
+and Linux/WSL2 ACL tools (see the
+[SageQueue README](https://github.com/flengyel/sagequeue/blob/main/README.md)
+and [command reference](https://github.com/flengyel/sagequeue/blob/main/docs/commands.md)).
+Use Jupyter for interactive work and SageQueue for batch jobs, tuning worker
+concurrency for their shared resources. MRW has no SageQueue submission or
+monitoring commands. Follow [SagePod WSL setup](GETTING_STARTED_WSL_SAGEPOD.md)
+for interactive notebooks.
 
 ## Sagebrush
 
-[Sagebrush](https://sagebrush.space/) offers mathematical notebooks in a browser
-and a separate desktop application. It has its own engines with partial
-Sage-compatible and other interfaces; it is not a VS Code extension or the
-SagePod kernel.
+[Sagebrush](https://sagebrush.space/) provides mathematical notebooks in a
+browser and standalone desktop application with its own engines (it is not a VS
+Code extension or the SagePod kernel).
 
-After running the calculation in Sagebrush, open **File → Download** and
-choose `.ipynb`. In MRW, use **Retain Notebook Result…** to keep the exported
-notebook with its saved outputs. **Open Retained Notebook Result…** can reopen
-a capture or compare it with another. The
-[notebook guide](NOTEBOOK_RESULTS.md) covers comparison, note links and export.
+To retain a Sagebrush calculation in MRW:
 
-Sagebrush 0.10.2 ran two trace-matrix calculations in browser-local Sage mode.
-Both downloads included their outputs, 5 and 20. MRW 0.23.46 retained the exact
-notebooks and exported two capture accounts. In an isolated WSL window, VS Code
-compared the transcripts and reopened a retained result after restart.
+1. Download the notebook from Sagebrush as `.ipynb` (**File → Download**).
+2. In MRW, run **Retain Notebook Result…** (use **Include companion files…**
+   and record the Sagebrush version in a companion note, since exported
+   notebooks label the kernel **SageMath** without recording Sagebrush's
+   version).
+3. Use **Open Retained Notebook Result…** to inspect or compare captures
+   offline.
 
-In this trial, both exports labeled the kernel **SageMath**. Record the
-observed Sagebrush version in a note and use **Include companion files…**
-when retaining the export. MRW describes these outputs as having unknown
-execution context. See [the design](RESEARCH_WORKSTATION_DESIGN.md#sagebrush)
-for the scope of evidence and Sagebrush's reactive execution behavior.
+MRW labels imported `.ipynb` outputs as having unknown execution context; see
+[Notebook results](NOTEBOOK_RESULTS.md) and
+[Sagebrush design notes](RESEARCH_WORKSTATION_DESIGN.md#sagebrush).
 
 ## Obsidian
 
-[Obsidian](https://obsidian.md) is a separate application for editing and reading
-the same Markdown notes opened in MRW. Select its vault root with **MRW: Choose
-Notes Folder…**, or set `mrw.notesFolder` to its absolute path on the extension
-host. For Windows Obsidian with WSL, use the Windows vault's `/mnt/c/…` path.
-**Open in Obsidian** uses the registered Obsidian URI handler; the CLI is optional.
-Set `mrw.obsidianVault` only if the vault name or ID differs from the folder name.
-See [Obsidian configuration and the shared-file workflow](OBSIDIAN_WORKFLOW.md#configure-obsidian-with-mrw)
-for settings, saved-edit refresh and rendering limits.
+[Obsidian](https://obsidian.md) is an optional standalone application for
+editing the same Markdown files that MRW opens. Select the vault root with
+**MRW: Choose Notes Folder…** (or set `mrw.notesFolder` to its absolute path on
+the extension host; for Windows Obsidian from WSL, use `/mnt/c/…`).
 
-[New Note](OBSIDIAN_WORKFLOW.md#new-note) invokes the configured Obsidian command
-and its template. Other folders use a blank VS Code Markdown editor. The Archive's
-desktop integration has not been tested.
+- **Open in Obsidian** uses Obsidian's registered URI handler (the CLI is
+  optional). Set `mrw.obsidianVault` only if the vault name or ID differs from
+  the folder name.
+- **New Note…** runs your configured Obsidian creation command and template
+  (see [Obsidian New Note setup](OBSIDIAN_WORKFLOW.md#new-note)). Ordinary
+  non-vault folders open a blank VS Code Markdown editor.
+- See [Configure Obsidian with MRW](OBSIDIAN_WORKFLOW.md#configure-obsidian-with-mrw)
+  for settings, refresh behavior, and rendering limits. The Archive's desktop
+  integration has not been tested.
 
 ## Zotero
 
-[Zotero](https://www.zotero.org/) manages bibliographic references and attachments.
-MRW's [Zotero workflow](ZOTERO_WORKFLOW.md) uses its local API for reference lookup,
-citation insertion and retained attachments. It requires the desktop application's
-local API setting; no Zotero VS Code extension is required.
+[Zotero](https://www.zotero.org/) manages bibliographic references and
+attachments. MRW reads Zotero through its local desktop API for search,
+citation insertion, Pandoc citation preview, and retained attachments—no Zotero
+VS Code extension is required. Enable Zotero's local API setting and see
+[Zotero workflow](ZOTERO_WORKFLOW.md).
 
 ## WSL and remote hosts
 
@@ -142,19 +151,21 @@ Use Microsoft's [WSL](https://marketplace.visualstudio.com/items?itemName=ms-vsc
 [Remote - SSH](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh)
 (`ms-vscode-remote.remote-ssh`) for a Linux SSH host.
 
-Install companions from the connected window's Extensions view.
-VS Code normally chooses the appropriate Local or WSL/SSH location; inspect
-those groups rather than forcing every extension into WSL.
-[Microsoft's guidance](https://code.visualstudio.com/docs/remote/wsl#_managing-extensions)
-explains placement. Each companion has its own VS Code and external-tool
-requirements.
+Install extensions from the connected window's Extensions view and inspect the
+**Local** vs. **WSL/SSH** groups rather than forcing every extension into one
+location. See
+[Microsoft's remote extension guidance](https://code.visualstudio.com/docs/remote/wsl#_managing-extensions).
 
 <a id="identify-an-existing-markdown-previewer"></a>
 
 ## Identify the active Markdown previewer
 
-In Extensions (**Ctrl+Shift+X**), search `@enabled markdown` and inspect the name,
-publisher, identifier and version in the Local and WSL/SSH groups. Search
-`@builtin markdown` for native features. The command used to open a preview
-identifies which previewer is in use; installation alone does not select it.
-[Extension filters](https://code.visualstudio.com/docs/configure/extensions/extension-marketplace#_extensions-view-filters).
+Open Extensions (**Ctrl+Shift+X**):
+
+- Search `@enabled markdown` to inspect enabled Markdown extensions across the
+  Local and WSL/SSH groups.
+- Search `@builtin markdown` to inspect VS Code's built-in Markdown features.
+
+The command you invoke determines which previewer opens; installing an
+extension alone does not change MRW's default preview route. See
+[VS Code extension view filters](https://code.visualstudio.com/docs/configure/extensions/extension-marketplace#_extensions-view-filters).

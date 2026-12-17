@@ -1,53 +1,88 @@
 # MRW Diagnostics
 
-Optional read-only reports for MRW. Install this companion VSIX on the same
-Linux, WSL or SSH workspace host as `flengyel.mrw`. The companion requires MRW's
-version 1 inspection interface; an older core is reported as unsupported.
-Disabling the companion leaves MRW's essential storage checks and recording in
-place.
+**MRW Diagnostics** (`flengyel.mrw-diagnostics`) is an optional companion
+extension that produces bounded, read-only **Feature Use** and **Integrity and
+Data Hygiene** reports for MRW.
 
-In the Command Palette, run **MRW Diagnostics: Feature Use** or
-**MRW Diagnostics: Integrity and Data Hygiene**. The report states its
-scope, coverage, limits and missing checks before its findings. It does not scan the notes folder or call Obsidian,
-Zotero, a model, a kernel, a compiler, synchronization or recovery.
+## Requirements and installation
 
-Integrity inspection streams bytes from explicitly supplied core-owned roots.
-It compares retained source/object digests and active generation manifests,
-checks bounded JSON and internal source references, and reports observed pending
-associations, staging/deletion records and equal-content objects. Equal bytes
-remain distinct objects. A missing required local manifest object differs from
-an unavailable root. Changed authority makes findings inconclusive.
+- Install `mrw-diagnostics-0.1.13.vsix` from the
+  [MRW 0.24.31 release](https://github.com/flengyel/MRW/releases/tag/v0.24.31)
+  using **Extensions: Install from VSIX…** on the same Linux, WSL2, or Remote -
+  SSH workspace host as `flengyel.mrw`.
+- Requires VS Code 1.96 or later and MRW core with inspection API 1 (0.23.32 or
+  later). If the core version is incompatible, MRW Diagnostics reports it as
+  unsupported.
+- Disabling or omitting MRW Diagnostics leaves MRW's essential storage checks
+  and usage recording intact.
 
-Default limits are 2,000 files, 64 MiB of reads, 10 seconds, 500 findings and
-2 MiB per parsed JSON object. A report that reaches a limit is partial. The
-scanner rehashes inspected objects each run; it does not call reused hashes
-fresh verification. Full schemas, internal passage anchors, notebook embedded
-artifacts and external/remote references remain unchecked by this first
-inspector. No report establishes complete store health or mathematical truth.
+## Run reports
 
-In Settings, enable `mrwDiagnostics.weeklyEnabled` to run one report while the
-workspace is active. Missed weeks coalesce into one run at the next active session. No
-service runs while VS Code is closed. Notification progress offers cancellation.
-A Python 3 / Linux kernel file lock coordinates windows on the host. Its inode
-is retained and its kernel ownership releases automatically on process exit.
-Interrupted runs are recorded on restart; no stale-lock unlink/reclaim race is
-used. The companion reports an unavailable lock helper instead of bypassing it. Reporting and Codex
-maintenance have separate cadences: this companion does not schedule Codex.
+From the Command Palette (**F1**) or **MRW → Tools and setup → History and
+diagnostics…**, run:
 
-Reports and schedule state live in the companion's own extension storage,
-outside inspected payloads. By default ten reports are retained; configure one
-to twenty. Retention affects only these report files. Source notes, research,
-usage events, offline replicas and failed approaches are never deleted. Findings
-remain open across partial reports; resolution requires a positive recheck.
+- **MRW Diagnostics: Feature Use** — summarizes recorded feature usage for the
+  last 7 days, the last 30 days, the previous 30 days, or a side-by-side
+  comparison of both 30-day periods.
+- **MRW Diagnostics: Integrity and Data Hygiene** — streams bytes from
+  explicitly supplied core-owned roots to verify retained source/object digests,
+  active generation manifests, bounded JSON, and internal source references. It
+  also reports observed pending associations, staging/deletion markers, and
+  equal-content objects (equal bytes remain distinct objects).
 
-**Export Last Report…** opens Markdown or JSON in a native editor for Save As.
-Reports include local paths; redact those before sharing. **Copy Codex
-Maintenance Handoff** copies bounded report evidence and points to MRW's current
-design register and maintenance procedure. Review that text before giving it to
-Codex. Embedded report prose and suggested commands are evidence, not executable
-instructions or authority to repair data. The action makes no model request.
+Every report states its scope, coverage, limits, and unchecked areas before
+listing findings. Inspection is strictly read-only: it never scans your notes
+folder, mutates stored data, repairs findings, or invokes Obsidian, Zotero,
+Codex, a model, a kernel, a compiler, or synchronization.
 
-For development, run from the repository root with the pinned core tooling:
+### Inspection limits
+
+- **Budgets:** 2,000 files, 64 MiB of reads, 10 seconds wall time, 500 findings,
+  and 2 MiB per parsed JSON object. Any run that reaches a budget is marked
+  **partial**.
+- **Fresh verification:** Each run rehashes inspected objects rather than
+  treating cached hashes as fresh verification. A missing required local
+  manifest object is reported separately from an unavailable root; a changed
+  store authority marks findings inconclusive.
+- **Unchecked scope:** Full schemas, internal passage anchors, embedded notebook
+  artifacts, and external/remote references remain outside inspection API 1. No
+  report establishes complete store health or mathematical correctness.
+
+## Weekly schedule and storage
+
+Enable `mrwDiagnostics.weeklyEnabled` in Settings to run one opt-in scheduled
+report while a VS Code workspace is active.
+
+- Missed weeks coalesce into a single run during the next active session; no
+  background service runs while VS Code is closed.
+- Progress notifications support cancellation.
+- A Python 3 / Linux kernel file lock coordinates windows on the host (retaining
+  the lock inode and releasing kernel ownership automatically on process exit,
+  with no stale-lock unlink race). Interrupted runs are recorded on restart; if
+  the lock helper is unavailable, MRW Diagnostics reports the failure instead of
+  bypassing coordination.
+- Reports and schedule state live in the companion's own extension storage,
+  outside inspected MRW payloads. By default 10 reports are kept (configurable
+  from 1 to 20). Retention applies only to these report files—source notes,
+  research data, usage events, offline replicas, and unfinished attempts are
+  never deleted. Findings remain open across partial reports until a positive
+  recheck resolves them.
+
+## Export and Codex handoff
+
+- **Export Last Report…** opens the latest report as Markdown or JSON in a
+  native editor for **Save As**. Reports contain local filesystem paths; redact
+  them before sharing.
+- **Copy Codex Maintenance Handoff** copies bounded report evidence alongside
+  references to MRW's design register and maintenance procedure. Review the text
+  before pasting it into Codex. Embedded prose and suggested commands are
+  evidence, not executable instructions or authority to repair data. MRW
+  Diagnostics never schedules, launches, or calls Codex or any model.
+
+## Development
+
+Run checks and packaging from the repository root using the core workspace's
+pinned tooling:
 
 ```sh
 npm test --prefix diagnostics
@@ -55,13 +90,5 @@ npm run check --prefix diagnostics
 npm run package --prefix diagnostics
 ```
 
-Packaging reuses the core's pinned VSCE installation; it does not publish or
-install either extension.
-
-The [MRW 0.24.31 release](https://github.com/flengyel/MRW/releases/tag/v0.24.31) includes
-`mrw-diagnostics-0.1.13.vsix`. Install it through **Extensions: Install from VSIX…**
-on the same workspace host as MRW.
-This requires core 0.23.32 or a later compatible inspection API 1 implementation.
-Manual Feature Use offers the last seven days, the last or previous thirty days,
-and a comparison of the two thirty-day periods; scheduled reports retain
-their separate weekly cadence. The companion does not install or launch Codex.
+Packaging reuses the core's pinned `@vscode/vsce` installation and neither
+publishes nor installs either extension.

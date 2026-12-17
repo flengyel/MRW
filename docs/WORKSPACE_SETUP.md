@@ -34,7 +34,7 @@ notes can stay where Obsidian uses them. See
    on this host. If absent, install Debian's `python3` package; if its version
    is too old, upgrade the distribution or configure an installed supported
    interpreter with `mrw.pythonExecutable` in Remote settings.
-4. [Install the current MRW VSIX](INSTALLATION.md#2-install-both-vsix-packages-in-that-workspace-host)
+4. [Install the current MRW VSIX](INSTALLATION.md#2-install-both-vsix-packages-on-the-workspace-host)
    on **WSL: Debian**, rather than only the Windows interface.
 5. Press **F1** and run **MRW: Set Up MRW Workspace…**. Setup reports the
    workspace path and the Python check. Choose
@@ -121,6 +121,7 @@ and remaining limits. This relocates one workspace; it does not merge several.
 | Obsidian editing | Select the same notes folder both applications use. [Obsidian setup](OBSIDIAN_WORKFLOW.md). No Obsidian installation is required for plain Markdown. |
 | TikZ and Xy-pic diagrams | The tools and explicit render action in [Diagram setup](TIKZ_WORKFLOW.md). |
 | Zotero references | Zotero's enabled local API. [Zotero setup](ZOTERO_WORKFLOW.md). |
+| Artemov Selector Kernel | Bundled PA proof playback works out of the box; live Rust runs use `mrw.selectorKernelExecutable`. [Selector kernel setup](SELECTOR_KERNEL_WORKFLOW.md). |
 
 ## Troubleshooting
 

@@ -65,10 +65,10 @@ uses them may render differently in the two applications.
 
 ## New Note
 
-Since version 0.23.24, **New Note** runs an Obsidian command when the selected
-notes folder is a vault. Obsidian creates the file and applies its template. MRW does
-not ask for another title, prefill a file, insert a source link, or save other
-editor buffers. The current document stays open in MRW.
+When the selected notes folder is an Obsidian vault, **New Note…** runs your
+configured Obsidian creation command. Obsidian creates the file and applies its
+template. MRW does not ask for another title, prefill a file, insert a source
+link, or save other editor buffers. The current document stays open in MRW.
 
 1. Enable **Settings → General → Command line interface** in Obsidian. Use an
    installer that supports the CLI; see [Obsidian's CLI setup](https://help.obsidian.md/cli).

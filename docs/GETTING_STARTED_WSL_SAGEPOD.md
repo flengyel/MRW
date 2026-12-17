@@ -3,7 +3,7 @@
 Use Microsoft's Jupyter extension to connect a VS Code window in WSL2 to a
 SageMath notebook running in SagePod. MRW can retain the saved notebook and link
 it to a working note. The SagePod helper commands below refer to revision
-`4bc1bc3`. For reading alone, follow [the MRW installation guide](INSTALLATION.md#a-mrw-for-reading).
+`4bc1bc3`. For reading alone, follow [the MRW installation guide](INSTALLATION.md#a-install-mrw-for-reading-and-research).
 Download the [latest published MRW VSIX](https://github.com/flengyel/MRW/releases/latest).
 
 For batch jobs, [SageQueue](https://github.com/flengyel/sagequeue) now uses the

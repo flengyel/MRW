@@ -137,7 +137,6 @@ contain no fixture hook. The case preserves an unsent synthetic buffer, checks
 withdrawal and exact source navigation, returns to the document, performs a
 real window reload and reopens a saved successor without another Lean run.
 
-
 ## Investigation and window closure
 
 The sourceReturn case also accepts `investigation: true` with the

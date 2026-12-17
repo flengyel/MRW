@@ -69,9 +69,9 @@ available to a derivation.
 
 Select Markdown text and choose **Justification… → Use selected Markdown text**,
 or choose saved passages. Copy their exact text and schema to Codex, import its
-proposal and correct claim summaries in the reader. Select the grounds to admit;
-Lean search remains a separate action. Sources, supplied attribution and corrections
-are retained. See the [workflow](https://github.com/flengyel/MRW/blob/main/docs/SOURCE_GROUNDS_WORKFLOW.md).
+proposal, and correct claim summaries in the reader. Select the grounds to admit;
+Lean search remains a separate action. Sources, supplied attribution, and corrections
+are retained. See the [source-grounds workflow](../docs/SOURCE_GROUNDS_WORKFLOW.md).
 
 Choose **Proofs → Justification… → Explore Euclid’s lemma**. Read the supplied
 Bézout and unique-factorization arguments and their admissions, then choose
@@ -149,19 +149,23 @@ are excluded. [Release procedure](../docs/RELEASING.md).
 
 ## Workflows
 
+- [Artemov Selector Kernel (Rust)](../docs/SELECTOR_KERNEL_WORKFLOW.md): animate
+  verified concrete Hilbert PA modus ponens proofs in **Proof Net**, paper-style
+  **Gentzen Tree**, and **Hilbert Graph** views, or run a local `ask-kernel`
+  executable directly without Python or a shell (`scope: concrete_instance_only`).
 - [Lean study](../docs/LEAN_STUDY_WORKFLOW.md): companion lessons, editable examples,
-  solutions, notes and Return. The lesson project pins Lean 4.33.0, independently
+  solutions, notes, and Return. The lesson project pins Lean 4.33.0, independently
   of the justification runtime's 4.32.2. Live goals use the official
   `leanprover.lean4` extension on the workspace host.
 - [SagePod/Jupyter](../docs/GETTING_STARTED_WSL_SAGEPOD.md): computation in an
   external kernel. Opening MRW starts no container and runs no cells.
-- [Proof Outlines](../docs/PROOF_GRAPH_WORKFLOW.md): claims, cited passages,
-  editable summaries and reversible display simplification. Graph validation
-  does not check a mathematical proof.
+- [Proof Outlines and Mathematical Atlases](../docs/PROOF_GRAPH_WORKFLOW.md):
+  claims, cited passages, editable summaries, and reversible display
+  simplification. Graph validation does not check a mathematical proof.
 - [AI assistance](../docs/READER_AI_WORKFLOW.md): explicit Codex clipboard handoffs
   or the separate API preview and Send workflow. Replies remain attributed proposals.
 - [Recommended companions](../docs/RECOMMENDED_EXTENSIONS.md): LaTeX/PDF, Markdown,
-  Lean, notebook and citation tools, with prerequisites and compatibility limits.
+  Lean, notebook, and citation tools, with prerequisites and compatibility limits.
 
 ## Zotero references
 

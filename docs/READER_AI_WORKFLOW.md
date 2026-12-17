@@ -43,7 +43,7 @@ described below, not the Codex sidebar or Copilot.
 
 ## Setup
 
-Use [installation path A](INSTALLATION.md#a-mrw-for-reading), with Python 3.11+
+Use [installation path A](INSTALLATION.md#a-install-mrw-for-reading-and-research), with Python 3.11+
 and MRW on the WSL/Linux workspace host. SagePod is optional computation beside
 this workflow; it does not supply the AI connection.
 
