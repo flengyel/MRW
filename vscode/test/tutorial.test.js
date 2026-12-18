@@ -175,6 +175,11 @@ test('the Beal pilot tutorial section states the verified encoding, scope and MR
   assert.ok(source.includes('n=0,1,16,336'));
   assert.ok(source.includes('167 proof rows, 27 formula rows and 121 Hilbert lines'));
   assert.ok(source.includes('H_{74}\\to(J\\to(C\\to B))'));
+  assert.doesNotMatch(source, /\\bot\$ for the false equation \$0=1\$/);
+  assert.ok(source.includes('primitive falsity constant'));
+  assert.ok(source.includes('`bot`') && source.includes('`["false"]`'));
+  assert.ok(source.includes('different literal syntax and different Buss'));
+  assert.ok(source.includes('\\neg P(x,\\ulcorner 0=1\\urcorner)'));
   assert.doesNotMatch(source, /\/home\/|\/mnt\/c\//);
   assert.doesNotMatch(workflow, /\/home\/|\/mnt\/c\//);
   assert.ok(workflow.includes('#7-a-verified-infinite-family--the-beal-pilot'));

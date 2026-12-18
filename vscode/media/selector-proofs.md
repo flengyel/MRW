@@ -236,9 +236,11 @@ a **reflection principle**.
 
 </details>
 
-**The consistency scheme.** Use the usual PA proof predicate and set
-$\bot$ to $0=1$. Let $D(x)$ be $\neg P(x,\ulcorner\bot\urcorner)$.
-Thus $D(\bar n)$ says that $n$ fails to code a PA proof of a contradiction.
+**The consistency scheme.** Use the usual PA proof predicate and take the
+false equation $0=1$ as the conventional contradiction sentence (distinct
+syntactically from the primitive falsity constant $\bot$ used in §7).
+Let $D(x)$ be $\neg P(x,\ulcorner 0=1\urcorner)$.
+Thus $D(\bar n)$ says that $n$ fails to code a PA proof of $0=1$.
 Let $d(n)$ compute the code of $D(\bar n)$.
 
 Artemov's selector theorem for this scheme has the form
@@ -315,10 +317,14 @@ verifies a selector for the entire family.
 
 ### The pilot family and its direct arithmetic proof
 
-Write $S$ for successor and $\bot$ for the false equation $0=1$. For
-each $n\in\mathbb{N}$ define the payload $x_n=2^n-1$. Let $t_n$ be the
-Hilbert numeral term representing $S^{x_n}0$ (a single `num` syntax
-record with argument $x_n$). With variables $z,h,a,b$ numbered
+Write $S$ for successor and $\bot$ for the primitive falsity constant
+(the Hilbert syntax record `bot`, written `["false"]` in the surface PA
+representation). Although $\bot$ and the equation $0=1$ are provably
+equivalent in PA, they have different literal syntax and different Buss
+codes; the pilot sentences and derivations use primitive falsity $\bot$
+directly. For each $n\in\mathbb{N}$ define the payload $x_n=2^n-1$. Let
+$t_n$ be the Hilbert numeral term representing $S^{x_n}0$ (a single `num`
+syntax record with argument $x_n$). With variables $z,h,a,b$ numbered
 $0,1,2,3$, define the terms
 
 $$
