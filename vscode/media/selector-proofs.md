@@ -305,6 +305,307 @@ separate proof that every solution there occurs in the list.
 
 </details>
 
+## 7. A verified infinite family — the Beal pilot
+
+The parity selector of §2 handles two alternating formulas, and the
+sums-of-powers exercise of §6 cycles through a finite table. The next
+step is an infinite family of distinct sentences indexed by all natural
+numbers, together with a single finite ordinary PA derivation that
+verifies a selector for the entire family.
+
+### The pilot family and its direct arithmetic proof
+
+Write $S$ for successor and $\bot$ for the false equation $0=1$. For
+each $n\in\mathbb{N}$ define the payload $x_n=2^n-1$. Let $t_n$ be the
+Hilbert numeral term representing $S^{x_n}0$ (a single `num` syntax
+record with argument $x_n$). With variables $z,h,a,b$ numbered
+$0,1,2,3$, define the terms
+
+$$
+K_n(h)=t_n+\bigl(t_n\cdot(h+h)+(h+h)\bigr),
+\qquad
+D_n(h)=S(S(K_n(h))).
+$$
+
+In the standard model of arithmetic, $K_n(h)=2^n(2h+1)-1$ and
+$D_n(h)=1+2^n(2h+1)\ge 2$. The $n$-th pilot sentence $A_n$ is
+
+$$
+\forall h\,\forall a\,\forall b\,
+\Bigl[
+  \Bigl(\forall z\,
+    \bigl(a\cdot S(S(z))=a\cdot D_n(h)
+      \to(b\cdot S(S(z))=b\cdot D_n(h)\to\bot)\bigr)\Bigr)
+  \to\bot
+\Bigr].
+$$
+
+Each $A_n$ asserts that the products $a\cdot D_n(h)$ and $b\cdot D_n(h)$
+cannot fail to share a factor of the form $S(S(z))$ (a common factor at
+least $2$).
+
+**Direct arithmetic proof.** Fix $h,a,b$ and assume the inner universal
+hypothesis. Instantiate that quantifier at the witness $z=K_n(h)$.
+Because $D_n(h)$ is the term $S(S(K_n(h)))$, the two resulting
+antecedents are the syntactic identities
+
+$$
+a\cdot S(S(K_n(h)))=a\cdot D_n(h),
+\qquad
+b\cdot S(S(K_n(h)))=b\cdot D_n(h).
+$$
+
+Both hold by reflexivity of equality. Two applications of modus ponens
+yield $\bot$. Discharging the assumption and generalizing over $b,a,h$
+completes the derivation of $A_n$.
+
+**Why this argument does not certify a selector.** Proving $A_n$ in
+arithmetic establishes a statement about numbers, not a theorem about a
+program and its output codes. A selector for the family must output a
+valid encoded Hilbert derivation whose final closed-sentence judgment
+has the exact code of $A_n$. The encoded Hilbert derivation must also
+record every auxiliary judgment required by the proof predicate—term
+formation, formula formation, variable binding, freshness, capture-free
+substitution and sentence closure—with every premise reference pointing
+to an earlier valid line. The short arithmetic proof above verifies none
+of those coding, indexing or program-graph obligations.
+
+### Programs, graphs and the uniform PA theorem
+
+Fix two unary primitive recursive programs $s$ and $f$:
+
+- $s(n)$ returns the canonical base-four Buss word coding a 121-line
+  Hilbert derivation of $A_n$, stored in 892 fields with a 167-row
+  syntax table.
+- $f(n)$ returns the canonical base-four Buss word coding the sentence
+  $A_n$, stored in 73 fields with a 27-row syntax table.
+
+In the Artemov Selector Proof Kernel, the fixed definitions of $s$ and
+$f$ compile into PA arithmetic graph formulas $G_s(v_2,v_0)$ and
+$G_f(v_2,v_1)$ expressing $s(v_2)=v_0$ and $f(v_2)=v_1$, accompanied by
+PA proofs of totality and uniqueness for both graphs.
+
+**Uniform PA selector theorem (checked certificate).** An empty-context
+ordinary PA natural-deduction derivation establishes
+
+$$
+\forall v_2\,\forall v_0\,\forall v_1\,
+\Bigl((G_s(v_2,v_0)\land G_f(v_2,v_1))\to P_3(v_0,v_1)\Bigr).
+$$
+
+Here $v_2$ ranges over all natural-number inputs $n$, $v_0$ is the
+Hilbert proof code produced by $s(v_2)$ and $v_1$ is the sentence code
+produced by $f(v_2)$. The arithmetic proof predicate $P_3(p,c)$ asserts
+that $p$ decodes to a well-formed Hilbert derivation, $c$ decodes to a
+well-formed formula table, every line of $p$ satisfies one of the fixed
+Hilbert inference clauses, the formula table of $c$ embeds into the
+syntax table of $p$, and the final line of $p$ is the closed-sentence
+judgment for the root of $c$. Execution resource bounds of an external
+checker do not occur in this sentence.
+
+### The shared changing field in both Buss words
+
+In canonical flat Buss encoding, each field starts with the base-four
+separator digit $1$, followed by the binary expansion of its value from
+most to least significant bit, writing each bit $e\in\{0,1\}$ as the
+base-four digit $2+e$. Zero has an empty binary expansion, so its
+singleton word is the single base-four digit $1$. Write $\mathrm{enc}$
+for the sequence code.
+
+Across both $s(n)$ and $f(n)$, only **field 4** (indexed from zero)
+depends on $n$. Because $x_n=2^n-1$ has exactly $n$ binary ones, its
+singleton word consists of the separator $1$ followed by $n$ digits
+equal to $3$, for $n+1$ base-four digits including the separator. Put
+
+$$
+x_n=2^n-1,
+\qquad
+q_n=4^n,
+\qquad
+w_n=\mathrm{enc}([x_n])=4^n+\sum_{j=0}^{n-1}3\cdot 4^j=2q_n-1.
+$$
+
+At $n=0$, the stored field value is $0$, the singleton word is $1$ and
+its place multiplier is $4q_0=4$.
+
+| Input $n$ | Payload $x_n$ | Base-four singleton | Decimal singleton code $w_n$ | Place multiplier $4q_n$ |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 0 | $1$ | 1 | 4 |
+| 1 | 1 | $13$ | 7 | 16 |
+| 2 | 3 | $133$ | 31 | 64 |
+| 3 | 7 | $1333$ | 127 | 256 |
+
+Let $P$ denote the code of the four constant header fields:
+$[2,2,167,0]$ ($P=2{,}045{,}229{,}821$) for $s(n)$ and $[2,1,27,0]$
+($P=7{,}987{,}133$) for $f(n)$. For either word, the prefix through
+field 4 satisfies the recurrence
+
+$$
+b_0=4P+1,\qquad b_{n+1}=4b_n+3,
+$$
+
+with seeds $8{,}180{,}919{,}285$ and $31{,}948{,}533$. Induction gives
+$b_n+1=(4P+2)q_n$, and since $w_n+1=2q_n$,
+
+$$
+b_n=P(4q_n)+w_n.
+$$
+
+Appending the constant suffix $R$ of $L$ base-four digits ($L=5{,}404$
+for the 887 suffix fields of $s(n)$, $L=265$ for the 68 suffix fields of
+$f(n)$) produces $b_n 4^L+R$. Each increment of $n$ adds two bits, so
+the complete words have bit lengths $10{,}841+2n$ and $555+2n$.
+
+### Verifying all 167 proof rows, 27 formula rows and 121 Hilbert lines
+
+In PA, a decoded view of a Buss word supplies a finite table $T$ of
+field values. Write $\mathrm{Hit}(T,i,v)$ for the relation asserting
+that $T$ stores $v$ at index $i$. At index 4 an explicit hit for $0$
+when $n=0$ distinguishes a stored zero field from an out-of-range lookup
+that also defaults to zero.
+
+Using $b_n=P(4q_n)+w_n$ for both program graphs, the PA derivation opens
+the existential witnesses $(w,q,x)$ for the changing singleton once. The
+same literal variable $x$ then populates field 4 of both completed value
+tables, avoiding a second power-functionality proof to identify two
+separately unpacked payloads.
+
+Concatenating blocks shifts indices by the length of the preceding
+fields. A shifted hit at index $i$ in a block of length $m$ beginning at
+offset $d$ is written
+
+$$
+\exists j\,\bigl(j<m\land d+j=i\land \mathrm{Hit}(T,j,v)\bigr).
+$$
+
+Keeping the offset explicit allows each constant block to retain its
+local numbering. The derivation partitions the 963 constant fields into
+14 blocks (the two four-field prefixes, 11 proof-suffix blocks and 1
+sentence-suffix block). Together with the two occurrences of field 4,
+they account for all 965 field positions.
+
+To establish $P_3(v_0,v_1)$, the proof supplies 25 outer witnesses:
+seven for the two field counts, the two field tables, the proof-table
+size, the final line number and the sentence root; and eighteen for the
+eight syntax columns of each table, the line-address table and the
+embedding map from the 27 sentence rows into the 167 proof rows. The
+embedding maps sentence row 0 to proof row 0 and sentence root 26 to
+proof row 159, which carries the final closed-sentence judgment. Across
+all 121 Hilbert lines, only three selected clause patterns inspect the
+varying numeral payload: line 10 (term formation for `num`), line 46
+(substitution into a numeral) and line 91 (binding for a numeral). The
+inequality checks at lines 39, 47 and 56 compare fixed variable numbers
+and do not depend on $n$. Discharging the witnesses and graph hypotheses
+and introducing the three universal quantifiers yields the selector
+theorem.
+
+### Comparing the 46-record arithmetic proof and the uniform verifier
+
+Replacing the numeral $t_n$ in $A_n$ by an outer universally quantified
+variable $y$ yields a single closed arithmetic sentence whose ordinary
+PA natural-deduction proof uses **46 packed records** (11 inferences,
+1,431 bits). By contrast, the uniform PA selector verifier uses
+**4,992,576 packed records** (1,876,689 inferences, 581,892,555 bits),
+compressed from 9,024,817 records in a direct union of separate
+derivations via shared arithmetic and table lemmas, shifted constant
+blocks, pruning and variable-name coalescing, remaining 7,424 records
+below the 5,000,000-record ceiling.
+
+The two derivations prove different propositions:
+
+| Derivation | Packed records | Proposition proved in PA |
+| --- | ---: | --- |
+| Arithmetic template proof | 46 | Direct quantified arithmetic statement $\forall y\,\forall h\,\forall a\,\forall b\,[\dots]$ |
+| Uniform selector verifier | 4,992,576 | Metamathematical theorem $\forall v_2\,\forall v_0\,\forall v_1\,((G_s(v_2,v_0)\land G_f(v_2,v_1))\to P_3(v_0,v_1))$ |
+
+The 46-record derivation is accepted against its own arithmetic goal and
+rejected when checked against the selector goal or selector input.
+
+### Two-reader verification, instance replays and negative controls
+
+In the external Artemov Selector Proof Kernel, both the production Rust
+checker (`ask-kernel`) and an independent Python packed checker verified
+the same 4,992,576-record word under identical resource limits:
+
+- **Empty-context PA verification:** both readers accepted the packed
+  natural-deduction derivation against the literal selector goal.
+- **Uniform selector registration:** both readers registered the pair
+  $(s,f)$ against the verified derivation and produced matching parsed
+  selector receipts.
+- **Concrete instance replays:** both readers evaluated $s(n)$ and
+  $f(n)$ and replayed the 121-line Hilbert proof at four inputs:
+  $n=0,1,16,336$. These four replays illustrate the uniform theorem on
+  particular numerals; finite sampling does not establish the universal
+  quantifier over all $n$.
+- **Process-level negative controls:** six rejection checks (three
+  perturbations run under both readers) verify literal binding to the
+  claim and programs: renaming a bound variable in the goal, swapping
+  the two arguments of $P_3$ in the conclusion and replacing the family
+  program $f$ by a constant-one program are each rejected for their
+  intended logical reasons.
+
+MRW itself visualizes and replays individual concrete Hilbert
+derivations (`concrete_instance_only`). Uniform selector verification
+and registration are executed by the external Artemov Selector Proof
+Kernel, not inside MRW.
+
+### Exercise on the shared field and program binding
+
+1. Compute the payload $x_2$, base-four singleton, decimal singleton
+   code $w_2$ and place multiplier $4q_2$ at input $n=2$.
+2. Explain the $n=0$ case: what value is stored in field 4, what is its
+   singleton code, and why does $\mathrm{Hit}(T,4,0)$ matter?
+3. Suppose the family program $f$ is replaced by the constant program
+   returning $1$ on every input while $s$ and the verifier proof remain
+   unchanged. Identify precisely what fails.
+
+<details>
+<summary>Check the calculation, the zero case and the registration failure</summary>
+
+1. At $n=2$, $x_2=2^2-1=3$, which is `11` in binary. Prepending the
+   separator $1$ and mapping each $1$-bit to $3$ gives the base-four
+   singleton $133$. Its decimal value is
+   $w_2=1\cdot 4^2+3\cdot 4+3=31=2\cdot 4^2-1$, with $q_2=4^2=16$ and
+   place multiplier $4q_2=64$.
+2. At $n=0$, $x_0=2^0-1=0$ has an empty binary expansion. Its singleton
+   word is just the separator digit $1$, so $w_0=1$, the field has
+   $0+1=1$ base-four digit and $4q_0=4$. Because an out-of-range table
+   lookup can also evaluate to zero, the explicit judgment
+   $\mathrm{Hit}(T,4,0)$ is needed to record that index 4 actually
+   stores the field value $0$.
+3. Replacing $f$ by the constant-one program changes the compiled graph
+   formula $G_f(v_2,v_1)$ in the required selector target. The unchanged
+   verifier proves the implication for the original graph of $f$, not
+   for the constant-one graph, so both readers reject the submission at
+   registration for literal target mismatch. At concrete inputs such as
+   $n=0$, $s(0)$ still codes a proof of $A_0$, whose sentence code is
+   not $1$.
+
+</details>
+
+### Relation to the mod-336 problem and open Beal obligations
+
+Factoring the largest power of two from $d-1$ shows that every integer
+$d\ge 2$ has the form $D_n(h)=1+2^n(2h+1)$ for unique $n,h\in\mathbb{N}$.
+The pilot family therefore parametrizes the common nonunit-divisor
+witness pattern over all divisors $d\ge 2$. Applying it to a Beal
+equation $A^x+B^y=C^z$ across a finite residue-class table such as the
+336 residue classes modulo 336 still requires proving the numerical
+product identities, the sum identity and the passage from a common
+nonunit divisor to a common prime divisor.
+
+As in §5, the pilot selector theorem yields no general reflection rule
+and does not infer a universal closure by removing $P_3$. The following
+problems remain separate open obligations:
+
+- generalizing the uniform selector construction from $x_n=2^n-1$ to
+  arbitrary numeral payloads;
+- constructing a single mod-336 enumerator together with its uniform PA
+  verifier;
+- proving the three premises $H_{74}$, $J$ and $C$ of the separately
+  verified conditional reduction $H_{74}\to(J\to(C\to B))$;
+- establishing the unconditional Beal conclusion $B$.
+
 ## Further reading
 
 - Sergei Artemov, [Serial properties, selector proofs and the provability of consistency](https://doi.org/10.1093/logcom/exae034),

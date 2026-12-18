@@ -396,7 +396,8 @@ Open **Examples…** in **Commands**.
 - **Sums of odd integers** opens the induction example and its two practice
   questions. Reopen a saved attempt through **Resume Study**.
 - **Artemov selector theory** opens an offline tutorial. Build a proof selector
-  from two proofs of equality, then establish why it works at every index.
+  from two proofs of equality, establish why it works at every index and study
+  the verified Beal pilot infinite family.
   The same tutorial is available under **Proofs**.
 - **PA modus ponens** plays the recorded 31-line example used in the tutorial.
   Pause at **Common antecedent** and predict the next inference.

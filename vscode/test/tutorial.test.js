@@ -150,9 +150,32 @@ test('all selector lesson mathematics renders with the bundled KaTeX and no trus
   const maths = [...source.matchAll(/\$\$\n([\s\S]+?)\n\$\$|\$([^\n$]+?)\$/g)];
   assert.ok(maths.some(m => m[1]) && maths.some(m => m[2]));
   assert.equal(maths.map(m => m[0]).join('').split('$').length, source.split('$').length);
+  assert.doesNotMatch(source, /\\operatorname\b/);
   for (const match of maths) {
     katex.renderToString(match[1] || match[2], {
       displayMode: !!match[1], strict: 'error', trust: false, throwOnError: true,
     });
   }
+});
+
+test('the Beal pilot tutorial section states the verified encoding, scope and MRW boundary accurately', async () => {
+  const source = await fs.readFile(path.join(__dirname, '../media/selector-proofs.md'), 'utf8');
+  const workflow = await fs.readFile(path.join(__dirname, '../../docs/SELECTOR_KERNEL_WORKFLOW.md'), 'utf8');
+  assert.match(source, /^## 7\. A verified infinite family — the Beal pilot$/m);
+  assert.ok(source.includes('x_n=2^n-1'));
+  assert.ok(source.includes('q_n=4^n'));
+  assert.ok(source.includes('w_n=\\mathrm{enc}([x_n])=4^n+\\sum_{j=0}^{n-1}3\\cdot 4^j=2q_n-1'));
+  assert.ok(source.includes('b_n=P(4q_n)+w_n'));
+  assert.ok(source.includes('| 0 | 0 | $1$ | 1 | 4 |'));
+  assert.ok(source.includes('| 1 | 1 | $13$ | 7 | 16 |'));
+  assert.ok(source.includes('| 2 | 3 | $133$ | 31 | 64 |'));
+  assert.ok(source.includes('| 3 | 7 | $1333$ | 127 | 256 |'));
+  assert.ok(source.includes('46 packed records'));
+  assert.ok(source.includes('4,992,576 packed records'));
+  assert.ok(source.includes('n=0,1,16,336'));
+  assert.ok(source.includes('167 proof rows, 27 formula rows and 121 Hilbert lines'));
+  assert.ok(source.includes('H_{74}\\to(J\\to(C\\to B))'));
+  assert.doesNotMatch(source, /\/home\/|\/mnt\/c\//);
+  assert.doesNotMatch(workflow, /\/home\/|\/mnt\/c\//);
+  assert.ok(workflow.includes('#7-a-verified-infinite-family--the-beal-pilot'));
 });

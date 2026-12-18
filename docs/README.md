@@ -29,7 +29,7 @@ The installed **MRW: Open Tutorial** command describes the active extension buil
 | Ask about a passage using Codex or MRW's separate API connector | [AI assistance](READER_AI_WORKFLOW.md) |
 | Understand a claim's grounds, assumptions and checked inference steps | [Justification Logic: purpose, example and current tools](JUSTIFICATION_WORKFLOW.md) · [Euclid's lemma](JUSTIFICATION_EUCLID_EXAMPLE.md) · [Route search and withdrawal](JUSTIFICATION_ROUTE_SEARCH.md) |
 | Compare manuscript statements with pinned Lean declarations | [Paper–Lean correspondence review](CORRESPONDENCE_REVIEW.md) |
-| Construct a selector and its verifier, then inspect a recorded proof | [Artemov selector theory](../vscode/media/selector-proofs.md) |
+| Construct a selector and its verifier, study the Beal pilot family and inspect a recorded proof | [Artemov selector theory](../vscode/media/selector-proofs.md) |
 | Run Rust `ask-kernel` on a concrete modus ponens application and animate the trace | [Selector kernel workflow](SELECTOR_KERNEL_WORKFLOW.md) |
 | Write reader notes beside retained source passages | [Reader note writing](READER_NOTE_WRITING.md) |
 | Select passages, review a companion proposal and admit grounds | [Grounds from existing notes](SOURCE_GROUNDS_WORKFLOW.md) |

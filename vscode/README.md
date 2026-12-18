@@ -100,7 +100,8 @@ remains available for reviewed developer input. [Guide and limits](../docs/JUSTI
 
 Choose **Examples… → Artemov selector theory** or run **MRW: Open Artemov
 Selector Theory Tutorial**. Construct a selector for two alternating
-sentences, prove that it works at every index and follow a proof of
+sentences, prove that it works at every index, examine the verified Beal
+pilot infinite family and follow a proof of
 $0=0$ through **Examples… → PA modus ponens**. The lesson and recording
 work offline. [Live checks](../docs/SELECTOR_KERNEL_WORKFLOW.md) require
 the external Rust executable and concern a single proof application.

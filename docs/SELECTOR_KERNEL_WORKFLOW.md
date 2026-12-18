@@ -5,8 +5,9 @@
 Run **MRW: Open Artemov Selector Theory Tutorial** (`mrw.openSelectorTutorial`)
 or choose **Examples… → Artemov selector theory**. The
 [lesson](../vscode/media/selector-proofs.md) builds a selector and its
-verifier on paper. Choose **Examples… → PA modus ponens** to inspect the
-recording used in the lesson. Both commands work without a Rust installation.
+verifier on paper and works through the verified infinite Beal pilot family.
+Choose **Examples… → PA modus ponens** to inspect the recording used in the
+lesson. Both commands work without a Rust installation.
 The tutorial is also available under **Proofs** and in the selector kernel
 setup menu. Opening it starts no proof check.
 
@@ -77,12 +78,17 @@ verification receipt.
     configured. Opening from an editor title action honors the supplied file URI
     over any other active editor and rejects unsupported resource schemes
     without choosing another file.
-- **Open mathematical work (distinct from this workflow):**
-  - Uniform Peano Arithmetic (PA) verification of selector composition remains
-    open in the proof-theory repository.
-  - Every `ask-kernel` verification receipt carries
+- **External kernel verification and open mathematical work (distinct from this workflow):**
+  - Uniform Peano Arithmetic (PA) selector verification and registration
+    (such as the infinite Beal pilot family described in §7 of the
+    [tutorial](../vscode/media/selector-proofs.md#7-a-verified-infinite-family--the-beal-pilot))
+    are executed in the external Artemov Selector Proof Kernel, not inside MRW.
+  - Uniform PA verification of general selector composition (`apply-flat`),
+    arbitrary numeral payloads and the mod-336 enumerator remain open in the
+    proof-theory repository.
+  - Every MRW `ask-kernel` verification receipt carries
     `verification.scope = "concrete_instance_only"`. Concrete instance replay
-    never establishes the uniform PA theorem and never creates a Justification
+    never establishes a uniform PA theorem and never creates a Justification
     Logic `PremiseAdmission` or alters Lean `J_0` derivation checking.
 
 ## Configuration
