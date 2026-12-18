@@ -1,133 +1,129 @@
 # Ask AI about a retained reader passage
 
-MRW supports two separate ways to discuss a passage with AI: copy text and
-references to a companion such as Codex, or use MRW's OpenAI Responses API
-connector with a separate request preview and Send action. Codex sign-in does not
-configure MRW's API connector. Reading and annotating require neither connection.
+MRW provides two separate, explicit ways to discuss a retained passage with AI.
+Ordinary reading and annotation require neither.
+
+| Workflow | Transport | Credentials needed | Creates MRW `ModelCall`? |
+| --- | --- | --- | --- |
+| **Codex companion (manual clipboard)** | Copy exact passage and link into the Codex sidebar or another companion | Your companion sign-in only (does not configure MRW's API connector) | No |
+| **OpenAI Responses API connector** | Frozen UTF-8 request preview + separate **Send Exact Preview** action | `OPENAI_API_KEY` inherited by the Linux extension host | Yes |
 
 <a id="temporary-companion-codex-in-vs-code"></a>
 
 ## Codex in VS Code
 
-Open the workspace containing the retained source, then open the Codex sidebar.
-The source belongs to that workspace's saved store; opening the MRW development
-checkout does not expose another workspace's saved sources.
+Open the workspace containing your retained source (saved sources belong to
+their workspace's store—an MRW development checkout does not expose another
+workspace's saved sources), then open the Codex sidebar:
 
-For a question about a passage:
-
-1. Select the passage in MRW. **Show proof** reveals a hidden proof when needed.
-2. Run **MRW: Copy Source or Passage Link…**, choose the source and passage, and
-   paste the complete Markdown link into the Codex question. It identifies the
-   retained source revision and exact range. **Copy link to this passage** in
-   the reader's passage tools supplies the same kind of destination.
+1. Select the passage in MRW (choose **Show proof** first if the proof is
+   folded).
+2. Run **MRW: Copy Source or Passage Link…** (or choose **Copy link to this
+   passage** in the reader's passage tools) and paste the complete Markdown
+   link into your Codex prompt to record the retained revision and exact range.
 3. Copy the matching quotation from the reader's exact-source disclosure into
-   the question. Keep the source text, question and commentary distinct, then
-   send the question from Codex. The link alone does not transfer the text or
-   grant access to MRW's private store.
-4. Save a useful reply in an ordinary note or notebook with its source reference
-   and AI attribution. To keep it as a reader annotation, choose **Add a note**
-   beside the passage and paste the response. Expand **Attribution**, choose
-   **ai proposal** under **Origin**, enter **Codex** under **Author**, then choose
-   **Save**. Wait for confirmed save feedback; edits typed during a save may
-   remain unsaved. Keep later reader corrections separately attributed.
+   your prompt, keeping source text, your question, and commentary distinct.
+   The link alone never transfers text or grants access to MRW's private store.
+4. Keep useful replies in an ordinary note or notebook with source reference
+   and AI attribution. To save a reply as a reader annotation, choose **Add a
+   note**, paste the text, expand **Attribution**, set **Origin** to **ai
+   proposal** and **Author** to **Codex**, and choose **Save** (wait for save
+   confirmation before typing further edits, and keep later reader corrections
+   separately attributed).
 
-For repeated work with selected sources, the optional
-[source-study tool](ACTIVE_STUDY_WORKFLOW.md#retain-companion-help) assembles a
-help request and retains pasted replies. For a proposed graph, use
-[Work through a proof](PROOF_STUDY_WORKFLOW.md). Both require copying and
-pasting the selected material. Neither requires MRW's API credentials.
+For repeated study on selected sources, use the
+[source-study clipboard handoff](ACTIVE_STUDY_WORKFLOW.md#retain-companion-help);
+for proposed proof graphs, use [Work through a proof](PROOF_STUDY_WORKFLOW.md).
+Both are manual clipboard workflows requiring no MRW API credentials. **Ask
+OpenAI API about this passage…** uses the separate API connector below, not the
+Codex sidebar or Copilot.
 
-Manual companion work creates no MRW API `ModelCall` record or proof-checking
-status. **Ask OpenAI API about this passage…** uses the separate API connector
-described below, not the Codex sidebar or Copilot.
+## Setup (OpenAI Responses API connector)
 
-## Setup
+Follow [installation path A](INSTALLATION.md#a-install-mrw-for-reading-and-research)
+with Python 3.11+ and MRW on your Linux or WSL2 workspace host (SagePod is
+optional computation and does not supply the AI connection).
 
-Use [installation path A](INSTALLATION.md#a-install-mrw-for-reading-and-research), with Python 3.11+
-and MRW on the WSL/Linux workspace host. SagePod is optional computation beside
-this workflow; it does not supply the AI connection.
+1. Expose `OPENAI_API_KEY` to the Linux extension host environment—never store
+   credentials in notes, repository files, or workspace settings. Exporting the
+   variable inside an already-open integrated terminal does not update a
+   running extension host.
+   - Under WSL2, configure `~/.vscode-server/server-env-setup` using valid
+     Bourne-shell syntax (preserving existing lines), save open documents and
+     reader forms, and restart the WSL VS Code server. See Microsoft's
+     [WSL environment setup instructions](https://code.visualstudio.com/docs/remote/wsl#_advanced-environment-setup-script).
+     MRW never edits this script or stores credentials.
+2. Optionally set `mrw.model` in User or Remote settings (or enter a model when
+   prompted).
 
-For an API request, the extension host must inherit `OPENAI_API_KEY`. Keep the
-credential outside notes, repository files and workspace settings. Setting it
-only in an already-open terminal does not update the running extension host.
-Set the intended model through `mrw.model` in User/Remote settings, or enter it
-when prompted. Preparation requires no API key or network call; Send requires
-working credentials and access to the selected model.
+Preparing a request preview requires neither an API key nor network access;
+sending requires valid credentials and access to the chosen model.
 
-For the normal WSL server, Microsoft's
-[environment setup instructions](https://code.visualstudio.com/docs/remote/wsl#_advanced-environment-setup-script)
-describe `~/.vscode-server/server-env-setup`, processed before server startup.
-Preserve the script's other settings and use valid Bourne-shell syntax. Save
-documents and reader forms before restarting the WSL VS Code server to load a
-changed environment. MRW does not edit this script or store the credential.
+## Ask, preview, and send
 
-## Ask, preview and send
+Beside each passage in the saved-source reader:
 
-Use **Add a note**, **Delete reader note…** or **Link Obsidian note…** beside
-the passage. **More…** holds **Ask OpenAI API about this passage…** and **Copy
-passage for Codex…**. **Add a note** keeps the passage’s draft. **Delete
-reader note…** selects a saved note if needed and asks for confirmation.
-A note linked through **Link Obsidian note…** stays in the vault and
-opens in Obsidian. MRW stores passage annotations with the saved source. **Change or remove
-link…** removes only an MRW association, not the note file. It retains the exact
-source revision and passage target; it does not freeze the external note's text.
+- **Add a note** keeps a passage draft; **Delete reader note…** deletes a saved
+  annotation after confirmation.
+- **Link Obsidian note…** links a vault note without freezing its text;
+  **Change or remove link…** removes only the MRW association, never the note
+  file.
+- **Link another note…** (on a saved annotation) links an existing note or
+  creates one through your configured notes application, keeping both works
+  independently editable with no AI call (see
+  [Continue a reader annotation](OBSIDIAN_WORKFLOW.md#continue-a-reader-annotation)).
+- **More…** contains **Ask OpenAI API about this passage…** and **Copy passage
+  for Codex…**.
 
-A saved annotation offers **Link another note…**. Select an existing note or
-create one through the configured notes application, then choose **Confirm
-selected saved note and link**. The source annotation and external note remain
-independently editable; copying is optional. Linking makes no AI request.
-See [continuation and recovery](OBSIDIAN_WORKFLOW.md#continue-a-reader-annotation).
+To send a bounded API request:
 
-1. Open the intended workspace and retained source with **MRW: Open Saved
-   Source…**, or follow a source/passage link.
-2. Beside the passage, choose **More… → Ask OpenAI API about this passage…**.
-   Expand a folded proof to reach its actions. **MRW: Ask OpenAI API About Reader
-   Passage…** in the Command Palette opens a passage picker for the current
-   saved source.
-3. Enter the question, for example “Explain the governing idea and identify the
-   assumptions used in this argument.” Select a model if prompted. Cancelling
-   leaves the source and annotations unchanged.
-4. Read the exact request preview. Initially it contains only the selected
-   quotation, its bibliographic label and exact reference. Reader annotations,
-   unsaved notes and supplied evidence are excluded. Command Palette actions
-   can edit the question or remove context; each change requires a new preview.
-5. With the current preview active, run **MRW: Send Exact Preview**. Send makes
-   one request and retains its completed or failed result when possible. Missing
-   credentials produce **not sent**. An uncertain result is not retried
-   automatically.
-6. Review the attributed response using the response index/passage commands.
-   Select the source-reader tab to return to its drafts. Retain or copy a useful
-   contribution explicitly, preserving AI attribution; MRW does not rewrite
-   annotations or Markdown automatically.
+1. Open your workspace and retained source via **MRW: Open Saved Source…** or a
+   source/passage link.
+2. Beside the passage (expand folded proofs first), choose **More… → Ask OpenAI
+   API about this passage…**, or run **MRW: Ask OpenAI API About Reader
+   Passage…** from the Command Palette to pick a passage.
+3. Enter your question (for example, *"Explain the governing idea and identify
+   the assumptions used in this argument."*) and choose a model if prompted.
+   Cancelling leaves sources and annotations unchanged.
+4. Inspect the frozen UTF-8 request preview. By default it includes only your
+   selected quotation, bibliographic label, and exact reference—excluding reader
+   annotations, unsaved notes, and supplied evidence. Use Command Palette
+   actions to edit the question or remove context; each edit produces a new
+   preview.
+5. With the current preview active, run **MRW: Send Exact Preview**. MRW sends
+   exactly one request and records its terminal result (`not sent` if
+   credentials are missing; uncertain outcomes are never retried automatically).
+6. Review the attributed response with the response index/passage commands, and
+   switch back to the source-reader tab to return to your drafts. Copy or
+   retain useful excerpts explicitly while preserving AI attribution—MRW never
+   rewrites annotations or Markdown automatically.
 
-Finish or discard an existing unsent request before starting another. Refusing a
-second request preserves the first preview. Unsent requests are memory-only and
-do not survive host restart; copy a question into a note if it should be kept.
-Save notes and reader annotation forms before reloading.
+Finish or discard an existing unsent request before starting another (a second
+request is rejected so your first preview is never overwritten). Unsent
+requests live in memory only and do not survive a host restart; copy important
+questions into a note and save open drafts before reloading.
 
 ## Exact targets and scope
 
-A valid retained quotation remains available even if its original file changes
-or disappears. MRW resolves the exact reference within the matching workspace
-and store. It does not substitute a similarly named file, search another
-workspace or normalize quotation bytes.
+MRW resolves retained quotations within their matching workspace and private
+store even after the original file changes or disappears, without substituting
+similarly named files, searching other workspaces, or normalizing quotation
+bytes.
 
-For a changed passage association, **More… → Ask OpenAI API about the earlier
-linked passage…** uses the range stored in the link and reports the change in
-the preview. Current passage buttons use the displayed reader
-revision. A stale reader fails explicitly; refresh it and select the intended
-passage again. Missing storage, wrong scope and oversized requests are reported
-without substituting or truncating the source.
-
-Source preservation and response attribution do not establish mathematical
-correctness, comprehension or a verified dependency. The clipboard proof-outline
-tool is separate from this API connector. Direct notebook-cell capture and a
-Copilot backend are not implemented here.
+- **Changed passage associations:** Choose **More… → Ask OpenAI API about the
+  earlier linked passage…** to target the range stored in an older link (the
+  preview reports the change). Current passage buttons use the displayed reader
+  revision; stale readers fail explicitly until refreshed.
+- **Strict bounds:** Missing storage, wrong scope, and oversized requests fail
+  explicitly without substituting or truncating source text.
+- **Epistemic boundary:** Source preservation and response attribution do not
+  establish mathematical correctness, comprehension, or verified dependencies.
+  Direct notebook-cell capture and Copilot backends are not implemented here.
 
 <a id="validation-and-remaining-observation"></a>
 
 ## Verification limit
 
-A complete native API exchange and return with an unsaved annotation have not
-been verified. Ordinary reading and the Codex clipboard workflow are independent
-of the API connector.
+A complete live native API round-trip with return to an unsaved annotation has
+not yet been verified in a live window. Ordinary reading and the Codex manual
+clipboard workflow operate independently of the API connector.

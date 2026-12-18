@@ -1,153 +1,166 @@
-# Work through a proof with the Codex companion
+# Work through a proof and generate mathematical atlases
 
-Use this optional tool to request a proposed proof outline from selected
-passages and keep it beside a saved question. Ordinary reading and questions
-written in notes require none of these steps. For explanatory prose without a
-proof graph, see [AI assistance](READER_AI_WORKFLOW.md) or
+Use these optional tools to request a proposed proof outline from selected
+passages, or to generate an interactive **Mathematical Atlas** directly from a
+Markdown, LaTeX, or Lean passage. Ordinary reading and questions written in
+notes require none of these steps.
+
+For explanatory prose without a proof graph, see
+[AI assistance](READER_AI_WORKFLOW.md) or
 [source-study help](ACTIVE_STUDY_WORKFLOW.md#retain-companion-help).
 
-Run **MRW: Work through a proof…** from the Command Palette, or choose **Work
-through a proof…** in the retained reader. Select the proof and any prerequisite
-passages, enter the question, and save the work. Only selected passages are
-included. **MRW: Continue proof work** reopens the saved question, passages and
-any imported outline.
+## Work through a proof with Codex
 
-In the proof-study view:
+1. Run **MRW: Work through a proof…** from the Command Palette, or choose
+   **Work through a proof…** in the retained reader.
+2. Select the proof and any prerequisite passages, enter your question, and save
+   the work. MRW includes only the passages you explicitly select.
+3. In the proof-study view, choose **Copy handoff for Codex**. MRW copies your
+   question, the selected text, source references and revisions, attribution,
+   and the required outline format. Paste the handoff into Codex.
+4. Copy the proposed JSON object (or its complete JSON code block) returned by
+   Codex, then choose **Import outline from clipboard**. MRW validates the JSON,
+   saves a new outline beside the study, and opens the graph viewer directly.
+5. Select any claim and choose **Edit summary** to correct its claim or
+   explanation. Identify the author and choose **Reader correction** or **AI
+   proposal**, then choose **Save summary** to update the ordinary outline file
+   (VS Code owns Undo).
+6. Return to the study tab to update your unfinished question with **Save
+   question**.
 
-1. **Copy handoff for Codex** copies the question, selected text, source
-   references and revisions, attribution, and the required outline format.
-   Paste the handoff into Codex.
-2. Copy the proposed JSON object or its complete JSON code block. **Import
-   outline from clipboard** checks it and saves a new outline beside the study.
-   The graph viewer opens directly.
-3. Select a claim and choose **Edit summary** to correct its claim and
-   explanation. Identify the author and choose Reader correction or AI proposal.
-   **Save summary** edits and saves the ordinary outline file; VS Code owns undo.
-4. Return to the study tab to update the unfinished question with **Save
-   question**. **MRW: Continue proof work** returns to the remembered study.
-   An active `.mrw-study.json` file takes precedence; its editor title also has
-   a study icon.
+Run **MRW: Continue proof work** to reopen your remembered study, its passages,
+and any imported outline. An active `.mrw-study.json` editor takes precedence;
+its editor title bar also provides a study icon.
 
-The `.mrw-study.json` file holds the question, exact selected quotations,
-references and outline filename. The `.mrw-proof.json` file holds the proposed
-graph. Exact UTF-8 quotation files are saved in `study-sources` beside them.
-Imports create new files and refuse overwrites.
+### Files and verification boundaries
 
-The handoff excludes unselected reader notes and supplied evidence. Copying and
-importing are explicit; MRW sends no API request, runs no compiler and retrieves
-no new source in these steps. A graph vertex can open its corresponding Stacks
-Project page through an explicit link.
+| File or folder | Contents |
+| --- | --- |
+| `.mrw-study.json` | Question, exact selected quotations, references, and outline filename |
+| `.mrw-proof.json` | Proposed proof-outline graph (new imports refuse to overwrite existing files) |
+| `study-sources/` | Exact UTF-8 quotation snapshots saved beside the study and outline |
 
-Import checks the graph format, acyclicity, source references, scope and joint
-premises. It also checks quotations against the retained source before creating
-the graph. It does not establish mathematical correctness or the sufficiency of
-the premises. Proposed explanations keep AI attribution; reader corrections are
-separate attributed edits.
-
-Copying the study file carries its quotation text, but private MRW destinations
-still require the matching saved-source store. A study using local sources needs
-an HTTPS bibliographic reference in the retained source description to fit the
-current graph format.
+- **Explicit transfer only:** The handoff excludes unselected reader notes and
+  supplied evidence. Copying and importing send no API request, run no compiler,
+  and retrieve no new source. Graph vertices can open their corresponding Stacks
+  Project page only through an explicit link.
+- **Structural check, not proof checking:** Import checks graph format,
+  acyclicity, source references, scope, joint premises, and quotations against
+  the retained source. It does not establish mathematical correctness or premise
+  sufficiency. Proposed explanations keep AI attribution; reader corrections
+  remain separate attributed edits.
+- **Portability:** Copying a study file carries its quotation text, but private
+  MRW destinations still require the matching saved-source store. A study using
+  local sources needs an HTTPS bibliographic reference in the retained source
+  description to fit the current graph format.
 
 <a id="steps-removed-and-remaining-friction"></a>
 
 ## Start an atlas from a passage
 
-Select a theorem and proof or a prose section in Markdown or LaTeX. Run
+Select a theorem and proof (or a prose section) in Markdown or LaTeX, then run
 **MRW: Generate Mathematical Atlas…** from the editor context menu or Command
-Palette. A saved Stacks reader offers **Generate atlas…** for the
-selected passage. Its handoff keeps the qualified source and passage links.
-Lean files can be outlined as source text.
+Palette. In a saved Stacks reader, choose **Generate atlas…** for the selected
+passage to keep its qualified source and passage links. You can also outline
+local Lean files as source text.
 
-MRW captures the editor revision, including unsaved text. Choose a view in the
-atlas.
+MRW captures the current editor revision, including unsaved text.
 
-- **Proof map** opens first. Select a component to inspect its statement and
-  explicit references. If a reference links two components, follow it to the
-  cited result.
-- **Blueprint** shows individual statements, proofs and definitions where the
-  source identifies them. A citation connects the passage containing it to
-  its target. A proof link connects a statement with the proof supplied in the
-  source. Elaborated Lean dependencies and proof checks require separate
-  evidence.
-- **Reading list** shows the components by passage. Group related passages or
-  open a component to edit its title, question, hypotheses, conclusion and next
-  use.
+### Choose an atlas view
 
-LaTeX atlases open with numbered results and labelled equations. Use **Show
-prose** to include the surrounding passages. The reading list groups results
-by section. MRW uses printed numbers from a current adjacent `.aux` when
-available, or computes them from local theorem and equation counters it can
-resolve. Follow a numbered equation reference to its retained passage.
-Citing excerpts appear once per passage, with controls for each occurrence.
+| View | What it shows |
+| --- | --- |
+| **Proof map** | Opens first. Displays components, statements, and explicit references. Follow any inter-component reference to the cited result. |
+| **Blueprint** | Shows individual statements, proofs, and definitions where the source identifies them, with citation links and proof links. Elaborated Lean dependencies and formal checks require separate evidence. |
+| **Reading list** | Lists components in passage order (grouped by section in LaTeX). Group related passages or open a component to edit its title, question, hypotheses, conclusion, and next use. |
 
-The diagrams wrap and split into pages when the pane is narrow. Drag to pan,
-use **Ctrl+wheel** or **+** and **−** to zoom, and select **Fit** to reset the
-view. Select a node to read its typeset passage. **Open exact source** opens the
-captured text.
+LaTeX atlases open with numbered results and labeled equations; choose **Show
+prose** to include surrounding passages. MRW reads printed numbers from a
+current adjacent `.aux` file when available, or computes them from resolvable
+local theorem and equation counters. Follow a numbered equation reference to
+jump to its retained passage. Citing excerpts appear once per passage, with
+controls for each occurrence.
 
-Open a component to choose which cited statements to include in the outline.
-Include a cited proof when you want to use it. A missing or ambiguous
-reference stays beside its occurrence. **Contents** remains available for
-ordinary Markdown heading navigation. In the Stacks proof of 08ZH, follow
-the citation to 08ZE and open the statement to check why the diagonal is
-closed. The Hausdorff hypothesis is on the common target $Z$.
+### Navigate, pan, and zoom
 
-For a relative Markdown link to another file in the selected notes folder,
-choose **Open linked note** beside the citing occurrence. You can also open
-the occurrence and run **Follow Document Link** in the captured text. A
-heading link opens at that heading in the Markdown editor. Save any edits to
-the target, select the statement, and right-click **Retain Selection for Atlas
-Citation**. MRW returns to the same citing occurrence in the captured proof.
+Diagrams wrap and split into pages in narrow panes.
 
-Use **Return to Atlas**, then **Save atlas revision** to keep the link. On
-reopening the atlas in the same workspace and private store, **Open retained
-passage** opens the selected wording at its earlier revision. **Return to
-Document** selects the same citing occurrence, even if identical links appear
-elsewhere in the proof. Regenerating from an unchanged (or relocated unchanged)
-passage carries only demonstrably identical scoped citation pins and reader
-corrections, leaving changed or ambiguous occurrences unresolved and preserving
-the predecessor atlas untouched. Retained citations are never copied
-automatically into a handoff, admission or inference. Write why the statement
-applies in your working note. Use **Insert Source or Passage Link…** to cite
-the retained passage there. Missing files or headings are reported when you
-follow the link.
+- **Pan:** Drag the canvas.
+- **Zoom:** Use **Ctrl+wheel**, **+**, or **−**; choose **Fit** to reset the
+  view.
+- **Inspect:** Select a node to read its typeset passage, or choose **Open exact
+  source** to inspect the captured text in VS Code.
 
-Use **Copy handoff for Codex** to copy only the selected inputs. **Import
-companion outline** opens a review. Inspect which premises are used together
-and correct the reason or premises before accepting. An inference needs a cited
-reason. Keep an unresolved reason visible in the explanation. To supply the
-inferences yourself, choose **Write an outline** and cite the relevant passage.
-The review and graph check structure. Mathematical judgment remains with the
-reader.
+Open a component to choose which cited statements (and optional cited proofs) to
+include in the outline. Missing or ambiguous references stay visible beside
+their occurrence. **Contents** remains available for ordinary Markdown heading
+navigation. For example, in the Stacks proof of `08ZH`, follow the citation to
+`08ZE` and open its statement to verify that the Hausdorff hypothesis applies to
+the common target $Z$.
 
-Open an exact statement, proof, or citation occurrence to read the captured
-text in VS Code. Use **MRW: Return to Atlas** to recover the component or
-selected node. **Save atlas revision** keeps the captured text and descriptions.
-Accepted graphs and their exact text snapshots are saved beside it. A corrected
-companion proposal retains a link to the original.
-Open a saved `.mrw-atlas.json` file in VS Code to recover its views and
-captured passages, even after the original source changes. If the file opens
-as JSON, use the **Open Mathematical Atlas…** graph button in the editor
-toolbar, or choose **Reopen Editor With… → Mathematical Atlas** from the tab
-menu. Choose **Text Editor** there to inspect the JSON.
-**MRW: Open Mathematical Atlas…** also offers a file picker.
+### Follow linked notes and retain atlas citations
 
-Outside the workspace, the atlas and its captured passages open in a
-read-only preview. In the workspace, **Regenerate from source** keeps the
-earlier atlas and carries descriptions only when their evidence still matches.
-Reselect an edited portion before regenerating a partial atlas.
+1. For a relative Markdown link to another file in the selected notes folder,
+   choose **Open linked note** beside the citing occurrence (or open the
+   occurrence and run **Follow Document Link** in the captured text). Heading
+   links open directly at the target heading.
+2. Save any edits to the target note, select the cited statement, and
+   right-click **Retain Selection for Atlas Citation**. MRW returns to the exact
+   citing occurrence in the captured proof.
+3. Run **Return to Atlas**, then choose **Save atlas revision** to keep the
+   link.
 
-The extractor recognizes supported Markdown headings, local links and named
-blocks, and LaTeX labels, statements, proof environments and literal references.
-It does not run TeX, follow external bibliography files, extract PDF text, or
-elaborate Lean. Open a separate bounded proof graph for a component. The atlas
-does not project inference across component boundaries. Reopening and reading
-saved passages use local data.
+When you reopen the atlas in the same workspace and private store, **Open
+retained passage** opens the selected wording at its earlier revision, and
+**Return to Document** selects the exact citing occurrence (even when identical
+links appear elsewhere in the proof).
+
+Regenerating from an unchanged or relocated unchanged passage carries over only
+demonstrably identical scoped citation pins and reader corrections; changed or
+ambiguous occurrences remain unresolved, and the predecessor atlas remains
+intact. Retained citations are never copied automatically into a handoff,
+admission, or inference. Record why a cited statement applies in your working
+note, and use **Insert Source or Passage Link…** to cite the retained passage
+there. MRW reports missing files or headings when you follow a link.
+
+### Request a companion outline or write your own
+
+- **Copy handoff for Codex:** Copies only the inputs you selected.
+- **Import companion outline:** Opens a review so you can inspect joint premises
+  and correct reasons or premises before accepting. Every inference requires a
+  cited reason; keep unresolved reasons visible in the explanation.
+- **Write an outline:** Lets you enter inferences directly and cite relevant
+  passages.
+
+The review and graph check structure only; mathematical judgment remains yours.
+
+### Save, reopen, and regenerate an atlas
+
+- Use **MRW: Return to Atlas** after inspecting an exact statement, proof, or
+  citation occurrence to return to the component or selected node.
+- Choose **Save atlas revision** to store the captured text, descriptions,
+  accepted graphs, and exact text snapshots beside the atlas. Corrected
+  companion proposals retain a link to the original.
+- Open a saved `.mrw-atlas.json` file in VS Code to restore its views and
+  captured passages offline, even after the original source changes. If it opens
+  as raw JSON, click the **Open Mathematical Atlas…** graph icon in the editor
+  toolbar, or choose **Reopen Editor With… → Mathematical Atlas** from the tab
+  menu (choose **Text Editor** to inspect the raw JSON). **MRW: Open
+  Mathematical Atlas…** also offers a file picker.
+- Outside the workspace, saved atlases and captured passages open in read-only
+  preview mode. Inside the workspace, **Regenerate from source** preserves the
+  earlier atlas and carries descriptions only where evidence still matches
+  (reselect an edited portion before regenerating a partial atlas).
 
 ## Limits
 
-Passage selection and transfer to and from Codex are manual. The returned
-outline must match the requested format; rejected replies need correction.
-The proof outline and study occupy separate tabs. Mathematical checking is a
-separate task.
+- Passage selection and Codex clipboard transfers are manual. Returned outlines
+  must match the requested JSON format; rejected replies require correction.
+- The proof outline and proof-study view occupy separate tabs.
+- The atlas extractor recognizes supported Markdown headings, local links, and
+  named blocks, as well as LaTeX labels, statements, proof environments, and
+  literal references. It does not run TeX, follow external bibliography files,
+  extract PDF text, or elaborate Lean.
+- Open a separate bounded proof graph for each component; the atlas does not
+  project inferences across component boundaries.
+- Structure validation does not perform mathematical proof checking.

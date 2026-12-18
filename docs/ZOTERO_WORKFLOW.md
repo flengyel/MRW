@@ -1,215 +1,205 @@
 # Zotero references and attachments
 
-Zotero remains the maintaining system for the library. Follow
-[the integration contract](INTEGRATION_BOUNDARIES.md): supported lookup and
-retained copies do not authorize direct database or attachment-store writes.
-Reference synchronization is a design responsibility; the current local API
-workflow and its limits are specified below.
-
-MRW reads selected references and retains them for use in ordinary notes.
+Use Zotero to search references, retain bibliographic metadata and attachments,
+insert citations into ordinary Markdown notes, and preview Pandoc/CSL citations.
 No study or question form is required.
+
+Zotero remains the maintaining system for your library. Following
+[the integration contract](INTEGRATION_BOUNDARIES.md), MRW uses Zotero's
+documented read-only local API and never writes to Zotero's SQLite database or
+attachment store.
 
 ## Connect and find a reference
 
 1. Start Zotero. In **Settings → Advanced**, enable **Allow other applications
    on this computer to communicate with Zotero**. Set this once in the Zotero
-   application that holds your library (on Windows for the Windows/WSL setup).
+   application that holds your library (on Windows when using Windows + WSL2).
    Keep Zotero running for searches and new attachment reads; retained material
-   can reopen offline.
-2. Run **MRW: Connect Zotero…**. For Windows Zotero with Debian WSL, choose
-   **Windows Zotero from WSL**, then **My Library** or a listed group library.
-   Zotero on a Linux extension host uses **Zotero on this Linux host**.
-3. Run **MRW: Find Zotero Reference…** and enter a title, author or phrase.
-   Select a reference. Results are paged in groups of 50; the picker identifies
-   each reference by title, creators, date and item key.
+   reopens offline.
+2. Run **MRW: Connect Zotero…**:
+   - For Windows Zotero from Debian WSL2, choose **Windows Zotero from WSL**,
+     then select **My Library** or a listed group library.
+   - For Zotero on the Linux extension host, choose **Zotero on this Linux
+     host**.
+3. Run **MRW: Find Zotero Reference…**, enter a title, author, or phrase, and
+   select a reference. Results page in groups of 50, displaying title, creators,
+   date, and item key.
 
-This first increment uses Zotero's documented read-only local API. It does not
-require a cloud-synced library or an API key. MRW checks API version 3 and records
-the available server identity, schema version and client version. A disabled
-API reports the setting above; it does not fall back to reading SQLite.
+This workflow requires neither a cloud-synced library nor a Web API key. MRW
+verifies API version 3 and records the server identity, schema version, and
+client version. If connecting reports **Local API is not enabled** (HTTP 403),
+enable the setting inside Zotero (not VS Code) and rerun **MRW: Connect
+Zotero…**. MRW never falls back to reading SQLite directly.
 
-If connecting reports **Local API is not enabled** (HTTP 403), enable that
-setting in Zotero, then rerun **MRW: Connect Zotero…**. The setting is in Zotero,
-not VS Code.
+### WSL and Remote SSH transport boundaries
 
-In WSL, requests run through a bounded Windows PowerShell process to Windows
-loopback. No port is forwarded, no service is installed, and no script text is
-constructed from search terms. Ordinary activation makes no Zotero request and
-starts no process. The Windows connection requires WSL interop and the standard
-Windows PowerShell installation. Remote SSH does not use a different machine's
-loopback; choose the local connection only when Zotero runs on that host.
+Under WSL2, requests run through a bounded Windows PowerShell process targeting
+Windows loopback. MRW forwards no port, installs no service, and never builds
+script text from search terms. Extension activation makes no Zotero request and
+starts no process. Windows loopback access requires WSL interop and standard
+Windows PowerShell. On Remote - SSH hosts, choose the local connection only
+when Zotero runs on that remote Linux host.
 
 ## Read an attachment and return
 
-Select **Open attachment…** from the reference's actions and choose the file.
-MRW retains its exact bytes and SHA-256 before opening that copy through its
-existing document reader. Zotero's original stays in place. Supported files are
-PDF, Markdown, plain text, TeX, Lean and BibTeX, up to 128 MiB. HTML snapshots
-and other formats remain available through **Open in Zotero**.
+Choose **Open attachment…** on a reference and select the file. MRW retains its
+exact bytes and SHA-256 digest before opening the copy in its existing document
+reader; Zotero's original file stays untouched.
 
-PDFs use an installed VS Code PDF reader, or the explicit system-reader fallback.
-MRW does not supply PDF page restoration or extraction. **MRW: Return to
-Document** restores the originating note location when captured from the editor;
-the note's unsaved text remains intact. Preview-only invocation uses the existing
-Contents location, which may be a heading rather than the clicked citation.
-
-An unavailable file or unsupported Windows path is reported; MRW never chooses
-a different attachment. Windows drive-letter file URLs are mapped to `/mnt/…`;
-UNC paths and custom mount layouts are not inferred. The API and the actual
-file must both be accessible. Metadata availability alone does not establish
-attachment availability.
+- **Supported formats (up to 128 MiB):** PDF, Markdown, plain text, TeX, Lean,
+  and BibTeX. Open HTML snapshots and other formats with **Open in Zotero**.
+- **PDF reading and Return:** PDFs open in an installed VS Code PDF viewer or
+  the explicit system-reader fallback (MRW does not restore PDF pages or extract
+  PDF text). **MRW: Return to Document** restores the originating editor
+  location without losing unsaved text; preview-only invocation returns to the
+  Contents heading rather than the clicked citation.
+- **Path checks:** MRW reports unavailable files or unsupported Windows paths
+  and never guesses a replacement attachment. Windows drive-letter file URLs map
+  to `/mnt/…`; UNC paths and custom mount layouts are not inferred. Both the API
+  and the underlying file must be accessible.
 
 ## Cite in a note
 
-Focus a Markdown note and choose **Insert citation in note**. Zotero supplies
-the formatted citation using its `chicago-note-bibliography` style. MRW converts
-that output to inert text and inserts a Markdown link to the retained reference,
-alongside a link to the current Zotero item. This is one Undo operation. It does
-not replace selected text or save the note. If the editor or selection changes
-during preparation, insertion stops.
+Focus a Markdown note and choose **Insert citation in note**. Zotero formats the
+citation using `chicago-note-bibliography`; MRW converts the result to inert
+text and inserts a Markdown link to the retained reference alongside a link to
+the current Zotero item. Insertion is a single Undo step, never replaces
+selected text or saves the file, and cancels if the editor or selection changes
+during preparation.
 
-**Copy citation** and **Copy reference link** work when no editable note is
-focused, including while reading a retained source. Paste the link into an
-ordinary note or a reader note with its normal editor. This links the reference
-without modifying the source record or creating a registration form.
+When no editable note is focused (for example, while reading a retained source),
+use **Copy citation** or **Copy reference link** and paste into any note. This
+links the reference without altering the source record or opening a registration
+form.
 
-The citation points to immutable bibliographic metadata, not an MRW exact-passage
-citation. A DOI, item key or bibliographic citation is not a content revision or
-a mathematical warrant. The separate **Zotero** link opens the library's current
-item and may show later metadata.
+A retained citation points to immutable bibliographic metadata, not an MRW
+exact-passage citation. A DOI, item key, or bibliographic citation is neither a
+content revision nor a mathematical warrant. The separate **Zotero** link opens
+the live library item and may reflect later edits.
 
 ## Citation rendering in existing notes
 
-Native Markdown preview formats bracketed Pandoc citations such as `[@key]`,
-`[see @key, p. 4]` and `[@first; @second]` through Pandoc/CSL. It generates a
-bibliography in the view. Note text, YAML, positions, dirty buffers and Return
-remain unchanged; no bibliography is appended to the file.
+VS Code's native Markdown preview formats bracketed Pandoc citations such as
+`[@key]`, `[see @key, p. 4]`, and `[@first; @second]` through Pandoc/CSL and
+generates an in-view bibliography. Your note text, YAML front matter, cursor
+positions, dirty buffers, and Return pins remain unchanged; MRW never appends a
+bibliography to the file.
 
-Install a trusted Pandoc executable on the workspace host. An empty **MRW:
-Citation Executable** uses `pandoc` on PATH. If that command is missing under
-WSL, MRW tries `pandoc.exe` on the host PATH; a Windows installation can therefore
-be reused. An explicit executable path remains available in trusted settings.
-Executable paths in notes or Obsidian configuration are never run.
+### Configure Pandoc and citation source
 
-**MRW: Citation Source** selects `auto` (the default), `bibliography` or `zotero`:
+Install a trusted Pandoc executable on the workspace host. When **MRW: Citation
+Executable** is empty, MRW runs `pandoc` on `PATH` (and tries `pandoc.exe` on
+`PATH` under WSL2 to reuse a Windows installation). You can also configure an
+explicit executable path in trusted settings. MRW never executes paths declared
+inside notes or Obsidian configuration.
 
-- A note's `bibliography` or inline `references`, or an explicit **Citation
-  Bibliography** setting, takes precedence in every mode. It can select a fixed
-  local export. Resources resolve beside the note within its selected
-  notes/workspace root. CSL-JSON and BibTeX/BibLaTeX are processor inputs.
-- In `auto`, MRW can read Pandoc Reference List settings from a selected
-  Obsidian vault. If those settings select live Zotero lookup, MRW uses the specified Better
-  BibTeX library IDs. A connected personal Zotero library can also select this
-  route. Otherwise MRW uses the companion's scoped local bibliography.
-- `zotero` explicitly selects live lookup. **Citation Zotero Libraries** can
-  select up to eight Better BibTeX library IDs; these are not Zotero Web API
-  group IDs. An empty setting reuses the companion selection, or Better
-  BibTeX's My Library default when no companion selection applies. An empty
-  companion library selection is reported rather than broadened silently.
+Set **MRW: Citation Source** to choose how MRW resolves citation metadata:
 
-Live formatting requires Zotero running with **Better BibTeX** enabled. MRW asks
-its documented read-only `item.pandoc_filter` method for only the keys in the
-note, within the selected libraries. It neither searches by title nor exports
-the whole library. Under WSL the Windows transport uses fixed Windows loopback;
-it does not forward the Zotero port. The lookup records when metadata was read.
-The snapshot notice includes the read time, selected library names and Better
-BibTeX IDs, and whether lookup used Windows or local Zotero. Library names come
-from the read-only `user.groups(false)` metadata method; it requests no
-collections or item text. Only selected libraries appear. Name lookup has a
-shorter timeout; if unavailable, resolved citations still display with their
-selected IDs. The default personal-library scope remains labelled My Library.
+| Mode | Resolution order and behavior |
+| --- | --- |
+| `auto` (default) | 1) Note `bibliography` / inline `references` or explicit **Citation Bibliography** setting. 2) Pandoc Reference List settings from a selected Obsidian vault (live Better BibTeX library IDs or scoped local bibliography), or a connected personal Zotero library. Falls back to a configured local export with an explicit stale/offline notice if live lookup is unavailable. |
+| `bibliography` | Uses only scoped local CSL-JSON or BibTeX/BibLaTeX exports (or inline `references`) within the selected notes/workspace root. |
+| `zotero` | Requires live Better BibTeX lookup and reports an error if unavailable. **Citation Zotero Libraries** accepts up to 8 Better BibTeX library IDs (not Web API group IDs); empty reuses companion settings or defaults to My Library. An empty companion library selection is reported rather than broadened silently. |
 
-The supported live API does not expose a library database filename or path.
-When a bibliography export is actually read, the notice lists its filename,
-relative to the selected notes/workspace folder, including on an offline
-fallback. An export configured but unused by live lookup is not labelled as its
-source. Inline references identify the note containing them.
+### Live Better BibTeX lookup vs. local exports
 
-A citekey or library ID is not an immutable revision: this preview is a current
-metadata snapshot, separate from MRW's retained reference records.
+Live formatting requires Zotero running with **Better BibTeX** enabled. MRW
+queries the documented read-only `item.pandoc_filter` method only for keys
+present in the note within the selected libraries—never searching by title or
+exporting the whole library. Under WSL2, requests use fixed Windows loopback
+without port forwarding.
 
-If live lookup is unavailable in `auto`, a configured local export may be used
-with an explicit unavailable/stale-snapshot notice. `zotero` reports the failure.
-A successful live reply reporting a missing key never substitutes an older
-export. Missing and duplicate keys remain visible and labelled unresolved or
-ambiguous. Open Zotero, correct the selected library or export, then choose
-**MRW: Refresh Citation Preview**. Returning focus to MRW also refreshes open
-notes. Lookup and formatting are asynchronous; the raw citation can appear
-briefly before the result arrives.
+- **Source notices:** The preview notice records when metadata was read, the
+  selected library names (via read-only `user.groups(false)`, falling back to
+  selected IDs on timeout), Better BibTeX IDs, and whether lookup used Windows
+  or local Zotero. For local exports actually read, the notice displays the
+  filename relative to the selected notes/workspace folder; unused exports are
+  not named. Inline references identify their containing note. The live API does
+  not expose Zotero's library database filename or path.
+- **Missing or ambiguous keys:** A successful live reply reporting a missing key
+  never substitutes an older export. Missing and duplicate keys remain visible
+  and labeled as unresolved or ambiguous. Open Zotero, fix the library or
+  export, and run **MRW: Refresh Citation Preview** (returning window focus also
+  refreshes open notes).
+- **Styles and scope:** Set **Citation Style** or the note's `csl` front matter
+  to a local independent CSL file inside the notes/workspace root (empty uses
+  Pandoc's default). MRW does not download remote or dependent styles, run
+  document filters, rewrite citekeys, or write to Zotero. Standalone narrative
+  `@key` syntax is unsupported. Markdown links, escaped text, inline code, and
+  fenced code blocks keep their normal behavior.
 
-**Citation Style**, or the note's `csl` metadata, can select a local independent
-CSL style inside the same scope. Empty style uses Pandoc's default. MRW does not
-download remote or dependent styles, execute document filters, rewrite citekeys,
-or write to Zotero. Standalone narrative `@key` remains unsupported. Markdown
-links, escaped examples, inline code and fenced examples keep their behavior.
+A citekey or library ID is not an immutable revision: citation previews show a
+current metadata snapshot separate from MRW's retained reference records. Reader
+annotations inside the saved source reader use the same citation processor while
+keeping annotation text, attribution, and safe links exact.
 
-Processing is serialized and bounded to 4 MiB notes/resources/output, 128 citation
-groups and 128 distinct keys. Pandoc subprocesses time out after 15 seconds;
-the Windows lookup has a 12-second outer timeout. Results for an older buffer
-version, closed document or disposed extension are discarded. Citation-file and
-configuration notifications refresh derived rendering. External selected notes
-folders are watched separately from the workspace.
+### Bounds and refresh behavior
 
-Reader annotations use the same selected source and processor in the saved
-source reader. Their text and attribution remain exact. Safe Markdown links
-remain links; no note association is created automatically.
+- **Limits:** Processing is serialized and bounded to 4 MiB notes, resources,
+  and output, 128 citation groups, and 128 distinct keys.
+- **Timeouts:** Pandoc subprocesses time out after 15 seconds; Windows loopback
+  lookups have a 12-second outer timeout.
+- **Stale results:** Lookup and formatting run asynchronously (raw citations may
+  appear briefly before rendering completes). Results for older buffer versions,
+  closed documents, or a disposed extension are discarded. File and setting
+  changes automatically refresh derived previews, including in external selected
+  notes folders.
 
-The adapter reuses Pandoc parsing and CSL formatting in VS Code's existing
-preview. API contracts: [Better BibTeX JSON-RPC](https://retorque.re/zotero-better-bibtex/exporting/json-rpc/),
+API contracts:
+[Better BibTeX JSON-RPC](https://retorque.re/zotero-better-bibtex/exporting/json-rpc/),
 [Pandoc citations](https://pandoc.org/MANUAL.html#citations), and
 [VS Code Markdown extensions](https://code.visualstudio.com/api/extension-guides/markdown-extension).
 
 ## Resume and inspect
 
-**MRW: Resume Zotero Reference…** lists retained references, with the last one
-first. Select one to reopen its metadata or retained attachment offline. It also
-discovers completed records if saving the last-selection pointer was interrupted.
-Clicking its MRW citation link reopens that exact record. Links name the workspace;
-open that workspace before following a link belonging to it.
-
-**Inspect retained reference** shows the complete record as text: library scope,
-item and attachment keys, local metadata versions, API instance, acquisition time,
-origin and attachment hash. **Return to originating note** restores the recorded
-note location if its text still matches. Edited notes are never replaced with a
-saved copy to make Return succeed.
-
-**Read current metadata** explicitly creates a new reference. Earlier citations
-remain pinned. If metadata changes before an attachment is retained, MRW stops
-and asks you to select current metadata. Changed attachment bytes produce a new
-hash; a retained copy still reopens the earlier bytes. Open the current item in
-Zotero to inspect changes to the original.
+- **MRW: Resume Zotero Reference…** lists retained references (most recent
+  first) so you can reopen metadata or retained attachments offline, and
+  recovers completed records even if updating the last-selection pointer was
+  interrupted. Clicking an MRW citation link reopens that exact record (open the
+  workspace named in the link first).
+- **Inspect retained reference** displays the full record as text: library
+  scope, item and attachment keys, local metadata versions, API instance,
+  acquisition time, origin, and attachment hash.
+- **Return to originating note** restores the recorded note location when its
+  text still matches. MRW never overwrites an edited note with a saved copy to
+  make Return succeed.
+- **Read current metadata** creates a new retained reference while keeping
+  earlier citations pinned. If metadata changes before an attachment is
+  retained, MRW stops and asks you to select current metadata. Changed
+  attachment bytes receive a new digest while earlier copies keep reopening
+  their original bytes.
 
 ## Storage and limits
 
-The workspace's host-local MRW storage contains `zotero-v1/references/` and
-`zotero-v1/attachments/`. Records are immutable, digest-named JSON; attachments
-are digest-named files. Completed bytes are synchronized and verified before
-acknowledgment. Partial staging files are not read as records. The original
-Zotero files are never written, moved or deleted. Study archive/deletion does not
-own or remove these references or attachments.
+Host-local workspace storage holds immutable, digest-named JSON records in
+`zotero-v1/references/` and digest-named attachments in
+`zotero-v1/attachments/`. Bytes are synchronized and verified before
+acknowledgment; partial staging files are ignored. Original Zotero files are
+never modified, moved, or deleted, and study archive/deletion never removes
+Zotero records or attachments.
 
-Local version counters belong to the recorded Zotero instance and are not Web
-API versions. Older local APIs without a server ID are labelled with a missing
-identity, not assigned an invented one. Their metadata bytes are still retained;
-automatic cross-instance matching is unavailable.
-
-The retained-reference workflow has no Web API transport, library writes,
-two-way synchronization, shared reference store or general PROV exporter.
-Citation-preview refresh and local CSL selection are separate from retaining
-references. Resume displays at most 500 retained references; exact
-links remain usable beyond that list. Library selection lists at most 100 groups.
-Read operations and records are bounded; narrowing a search is required if a
-response exceeds 4 MiB. Attachment tabs currently display digest filenames.
+- **Local versions and server identity:** Version counters belong to the
+  recorded local Zotero instance, not Web API versions. Older local APIs without
+  a server ID are labeled with a missing identity rather than an invented one;
+  metadata bytes are still retained, but cross-instance matching is unavailable.
+- **Unsupported capabilities:** No Web API transport, library writes, two-way
+  synchronization, shared reference store, or general PROV exporter. Citation
+  preview refresh and local CSL selection are separate from reference retention.
+- **Display and size caps:** Resume lists up to 500 retained references (exact
+  links still open older records), library selection lists up to 100 groups, and
+  API responses exceeding 4 MiB require a narrower search. Attachment tabs
+  currently display digest filenames.
 
 ## Provenance mapping
 
-Under the [common model](PROVENANCE_DESIGN.md), retained metadata and attachment
-bytes are entities. Acquisition is the read activity, associated with MRW and
-the recorded Zotero API instance. `acquiredAt` records observation time;
-`derivedFrom` links an attachment-bearing reference to its bibliographic snapshot.
-The note location records where the reader invoked the interaction. These fields
-record origin and derivation of copies; they do not assert mathematical truth,
-comprehension or proof. This mapping adds no general PROV storage/export service.
+Under the [common provenance model](PROVENANCE_DESIGN.md), retained metadata and
+attachment bytes are entities, acquisition is the read activity associated with
+MRW and the recorded Zotero API instance, `acquiredAt` records observation time,
+`derivedFrom` links an attachment-bearing reference to its bibliographic
+snapshot, and the note location records where the interaction occurred. These
+fields record origin and derivation of copies; they do not assert mathematical
+truth, comprehension, or proof, and add no general PROV storage/export service.
 
-API references: [Zotero local API](https://www.zotero.org/support/dev/web_api/v3/local_api)
-and [API v3 read requests](https://www.zotero.org/support/dev/web_api/v3/basics).
+API references:
+[Zotero local API](https://www.zotero.org/support/dev/web_api/v3/local_api) and
+[API v3 read requests](https://www.zotero.org/support/dev/web_api/v3/basics).
