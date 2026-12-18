@@ -234,6 +234,8 @@ button#btn-logical-core[aria-pressed="true"] {
   position: relative;
 }
 .stage-subbar {
+  position: relative;
+  z-index: 10;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -243,7 +245,7 @@ button#btn-logical-core[aria-pressed="true"] {
   font-size: 11px;
   color: var(--muted);
   border-bottom: 1px dashed var(--border);
-  background: rgba(127, 127, 127, 0.05);
+  background: var(--panel);
 }
 #gentzen-scroll {
   flex: 1 1 auto;
@@ -361,9 +363,14 @@ button#btn-logical-core[aria-pressed="true"] {
   margin-left: 4px;
   border-radius: 3px;
 }
+#gentzen-scroll.gentzen-scale-55 .gentzen-conclusion { font-size: 8.5px; padding: 3px 6px; }
+#gentzen-scroll.gentzen-scale-55 .gentzen-premises { gap: 8px; }
+#gentzen-scroll.gentzen-scale-55 .gentzen-rule-tag { font-size: 8.5px; padding: 1px 4px; }
+#gentzen-scroll.gentzen-scale-55 .gentzen-cone-svg { width: 88px; height: 36px; }
 #gentzen-scroll.gentzen-scale-65 .gentzen-conclusion { font-size: 9.5px; padding: 4px 7px; }
 #gentzen-scroll.gentzen-scale-65 .gentzen-premises { gap: 10px; }
 #gentzen-scroll.gentzen-scale-65 .gentzen-rule-tag { font-size: 9px; padding: 1px 4px; }
+#gentzen-scroll.gentzen-scale-65 .gentzen-cone-svg { width: 98px; height: 39px; }
 #gentzen-scroll.gentzen-scale-80 .gentzen-conclusion { font-size: 11.5px; padding: 5px 9px; }
 #gentzen-scroll.gentzen-scale-80 .gentzen-premises { gap: 14px; }
 #gentzen-scroll.gentzen-scale-80 .gentzen-rule-tag { font-size: 10px; }
@@ -689,7 +696,7 @@ details.raw-term-toggle summary {
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 20px;
+  padding: 52px 20px 20px;
   overflow-y: auto;
   color: var(--muted);
   font-size: 12.5px;
