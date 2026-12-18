@@ -1,127 +1,115 @@
 # Workspace relocation
 
-Requested behavior: move an MRW workspace while preserving its identity, ordinary
-work, retained sources, annotations, Studies, history and working links. The name
-**MRW** is generic. Its identity must not be derived from the command that created
-it or the current subject. The commands are **MRW: Move Workspace…** and **MRW: Recover Workspace Move**.
+Relocate a complete MRW workspace—preserving its identity, ordinary project
+files, retained sources, annotations, Studies, history, and working links—using
+**MRW: Move Workspace…** and **MRW: Recover Workspace Move**.
 
-The existing artifact mover already verifies a complete candidate and atomically
-commits the saved-source binding. It covers the records listed in
-[artifact storage](ARTIFACT_STORAGE.md#what-moves). It does not relocate the whole
-VS Code workspace. A filesystem rename alone cannot atomically change a directory,
-VS Code's separate state databases and routing links held in external notes.
-
-## Required transaction
-
-1. Inventory the selected workspace's actual stores, workspace settings, study
-   state, history, ordinary project roots and resumption locations. External
-   vaults, shared sources and unrelated workspaces are not owned by the move.
-2. Require a settled session: native dirty buffers, reader drafts, unsent requests,
-   pending writes and other writers must be accounted for. Never edit live VS Code
-   databases or infer that an idle screen means there are no pending saves.
-3. Prepare and verify the destination without replacing occupied paths. Preserve
-   relative and absolute folder mappings and source references. Retained source
-   revisions and exact passages must not be changed to match the new location.
-4. Publish one durable MRW authority switch after verification. An interrupted
-   precommit move leaves the original authoritative; an interrupted postcommit
-   move recovers the committed destination before cleanup. An ambiguous result
-   must block further writes rather than create two writable authorities.
-5. Reopen under an explicit host action after saving. Treat VS Code window opening
-   as a separate recoverable step, not part of a filesystem-atomic operation.
-   Preserve original data until destination reopening and content checks succeed.
-6. Account for existing MRW/Obsidian routing links without rewriting mathematical
-   notes silently. Preserve the qualified source identifier, revision and passage.
-
-A same-filesystem directory rename and a cross-filesystem copy have different
-mechanics. Both need the same recovery contract. Do not claim cross-filesystem
-rename atomicity. Repeated recovery must be safe and must not resurrect deleted
-studies or drop archived states, reader diagrams, drafts or history events.
-
-## Acceptance
-
-Use disposable workspaces containing ordinary notes, links, an annotated retained
-source, a Lean working copy, an unfinished study, archived/trashed studies and
-recorded history. Test cancellation, occupied destination, concurrent/stale writes,
-failures before and after the authority switch, restart/recovery and repeated
-recovery. Reopen references and verify exact bytes and state at the destination.
-Check both same-filesystem and cross-filesystem cases where supported. Report
-native host observations separately from storage and API checks.
-
-Do not migrate the user's workspace merely to test it, and do not ship a button
-that moves only a subset under the name “Move Workspace”.
+The name **MRW** is generic; workspace identity is never derived from the
+creating command or topic. Unlike the narrower
+[saved-work artifact mover](ARTIFACT_STORAGE.md#what-moves), **Move Workspace…**
+includes private workspace stores (Studies, history, and settings). Because a
+filesystem rename alone cannot atomically update a directory, VS Code's state
+databases, and routing links in external notes, MRW coordinates relocation
+through a verified copy-and-commit protocol.
 
 ## Using the commands
 
-1. Open the saved `.code-workspace` file. Its containing directory must also be
-   one of its workspace folders. Save native editors, including notebooks, and
-   finish or copy unsent reader/Ask drafts. Close other MRW windows using the
-   workspace or a saved store inside it. Stop builds or other programs writing
-   files there while the move runs.
-2. Run **Move Workspace…**. Enter a new absolute directory on persistent Linux
-   storage. Its parent must exist; the destination must not exist. The command
-   describes its scope and asks before copying. Leave the workspace files unchanged until the destination opens.
-   External notes folders and
-   externally stored sources and shared history remain in place.
+1. Open your saved `.code-workspace` file (its containing directory must be one
+   of its workspace folders). Save all native editors and notebooks, finish or
+   copy unsent reader/Ask drafts, close other MRW windows using this workspace
+   or a store inside it, and stop builds or other processes writing inside it.
+2. Run **MRW: Move Workspace…** and enter a new absolute directory path on
+   persistent Linux storage (parent must exist; destination must not exist).
+   Review the scope confirmation and keep workspace files untouched until the
+   destination opens. External notes folders, externally stored sources, and
+   shared history stay in place.
 3. MRW checkpoints study drafts and pending history, closes its write gate,
-   inventories the files and copies them. It checks the destination and rechecks
-   the source before committing. No source file is removed.
-4. Choose **Open moved workspace** to reuse this window. This explicit action
-   restarts its extensions. Ordinary file tabs and revision-matched text
-   selections are restored; use Resume for saved readers and studies. Other
+   inventories and copies files, verifies the destination, and rechecks the
+   source before committing—never deleting source files.
+4. Choose **Open moved workspace** to reopen in this window (restarting
+   extensions). Ordinary file tabs and revision-matched text selections
+   restore automatically; use **Resume** for saved readers and studies. Other
    extensions' transient panels and editor Undo stacks are not copied.
-5. After interruption or a reported uncertain write, run **Recover Workspace
-   Move**. Before commit, the original remains authoritative and the incomplete
-   destination is retained. After commit, recovery uses the verified destination.
-   It refuses a changed candidate before its first successful activation.
+5. After an interruption or uncertain write, run **MRW: Recover Workspace
+   Move**. Pre-commit interruptions leave the original authoritative (keeping
+   the incomplete destination for inspection); post-commit recovery activates
+   the verified destination and refuses any candidate modified before first
+   activation.
 
-The original directory and original private storage remain as backups. This
-command does not delete them. Creating a default workspace is still separate
-from merging work belonging to several earlier workspaces.
+Your original directory and original private storage remain untouched as
+backups. Creating a default workspace remains separate from merging multiple
+earlier workspaces.
 
-## Authority, locations and identity
+## Required transaction invariants
 
-The host's MRW global storage contains `workspace-moves-v1/`. Each move has an
-intent, file hashes and a committed or aborted state. A synchronized atomic
-record replacement is the authority switch. Linux `flock` (util-linux) serializes
-moves, recovery and session registration, and the kernel releases its lock after
-process death. Old sessions refuse further MRW writes after commitment. The
-transaction is host-local; copying its files to another host or VS Code profile
-does not transfer its authority.
+1. **Explicit inventory:** Enumerate actual workspace stores, settings, study
+   state, history, project roots, and resumption pins; leave external vaults,
+   shared sources, and unrelated workspaces untouched.
+2. **Settled session:** Account for dirty buffers, reader drafts, unsent
+   requests, pending writes, and concurrent writers without editing live VS
+   Code databases or assuming an idle UI means no pending saves.
+3. **Verified non-destructive staging:** Never overwrite occupied paths;
+   preserve relative/absolute folder mappings and keep retained source
+   revisions and exact passages byte-identical.
+4. **Single durable authority switch:** Commit one synchronized record only
+   after verification; ambiguous outcomes block further writes rather than
+   creating split-brain authorities.
+5. **Explicit host reopening:** Treat VS Code window reopening as a separate
+   recoverable step while keeping originals intact until destination checks
+   pass.
+6. **Routing preservation:** Preserve qualified source IDs, revisions, and
+   passages without silently rewriting mathematical notes or Obsidian configs.
 
-The destination contains `.mrw-workspace-data/`: private MRW stores, a snapshot
-of MRW workspace settings/state, and file-tab locations. The original VS Code
-state database is neither copied nor edited. The destination's first activation
-verifies the complete candidate before enabling work. Subsequent saves use the
-existing study/history stores at the new location.
+Same-filesystem and cross-filesystem moves obey the same recovery contract (no
+cross-filesystem rename atomicity is claimed). Repeated recovery is idempotent
+and never resurrects deleted studies or drops archived states, reader diagrams,
+drafts, or history events.
 
-New navigation and study locations use a relative path plus a workspace or notes
-root. An external notes locator retains its original root, so selecting another
-notes folder cannot redirect it. Existing absolute locations resolve through the
-verified move mapping. Study IDs, lifecycle markers, proof-graph selections and
-document-session identity survive the move. Retained source revisions, exact
-passages, reader annotations and immutable history batches are not rewritten.
+## Authority, locations, and identity
 
-Workspace and owned folder settings are adjusted in the candidate when they
-refer inside the moved root. Ordinary note contents remain byte-for-byte intact.
-MRW links resolve earlier workspace routes through the committed mapping; a link
-received by the retired workspace offers **Copy link and open moved workspace**,
-followed by **Open Link from Clipboard**. This extra handoff remains necessary
-when an external launcher still names the old workspace. Existing Obsidian
-configuration and note text are not silently edited.
+- **Host-local transaction journal:** Stored in MRW global storage under
+  `workspace-moves-v1/` (recording intent, file hashes, and committed/aborted
+  state). Synchronized atomic record replacement switches authority; Linux
+  `flock` (`util-linux`) serializes moves, recovery, and session registration
+  with kernel lock release on process exit. Retired sessions reject writes
+  after commit. Transactions are host-local and do not transfer across machines
+  or VS Code profiles.
+- **Destination private data:** The moved workspace carries
+  `.mrw-workspace-data/` containing private MRW stores, workspace settings and
+  state snapshot, and file-tab locations (never copying or editing VS Code's
+  live state database). First activation verifies the complete candidate before
+  enabling writes.
+- **Locators and links:** Navigation and study pins store relative paths paired
+  with a workspace or notes root (external notes keep their original root, so
+  changing `mrw.notesFolder` never redirects them). Study IDs, lifecycle
+  markers, proof-graph selections, and session identity survive intact;
+  retained sources, annotations, and immutable history batches are never
+  rewritten. Workspace settings pointing inside the moved root update in the
+  candidate while note contents stay byte-identical. Links delivered to a
+  retired workspace offer **Copy link and open moved workspace** followed by
+  **Open Link from Clipboard**.
 
 ## Bounds and remaining limits
 
-The command supports local Linux filesystems, including WSL and Linux SSH hosts.
-It refuses Windows, network and memory-backed destinations, symlinked root paths,
-occupied destinations, special files and snapshots above 8 GiB or 100,000 entries.
-Private MRW storage must not contain symlinks. Ordinary directory symlinks are
-retained as links, not traversed. Internal links are
-adjusted to the candidate; external targets remain external. A shared-history
-collection nested inside the workspace must be placed outside it before moving.
+| Constraint | Policy / limit |
+| --- | --- |
+| Supported hosts | Local Linux filesystems (including WSL2 and Linux Remote - SSH) |
+| Rejected destinations | Windows (`/mnt/c`), network, and memory-backed mounts; symlinked root paths; occupied destinations; special files |
+| Size / entry cap | 8 GiB or 100,000 entries |
+| Symlinks | Forbidden inside private MRW storage; ordinary directory symlinks are preserved as links (not traversed; internal targets adjust while external targets stay external) |
+| Nested shared history | Move any shared-history directory outside the workspace before running **Move Workspace…** |
+| Session blockers | Dirty native buffers and unsent reader/Ask drafts block the move (study drafts checkpoint automatically) |
 
-The atomic step selects MRW's authority; it cannot atomically relocate the entire
-VS Code process, other extensions or a running external program. Dirty native
-buffers prevent the move. Study drafts are checkpointed; unsent reader/Ask drafts
-prevent it. Unsupported transient tabs must be reopened through their own tools.
-Original copies remain available. Verification uses disposable workspaces,
-including distinct filesystems; the user's workspace is not a test fixture.
+The atomic commit governs MRW authority only—it cannot atomically relocate the
+VS Code process, other extensions, or running external programs. Reopen
+unsupported transient tabs through their own tools.
+
+## Acceptance
+
+Verify relocation only on disposable workspaces (never migrate genuine user
+work as a test) containing ordinary notes, links, an annotated retained source,
+a Lean working copy, an unfinished study, archived/trashed studies, and
+recorded history. Cover cancellation, occupied destinations, concurrent/stale
+writes, pre- and post-commit failures, repeated recovery, and both
+same-filesystem and cross-filesystem moves, reporting native host observations
+separately from storage and API checks.

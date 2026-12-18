@@ -1,77 +1,83 @@
 # Bounded search for alternative grounds
 
-The Lean engine searches for reasons that can be composed from the admissions
-in a context. It retains each route and its dependencies. After a withdrawal,
-it can search the successor context. **Proofs → Justification…** displays contexts,
-checks and retains routes, shows exact source snapshots, and reopens successors
-and predecessors. See the [reader workflow](JUSTIFICATION_WORKFLOW.md#read-search-and-resume-grounds).
-The API below also remains available to Lean clients.
+MRW's Lean justification engine searches forward over admitted reasons in a
+checked context, retains every verified derivation route and its admission
+footprint, and lets you re-search a successor context after withdrawing an
+admission.
 
-For a mathematical introduction, read [Euclid's lemma and its two proof
-routes](JUSTIFICATION_EUCLID_EXAMPLE.md).
+In VS Code, use **Proofs → Justification…** to run searches, inspect exact
+source snapshots, and navigate predecessors and successors (see
+[Read, search, and resume grounds](JUSTIFICATION_WORKFLOW.md#read-search-and-resume-grounds)).
+For a worked mathematical introduction, see
+[Euclid's lemma and its two proof routes](JUSTIFICATION_EUCLID_EXAMPLE.md).
+Lean clients can also call the API directly.
 
 ## What is searched
 
-Fix a checked profile and context. A reason assertion `t:A` says that `t` is
-an admitted or derived reason for the exact formula `A`; it does not assert
-`A` by itself. The search starts with the reason assertions already admitted
-in that context. From `p:(A → B)` and `a:A`, it constructs `p·a:B`, using the
-existing Application axiom and two modus ponens steps. Each constructed
-certificate passes the ordinary `checkCertificate` before entering the result.
+Fix a checked profile and context. A reason assertion `t:A` states that `t` is
+an admitted or derived reason for the exact formula `A` (it does not assert `A`
+alone). Starting from the context's admitted reasons, the search combines
+`p:(A → B)` and `a:A` into `p·a:B` using the Application axiom and two modus
+ponens steps. Every constructed certificate passes `checkCertificate` before
+entering the result.
 
-For example, admit the five grounds
+For example, given five admitted grounds:
 
 ```text
 a:A    p:(A → B)    q:(B → C)    d:D    r:(D → C).
 ```
 
-The search finds `q·(p·a):C` and `r·d:C`. Their admission footprints are
-separate. Withdrawing the admission for `p` into a new context removes the
-first route; the second survives. Both earlier certificates remain valid
-in the earlier context. A dependent earlier certificate fails rechecking in
-the successor. No admission is added by searching or withdrawing.
+The search finds `q·(p·a):C` and `r·d:C` with separate admission footprints.
+Withdrawing `p` into a successor context removes the first route while keeping
+`r·d:C` intact. Both earlier certificates remain valid in the predecessor
+context, while the dependent certificate fails rechecking in the successor.
+Neither searching nor withdrawing ever adds an admission.
 
-The goal is matched as a complete formula, including each opaque atom's
-identifier and content hash. Distinct admission IDs are kept even when they
-have equal reason formulas. Different routes are not confidence estimates,
-independent corroboration or an instruction to combine grounds by sum.
+Goals match exact formulas including every opaque atom's identifier and content
+hash. Distinct admission IDs stay separate even when they share a formula.
+Multiple routes represent alternative grounds—not confidence estimates,
+independent corroboration, or an instruction to combine grounds by Sum.
 
 ## Scope and bounds
 
-This is forward search over **admitted reasons and Application**, not a complete
-Hilbert proof search. It can apply a derived implication as a major premise.
-It does not generate arbitrary axiom instances, introduce CS members, infer
-bare `A` from `t:A`, admit a paper correspondence or fetch any source.
-A valid J₀ or J(CS) profile is required, with the same ID as the context;
-the present search has no CS-introduction step.
+This is bounded forward search over **admitted reasons and Application** (it
+can apply derived implications as major premises), not a complete Hilbert proof
+search. It does not generate arbitrary axiom instances, introduce
+constant-specification (CS) members, infer bare `A` from `t:A`, admit a paper
+correspondence, or fetch sources. A valid `J₀` or `J(CS)` profile matching the
+context ID is required.
 
-| Bound | Maximum / behavior |
-| --- | --- |
-| Explicit admissions | 32; duplicate IDs are rejected by `checkContext` |
-| Input formula or term | 256 visited syntax nodes per admission/goal; bounded traversal |
-| Names in input syntax | 1,024 UTF-8 bytes |
-| Rounds | 6, default 4 |
-| Retained intermediate and goal routes | 64 |
-| Attempted pairs | 16,384 across the whole search |
-| Nodes per constructed certificate | 256, checked before construction |
+| Bound | Generic Lean API limit | VS Code reader transport (`J₀` only) |
+| --- | --- | --- |
+| Explicit admissions | 32 (duplicates rejected by `checkContext`) | 32 |
+| Input formula or term | 256 visited syntax nodes per admission/goal | 256 |
+| Names in input syntax | 1,024 UTF-8 bytes | 1,024 UTF-8 bytes |
+| Search rounds | Max 6 (default 4) | Max 4 |
+| Retained intermediate and goal routes | 64 | 16 |
+| Attempted pairs (whole search) | 16,384 | 4,096 |
+| Nodes per constructed certificate | 256 (checked pre-construction) | 64 |
 
-The result records attempted pairs, completed rounds and every resource limit
-encountered. Smaller limits are accepted. Reaching a limit is explicit; it is
-not evidence of non-derivability. Even saturation establishes only that this
-restricted search found no further routes. Arbitrary sums, other logical
-inferences and full J(CS) search remain outside its scope.
+Every search result reports attempted pairs, completed rounds, and every
+resource limit hit. Hitting a limit—or even saturating—establishes only that
+this bounded search found no further routes; it never proves non-derivability.
+Arbitrary sums, other logical inferences, and full `J(CS)` search remain out of
+scope. The transport never introduces a premise from a citation or source
+title.
 
 ## API and verification
 
-The [implementation](../lean/MRWRouteSearch.lean) belongs to
-`MRW.Justification.RouteSearch` and calls the existing integral checker. It
-uses a separate build profile so the documentary checker's source and binary
-pins remain intact. The [tests](../lean/RouteTests.lean) check the two admitted
-routes to Euclid's lemma and the route that survives withdrawal of one premise. They also cover curried
-implications, cycles, changed claim versions, distinct admissions of the same
-formula, and resource limits.
+The implementation lives in [`lean/MRWRouteSearch.lean`](../lean/MRWRouteSearch.lean)
+(`MRW.Justification.RouteSearch`) and calls the existing integral checker under
+a separate build profile (`.lake/routes-build`) so the documentary checker's
+pins (`.lake/build`, `lakefile.toml`) remain untouched.
+[`lean/RouteTests.lean`](../lean/RouteTests.lean) verifies Euclid's lemma's two
+routes, withdrawal survival, curried implications, cycles, changed claim
+versions, distinct admissions of equal formulas, and resource bounds.
 
-From the repository root:
+### Build and test from source
+
+With the repository's pinned Lean `4.32.2` toolchain installed via `elan`, run
+from the repository root:
 
 ```sh
 cd lean
@@ -80,12 +86,10 @@ lake -f lakefile-routes.toml test
 lake -f lakefile-routes.toml env lean RouteAudit.lean
 ```
 
-Lean/elan must provide the repository's pinned Lean 4.32.2. This profile has no
-new dependency. It does not run when opening a document or activating MRW.
-The ordinary documentary checker continues to use `lakefile.toml` and
-`.lake/build`; search uses `.lake/routes-build`.
+This profile adds no external dependency and never runs automatically when
+opening a document or activating MRW.
 
-For a Lean client that has explicitly selected its profile and checked context:
+### Direct Lean client API
 
 ```lean
 import MRWRouteSearch
@@ -98,58 +102,52 @@ open MRW.Justification MRW.Justification.RouteSearch
 -- withdraw context successorId removedAdmissionIds : Except String CheckedContext
 ```
 
-`Route.sound` and `forGoal_sound` provide derivations in the selected profile
-and context. `without_subset` and `without_excludes` prove that removing
-admissions adds none and leaves no withdrawn admission. The audit prints their
-transitive axioms; no admitted proof or new axiom is used.
-
-The reader uses a stricter bounded transport: J₀ only, at most four rounds,
-16 retained routes, 4,096 attempted pairs and 64 certificate nodes. The generic
-Lean API above retains its wider bounds. The transport never introduces a
-premise from a citation or a source title.
+`Route.sound` and `forGoal_sound` establish soundness in the chosen profile and
+context; `without_subset` and `without_excludes` prove that withdrawal adds no
+admissions and excludes every withdrawn ID. `RouteAudit.lean` prints transitive
+axioms, confirming no admitted proof or extra axiom is used.
 
 ## Retained format and setup
 
-A `mrw.route-request`, version 1, carries the profile, exact goal, existing
-claim/admission/context records, source snapshots, resource limits and optional
-withdrawal. Claim assertions bind to SHA-256 content hashes; formulas select
-those complete atom versions. Reader-authored claims and grounds may omit a
-source basis. When a claim or admission cites a passage, its reference binds
-the exact retained passage. Snapshots retain the qualified `reference`, reported whole-source revision, selected passage hash
-and exact text separately. A stable identifier does not freeze its contents.
+- **Request (`mrw.route-request`, v1):** Carries the profile, exact goal,
+  claim/admission/context records, source snapshots, resource limits, and
+  optional withdrawal. Claim assertions bind SHA-256 content hashes; cited
+  passages pin qualified `reference`, whole-source revision, passage hash, and
+  exact text separately (reader-authored claims may omit a source basis).
+- **Result (`mrw.route-result`, v1):** The Lean JSON adapter decodes the
+  mathematical input, invokes the checker/search, and emits verified
+  certificates plus an exact request echo. Python validates metadata bindings
+  and publishes one immutable content-addressed result through the artifact
+  coordinator (copy-on-write generations, writer exclusion, recovery, and
+  relocation without rewriting retained citations). Python never reimplements
+  inference checking. Successor records continue to depend on earlier context
+  records, and qualified identifiers keep their prefixes.
+- **Local checker setup:** Building the local checker compiles packaged, pinned
+  sources offline (non-installing `elan` mode + empty manifest prevent
+  downloads) and validates the verified Linux x86-64/WSL executable identity.
+  Setup failure never modifies study data, and saved results reopen offline
+  without the executable or toolchain. Future releases must preserve prior
+  runtime identities in `src/mrw/data/route_runtime.json` so earlier saved runs
+  stay valid.
 
-The Lean JSON adapter decodes the mathematical input, calls the existing
-search/checker and emits checked certificates and an exact request echo. Python
-checks the metadata bindings and publishes one immutable content-addressed
-`mrw.route-result`, version 1. It implements no second inference checker.
-Results use the existing artifact coordinator's copy-on-write generations,
-writer exclusion and recovery. Relocation includes the complete records;
-retained citations are not rewritten. Earlier context records remain required
-by successor records. Qualified source identifiers keep their prefixes.
+### Operational storage limits
 
-Checker setup is an explicit local build of packaged, pinned sources. Elan's
-non-installing run mode and the empty dependency manifest prevent a download.
-The current runtime accepts only its verified Linux x86-64/WSL executable
-identity. Setup failure changes no study data. Saved results can be read
-without that executable or toolchain. Future engine versions must retain
-known prior identities in `src/mrw/data/route_runtime.json`; new builds must
-not invalidate earlier saved runs.
+| Resource | Limit |
+| --- | --- |
+| Single input payload | 1 MiB |
+| Single retained record | 8 MiB |
+| Total source text per request | 256 KiB |
+| Listed records / total stream | 128 records, 64 MiB |
+| Context lineage depth | 16 contexts |
 
-Operational limits: one input is at most 1 MiB; one retained record at most
-8 MiB; source text totals at most 256 KiB. Listing streams at most 128 records
-and 64 MiB; a lineage has at most 16 contexts. Reaching a limit preserves
-existing work and reports it. No record is discarded or an admission restored.
-These bounds do not establish completeness or a worst-case performance proof.
-
-General Hilbert/CS search, arbitrary sum construction and automatic paper–Lean
-correspondence review remain outside the current search. Direct assembly from
-notes and retained grounds uses the source-selection workflow below.
+Exceeding a limit reports the bound while preserving all existing records and
+never discarding data or restoring withdrawn admissions.
 
 ## Prepare grounds from notes
 
-The [source-selection workflow](SOURCE_GROUNDS_WORKFLOW.md) prepares an exact
-clipboard handoff and imports an attributed proposal. Claims and arrows remain
-proposals until the reader explicitly admits selected grounds. Accepted claims
-are hashed again after summary corrections; all formula atoms bind those exact
-versions. Source captures and the original supplied response remain immutable.
-The route request and Lean inference profile are unchanged.
+Use the [source-grounds workflow](SOURCE_GROUNDS_WORKFLOW.md) to prepare exact
+clipboard handoffs and import attributed proposals from Markdown notes or
+retained passages. Claims and arrows remain proposals until you explicitly
+admit selected grounds; corrected claims are re-hashed so formula atoms bind
+their exact updated versions, while original captures and supplied responses
+stay immutable.

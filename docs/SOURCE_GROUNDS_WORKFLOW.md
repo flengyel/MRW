@@ -1,55 +1,60 @@
 # Write and correct an inference from a note
 
-Select text in an ordinary Markdown editor and choose **Proofs → Justification…
-→ Use selected Markdown text**. MRW captures the selected buffer text, including
-unsaved edits. Use **Use selection with saved passages…** to include evidence
-from another source alongside that selection. **Choose saved passages…** starts
-from passages you have already retained.
+Turn a selected Markdown passage (or retained source passages) into an explicit
+inference, optionally incorporate a Codex proposal, admit the grounds you
+accept, and check which admitted reasons compose to reach your goal.
+
+Start from **Proofs → Justification…** with one of three entry points:
+
+| Entry point | What it captures |
+| --- | --- |
+| **Use selected Markdown text** | Captures your active Markdown editor selection, including unsaved edits |
+| **Use selection with saved passages…** | Combines your active Markdown selection with retained passages from other sources |
+| **Choose saved passages…** | Starts directly from passages you have already retained |
 
 ## Write or correct a step
 
-1. Choose **Write an inference**. State the conclusion and use **Add premise**
-   for each claim it requires. Give the reason, explain why the inference
-   holds, and state where it applies. Choose the claim you want to reach under
-   **Goal**.
-2. Under **Supporting passages (optional)**, select the passages that support
-   each claim or reason. A passage can locate a mistake without supplying
-   evidence for the repair. **Save inference** retains the step for later review.
-3. For a companion proposal, use **Copy passages for Codex** and **Import
-   proposal from clipboard**. In the saved view, **Correct inference** lets
-   you add or remove premises, change the conclusion, and choose the goal.
-   The captured passage and the supplied proposal remain available beside
-   the attributed revision. **Cancel** discards the unsaved correction.
+1. Choose **Write an inference**. Enter the conclusion, click **Add premise**
+   for each required claim, supply the reason and scope of applicability, and
+   choose your target claim under **Goal**.
+2. Under **Supporting passages (optional)**, attach passages that support each
+   claim or reason (a passage can also locate a mistake without supplying
+   evidence for its repair), then choose **Save inference**.
+3. To incorporate a companion proposal instead, choose **Copy passages for
+   Codex**, paste into Codex, and run **Import proposal from clipboard**. In
+   the saved view, choose **Correct inference** to add or remove premises,
+   revise the conclusion, or change the goal while preserving the captured
+   passage and original proposal beside your attributed revision (**Cancel**
+   discards unsaved corrections).
 
-Each row under **Reviewed grounds** names one reason. For premises $A$ and
-$B$ and conclusion $C$, the reason is for $A\to(B\to C)$. To record a
-reason for $A$ itself, choose **Write an inference**, choose $A$ under
-**Use claim**, and leave the premise list empty. Supply a reason for $B$ in
-the same way if the argument requires one.
+Each row under **Reviewed grounds** names one reason. For premises $A$ and $B$
+and conclusion $C$, the reason supports $A\to(B\to C)$. To record a reason for
+$A$ itself, choose **Write an inference**, select $A$ under **Use claim**, and
+leave the premise list empty (repeat for $B$ if needed).
 
 ## Check an explicit set of grounds
 
-Select the grounds you accept and choose **Admit selected grounds**. A
-correction has its own revision and needs its own selection of grounds. Choose
-**Search under these admissions** to check which admitted reasons compose
-to reach the goal. **Withdraw a ground…** lets you run the same search in a
-successor context. **Open earlier context** recovers the earlier result.
+1. Select the grounds you accept and choose **Admit selected grounds** (each
+   correction creates its own revision requiring its own explicit selection).
+2. Choose **Search under these admissions** to check which admitted reasons
+   compose to reach your goal.
+3. Choose **Withdraw a ground…** to test a successor context without that
+   admission, or **Open earlier context** to revisit the predecessor result.
 
-The Lean checker treats the mathematical claims as atoms and checks how the
-admitted reasons compose. For a worked introduction to reading a route, see
+The Lean checker treats mathematical claims as opaque atoms and verifies how
+admitted reasons compose. For a worked introduction to reading routes, see
 [Euclid’s lemma](JUSTIFICATION_EUCLID_EXAMPLE.md).
 
 ## Return and resume
 
-Use **Return to document** to recover the captured selection. When the note
-differs from the captured revision, the reader displays the saved text and
-offers **Open current note**. VS Code handles edits, Save and Undo.
-
-Open **Justification…** again and choose **Resume inference**. Choices from
-the exact selected passage appear first, followed by other choices from the
-same note. This works before admission and after restart. **Review inference**
-in a retained result opens the exact revision used with those grounds.
-Reopening an inference or a result reads its saved records.
+- **Return to document:** Restores your captured selection. If the note changed
+  since capture, MRW shows the saved text alongside **Open current note** (VS
+  Code owns editing, Save, and Undo).
+- **Resume inference:** Reopen **Proofs → Justification… → Resume inference**
+  before admission or after restart (inferences matching the selected passage
+  appear first, followed by other inferences from the same note).
+- **Review inference:** In any retained search result, opens the exact
+  inference revision used with those grounds offline from saved records.
 
 ## Correct the matrix in a graph argument
 
@@ -68,16 +73,17 @@ the rule $H\to(I\to C)$. If the selected note asserts full rank for the
 ordinary adjacency matrix, retain it as the location of the mistake.
 [Proposition on ordered graph ranks](https://github.com/flengyel/SimplicialTensors/blob/9a13d0ac7cc6e611f7d31e280354efd1aa5bb008/tex/generated_section.tex#L440-L458)
 
-For the path $0$–$1$–$2$, the calculation gives these ranks.
+For the path $0$–$1$–$2$, the calculation gives these ranks:
 
 | Vertex order | Boundary of the ordinary matrix | Boundary after insertion |
 | --- | --- | --- |
 | $0,1,2$ | 0 of 2 | 4 of 4 |
 | $0,2,1$ | 0 of 2 | 2 of 4 |
 
-Run this at the root of the [pinned Simplicial Tensors checkout](https://github.com/flengyel/SimplicialTensors/tree/9a13d0ac7cc6e611f7d31e280354efd1aa5bb008)
-with the project’s Python dependencies installed. Keep the calculation and its output as an independent
-passage if you want to cite the example.
+Run this at the root of the
+[pinned Simplicial Tensors checkout](https://github.com/flengyel/SimplicialTensors/tree/9a13d0ac7cc6e611f7d31e280354efd1aa5bb008)
+with the project's Python dependencies installed. Retain the calculation and
+its output as an independent passage if you want to cite the example:
 
 ```sh
 PYTHONPATH=src:. python3 - <<'PY'
@@ -93,16 +99,19 @@ PY
 ```
 
 Admit the rule and reasons for $H$ and $I$ in the order $0,1,2$. The search
-finds a route to $C$ by applying the rule twice. Withdraw the reason for $I$.
-The successor has no route to $C$ with these grounds. The calculation
-establishes the ranks for this example. The retained search identifies which
-admissions it used.
+finds a route to $C$ by applying the rule twice. Withdraw the reason for $I$;
+the successor context has no route to $C$ under those grounds. The calculation
+establishes the ranks for this example, while the retained search identifies
+which admissions were used.
 
 ## Limits
 
-A selection covers one Markdown buffer. Retained passages can supply
-material from several documents. The companion import uses the schema
-included in its handoff. At most 32 sources, claims and grounds are accepted.
-Preparations allow 32 revisions and 128 records within the shared 64 MiB
-justification limit. See the [runtime requirements](JUSTIFICATION_ROUTE_SEARCH.md)
-for local checker setup and search bounds.
+| Resource | Limit |
+| --- | --- |
+| Buffer selection | Single Markdown buffer (use retained passages to combine multiple documents) |
+| Sources, claims, and grounds | 32 each |
+| Preparation revisions / records | 32 revisions, 128 records within the shared 64 MiB justification store limit |
+
+Companion imports must match the JSON schema bundled in the clipboard handoff.
+See [Bounded route search](JUSTIFICATION_ROUTE_SEARCH.md) for local checker
+setup and search bounds.

@@ -1,79 +1,68 @@
 # Rename a study folder without losing saved MRW work
 
-Prepare and reconnect an existing single-folder study workspace on a
-Linux/WSL/SSH host before renaming its folder. MRW preserves its retained
-sources, passages, annotations and other saved research records. Your file tools
-perform the ordinary directory rename or move; VS Code owns ordinary documents.
+Prepare and reconnect a single-folder MRW study workspace on a Linux, WSL2, or
+Linux Remote - SSH host before renaming or moving its directory. MRW preserves
+its retained sources, passages, annotations, and other saved research records
+while your own file tools perform the directory rename and VS Code owns
+ordinary documents.
+
+For a general multi-store workspace move (including active Studies and
+history), see [Workspace relocation](WORKSPACE_RELOCATION_DESIGN.md). For a
+new general workspace, use [the MRW default workspace](WORKSPACE_SETUP.md)
+rather than a subject-specific study folder.
 
 ## Before renaming
 
-1. Open the **study folder itself** in the connected VS Code window. Opening
-   individual Markdown files or the parent development checkout does not open
-   that study's private records.
-2. Save ordinary documents, notebook changes, reader annotation forms and human
-   investigation summaries. Finish or discard unsent MRW requests. Close other
-   MRW windows using this store.
-3. Run **MRW: Prepare Folder Rename…**. Read the project and saved-work locations,
-   then choose **Prepare saved work**.
-4. Wait for **Saved MRW work prepared**. MRW moves this workspace's saved artifacts
-   to a private directory in its host-local extension storage, outside the study
-   folder. The existing core verifies the complete copy and commits its binding
-   before removing exact old owned payloads. Ordinary files stay in place.
-5. Keep the displayed saved-work location. Close this workspace normally, rename
-   or move the study folder with your file tools, and reopen its new location in
-   VS Code connected to the **same host and profile**.
+1. Open the **study folder itself** in the connected VS Code window (opening a
+   single Markdown file or a parent development checkout does not open that
+   study's private records).
+2. Save all ordinary documents, notebooks, reader annotation forms, and human
+   investigation summaries, finish or discard unsent MRW requests, and close
+   other MRW windows using this store.
+3. Run **MRW: Prepare Folder Rename…**, review the project and saved-work
+   locations, and choose **Prepare saved work**.
+4. Wait for **Saved MRW work prepared**. MRW copies and verifies the
+   workspace's saved artifacts into private host-local extension storage
+   outside the study folder and commits the binding before removing exact old
+   owned payloads (ordinary files stay untouched).
+5. Record the displayed saved-work location, close the workspace normally,
+   rename or move the study folder with your file tools, and reopen the new
+   folder in VS Code connected to the **same host and profile**.
 
-When renaming a parent directory, prepare **each existing MRW study workspace
-inside it** separately. Preparing the parent development checkout does not
-discover nested studies. The chosen host-local saved-work location must stay in
-place; this is not a procedure for moving VS Code's storage or the Linux home.
+When renaming a parent directory, prepare **each MRW study workspace inside
+it** separately—preparing a parent checkout never discovers nested studies.
+Keep the host-local saved-work location in place (this workflow does not move
+VS Code storage or your Linux home directory).
 
 ## After reopening the renamed folder
 
 1. Run **MRW: Reconnect Saved Work After Folder Rename…**.
-2. Choose the prepared study using its previous folder and saved-work location.
-   Review the old-to-current folder mapping and select **Reconnect saved work**.
-3. Run **MRW: Open Saved Source…**. The same retained source, exact ranges
-   and attributed notes remain available. Reopen your ordinary Markdown overview
-   and run **MRW: Show Contents** when wanted.
-4. Existing inline MRW references keep their exact targets. For an older external
-   link whose workspace address names the old folder, copy it and use **MRW: Open
-   Link from Clipboard** in the reconnected window. The verified store identity
-   and explicit local mapping resolve it; its old routing address is not rewritten.
+2. Pick the prepared study by its previous folder and saved-work location,
+   review the old-to-current folder mapping, and choose **Reconnect saved
+   work**.
+3. Run **MRW: Open Saved Source…** to confirm retained sources, exact ranges,
+   and attributed annotations are intact, then reopen your Markdown overview
+   and run **MRW: Show Contents** as needed.
+4. Inline MRW references keep their exact targets. For an older external link
+   naming the old folder path, copy it and run **MRW: Open Link from
+   Clipboard** in the reconnected window (MRW resolves it using the verified
+   store identity and local mapping without rewriting the link).
 
-Reconnection verifies the actual store identity, complete manifest and required
-record dependencies. The host-local shortcut is only a convenient locator; it
-cannot establish identity or select replacement material. An existing binding or
-saved records in the receiving workspace prevent replacement or merging.
+Reconnection verifies store identity, complete manifest, and record
+dependencies—the saved shortcut is only a locator and cannot substitute
+material. Any existing binding or saved records in the receiving workspace
+block reconnection (no overwrite or merge).
 
 ## Failures and limits
 
-An unsaved reader form, assistance draft, unresolved transmission, incompatible
-filesystem or unfinished artifact operation blocks preparation. Cancellation
-makes no move. If preparation is incomplete, keep the ordinary folder in place
-and use **MRW: Recover Artifact Move**. An uncertain publication does not announce
-success or retry automatically. Existing [artifact recovery rules](ARTIFACT_STORAGE.md#commit-cancellation-and-recovery)
-still govern authority and cleanup.
+| Aspect | Behavior |
+| --- | --- |
+| Preparation blockers | Unsaved reader forms, assistance drafts, unresolved transmissions, incompatible filesystems, or unfinished artifact operations block preparation (cancellation makes no change). |
+| Interrupted preparation | Leave the ordinary folder in place and run **MRW: Recover Artifact Move**. Uncertain publication never reports success or retries automatically; [artifact recovery rules](ARTIFACT_STORAGE.md#commit-cancellation-and-recovery) govern authority and cleanup. |
+| Shortcut save failure after move | Keep the reported committed path and run **MRW: Open Saved Work Directory…** in the new empty workspace for explicit verification and mapping. Missing or changed stores fail without creating replacements. |
+| Already-renamed folders | Preparation must run **before** renaming; MRW never scans old workspace storage or guesses which study belongs to a renamed folder. |
+| Multi-project stores | Use [Move/Open Saved Work Directory](ARTIFACT_STORAGE.md) and map all projects explicitly. |
+| Not transferred | VS Code recovery, unsent requests, return pins, reading-outline UI preferences, and live webview drafts (save first and reopen ordinary documents). Jumps to original source files at their old paths may be unavailable while exact retained copies stay readable. |
 
-If saving the convenience shortcut fails after a successful move, MRW reports
-the committed location. Keep that path: **MRW: Open Saved Work Directory…**
-in the new empty workspace supplies the existing explicit verification/mapping
-route. A missing or changed store fails without creating a replacement.
-
-Preparation is required before this new shortcut workflow. MRW does not scan
-old workspace storage or infer which study belongs to an already renamed folder.
-Multiple-project stores use the existing [artifact move/open commands](ARTIFACT_STORAGE.md),
-with all projects explicitly mapped. This feature adds no cross-machine
-synchronization, Windows storage qualification or native Windows backend port.
-
-Original source paths and immutable records are unchanged. Jumps to an original
-file at its old path may therefore be unavailable after the rename; the exact
-retained source remains readable. VS Code recovery, unsent requests, return pins,
-reading-outline UI preferences and live webview drafts are not transferred by
-this workflow. Save first and reopen the ordinary documents; no similar-text
-search, guessed pin or automatic prose rewrite is supplied.
-
-For a new general workspace, use [the MRW default](WORKSPACE_SETUP.md), not a
-subject-specific study or test directory.
-The [complete workspace relocation contract](WORKSPACE_RELOCATION_DESIGN.md)
-adds obligations beyond this saved-source preparation workflow.
+This workflow adds no cross-machine synchronization, Windows private-storage
+qualification, or native Windows backend support.

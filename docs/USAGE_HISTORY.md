@@ -1,143 +1,134 @@
 # Shared usage and interaction history
 
-**MRW: Inspect Study History** opens a compact activity view, available
-without creating a Study. It lists recorded commands and substantive saved-study
-events, and collapses repeated startup/availability records. Full coverage and
-comparison reports remain available through **Export Study History… → Detailed
-comparison and coverage**; the JSON option retains events and submitted snapshots.
-See [the activity view](HISTORY_ACTIVITY_VIEW.md).
+Inspect command activity and study history locally or share immutable history
+batches across hosts through an existing synchronization folder (such as
+Syncthing or SyncTrayzor).
 
-The optional [diagnostics plugin](DIAGNOSTICS_PLUGIN.md) separately provides
-bounded Feature Use and integrity reports. Its opt-in report schedule is distinct
-from the existing history synchronization timer. The standing
-[feature-use requirements](OPERATIONAL_USAGE.md) and
-[current reconciliation](DESIGN_RECONCILIATION.md) retain the remaining coverage
-limits.
+| Command | Purpose |
+| --- | --- |
+| **MRW: Inspect Study History** | Opens a compact activity view (works without creating a Study), listing recorded commands and substantive study events while collapsing repeated startup checks ([History activity view](HISTORY_ACTIVITY_VIEW.md)). |
+| **MRW: Export Study History…** | Exports **Detailed comparison and coverage** (Markdown) or inspectable JSON with events and submitted snapshots using ordinary Save (refuses overwrites). |
+| **MRW: Configure History…** | Connects, reimports, retries, or disconnects a shared `History/` directory, or toggles `mrw.usageRecording`. |
 
-## Connect a directory
+For separate periodic feature-use and integrity reports, see the optional
+[MRW Diagnostics plugin](DIAGNOSTICS_PLUGIN.md) (its opt-in schedule is
+independent of the history sync timer). Standing coverage rules live in
+[Operational usage](OPERATIONAL_USAGE.md) and
+[Design reconciliation](DESIGN_RECONCILIATION.md).
 
-Run **MRW: Configure History… → Choose shared history directory…**. Select an
-MRW data directory and confirm **Import and Connect**. MRW publishes the existing
-private history and its required snapshots, reads them back, and changes the
-connection only after verification. Cancellation leaves the previous connection
-and files intact. Missing private snapshots or conflicting event copies stop the
-import. Original private files remain available for recovery.
+## Connect a shared history directory
 
-MRW manages only `History/` under the selected directory. This directory is
-independent of **MRW: Notes Folder**. It may be inside an existing notes
-folder if that folder is already synchronized.
+1. Run **MRW: Configure History… → Choose shared history directory…** and pick
+   an MRW data directory on the extension host (in WSL2, Windows folders use
+   `/mnt/c/…`).
+2. Confirm **Import and Connect**. MRW publishes existing private history and
+   required snapshots, verifies them by reading them back, and switches the
+   connection only after verification succeeds (cancelling, missing private
+   snapshots, or conflicting event copies leave the prior connection and files
+   intact; original private files stay available for recovery).
+3. Synchronize the directory with your existing Syncthing/SyncTrayzor setup,
+   then select the synchronized copy on another host through the same command.
 
-Select an ordinary directory on the extension host. WSL paths use `/mnt/c/...`
-for Windows folders. MRW refuses an occupied `History/` directory without its
-format marker. It does not scan, import or change unrelated notes. The
-`mrw.dataDirectory` machine setting suggests a location; changing the setting
-alone does not change the verified connection. Each workspace's connection is
-stored privately on that host.
+### Directory and lifecycle controls
 
-Use the existing Syncthing/SyncTrayzor configuration to synchronize this
-subtree. Another host selects the synchronized copy through the same command.
-MRW supplies no synchronization service. A copy must include the format marker,
-writer batches and deletion markers. Independently initialized collections are
-not interchangeable connections.
-
-**Reimport private history** verifies it again without duplicating event IDs.
-**Retry shared history** publishes pending batches and refreshes the available
-sessions. MRW also checks every 30 seconds after its recorder starts, and when
-Inspect/Export history opens. **Disconnect shared history** keeps both copies;
-pending batches and unverified deletion markers must be delivered first.
+- **Managed scope:** MRW manages only `History/` under the selected directory
+  (independent of **MRW: Notes Folder**, though it may live inside an already
+  synced notes folder). MRW refuses an occupied `History/` directory lacking
+  its format marker and never scans or edits unrelated notes.
+- **Connection authority:** The `mrw.dataDirectory` machine setting only
+  suggests a path; each workspace stores its verified connection privately.
+  Independently initialized collections are not interchangeable.
+- **Maintenance actions:**
+  - **Reimport private history:** Re-verifies and publishes private history
+    without duplicating event IDs.
+  - **Retry shared history:** Flushes pending batches and refreshes available
+    sessions (MRW also checks every 30 seconds after the recorder starts and
+    whenever Inspect/Export opens).
+  - **Disconnect shared history:** Keeps both copies after pending batches and
+    unverified deletion markers are delivered.
 
 ## What is shared
 
-The existing recorder supplies the events. A complete immutable batch contains
-schema 1, the publisher's writer ID, a logical workspace ID, study scope,
-original event IDs, sequences, timestamps, origin, software versions, explicit
-links, and the snapshots needed to interpret those events. Batches are grouped
-by study so deletion does not rewrite another study's records. Snapshot copies
-may occur in more than one batch; that protects surviving references.
+The existing recorder publishes complete immutable schema-1 batches grouped by
+study (so deleting one study never rewrites another's records), containing
+writer ID, logical workspace ID, study scope, original event IDs, sequences,
+timestamps, origin, software versions, explicit links, and required snapshots
+(shared snapshots may appear in multiple batches to protect surviving
+references).
 
-Writer IDs live in the extension's host-local global storage, outside the data
-directory. WSL, SSH and other installations receive separate IDs. Logical
-workspace IDs live in private workspace storage; they do not expose mount paths.
-Old events without a writer ID retain that absence and are labeled by their
-import workspace. The report distinguishes their importer from a known original
-writer. Qualified source references and revision hashes remain qualified.
+- **Portable identifiers:** Writer IDs live in host-local global storage (WSL,
+  SSH, and other installations get distinct IDs); logical workspace IDs live in
+  private workspace storage without exposing mount paths. Legacy events without
+  a writer ID stay labeled by import workspace rather than inventing a writer.
+  Qualified source references and revision hashes stay qualified.
+- **Portable snapshots and locators:** File locators convert to opaque
+  `mrw-location:` references (never pretending to open files on another host,
+  while private originals keep real locators). Shared snapshots keep their
+  original ID alongside `representation: portable-v1` and a separate `sha256`
+  for the portable bytes (verified on import; exports label the representation).
+  Mathematical prose and formulas are never interpreted as paths.
+- **Never shared:** Credentials, writer identities, locks, caches, UI state,
+  **active drafts, Study checkpoints, review scheduling, and the saved-source
+  store** stay host-local under their existing single-writer rules.
 
-File locators become `mrw-location:` references in the shared representation.
-They are opaque and do not pretend to open a file on another machine. Private
-originals retain their locators. Snapshot IDs remain the original snapshot
-identities; each shared snapshot has `representation: portable-v1` and a separate
-`sha256` for its actual portable bytes. Import verifies those bytes against the
-projection of the digest-verified original. Exports label the representation;
-they do not claim that a portable snapshot's bytes hash to the original ID.
-Mathematical prose and ordinary formulas are not interpreted as filesystem paths.
+## Offline use, conflicts, and deletion
 
-Credentials, writer identities, locks, caches and UI state stay host-local.
-History sharing **does not synchronize active drafts, Study checkpoints, review
-scheduling or the saved-source store**. Those stores retain their existing
-single-writer and filesystem restrictions. Ordinary notes remain ordinary files.
+### Outbox and conflict handling
 
-## Offline use, conflicts and deletion
+- Batches are staged, flushed, published with no-overwrite semantics, read
+  back, and directory-synced. Failed publications stay queued in the host-local
+  outbox (bounded to **128 batches / 16 MiB**, **2 MiB per batch**).
+- Unavailable or invalid shared directories never block ordinary reading or
+  private study saves. Queue overflow records a durable gap while private
+  originals stay available for **Reimport private history**; recovery also
+  catches private commits that did not reach the outbox before process exit.
+- Identical event IDs and payloads deduplicate once. Conflicting payloads for
+  the same event ID, snapshot conflicts, and missing snapshots are reported and
+  excluded from derived results—synchronizer conflict filenames and cross-host
+  clocks never pick a winner, and missing/contradictory study evidence is never
+  converted into a grade.
 
-Batches are staged, flushed, published without overwriting an immutable file,
-read back, and directory-synced. A failed publication retains its pending batch.
-The host-local outbox is limited to 128 batches / 16 MiB, with a 2 MiB per-batch
-limit. An unavailable or invalid shared directory does not block ordinary
-reading or private study saves. Queue overflow records a durable gap; original
-private records remain for **Reimport private history**. Retry deduplicates by
-event ID. Recovery also checks for private commits that had not reached the
-outbox when the process stopped.
+### Permanent study deletion across hosts
 
-Identical IDs and payloads count once. Different payloads with the same event
-ID are reported and excluded from derived results. Snapshot conflicts and
-missing snapshots are explicit. Synchronizer conflict-copy filenames do not
-select the winner. Session sequence and explicit links determine relations;
-file-arrival order and clocks on different machines do not. Missing or
-contradictory study evidence is not converted into a grade.
+Permanent Study deletion first writes an opaque local marker, publishes it once
+the shared directory is reachable, removes accessible batches (including
+interrupted staging files) for that study, and filters late arrivals while
+preserving other studies' batches and shared snapshots. Hosts remember seen
+markers offline. Disconnected hosts, exported reports, and backups may retain
+earlier copies until synchronized (disclosed in the confirmation dialog).
+Pending deletions cannot be bypassed by switching or disconnecting the
+directory.
 
-Permanent Study deletion first retains an opaque local marker. It publishes
-that marker when the shared directory is available, removes accessible batches
-for the study (including interrupted MRW staging files), and filters later arrivals before exposing them. Other studies'
-batches and shared snapshots survive. A host keeps markers it has already seen,
-including while offline. A host that has not yet received the marker may still
-have an older copy. Deletion cannot erase disconnected machines, exported
-reports or backups. The confirmation states this limit. Pending deletion cannot
-be abandoned by changing or disconnecting the directory.
+## Inspect, export, and disable recording
 
-## Inspect and export
+**MRW: Inspect Study History** covers all available workspace history (not only
+the active study). **MRW: Export Study History…** exports selected sessions
+with linked supporting context to Markdown or JSON without overwriting existing
+files.
 
-**MRW: Inspect Study History** includes the available workspace history, not
-only the active study. **Export Study History…** selects sessions and includes
-linked supporting context. Readable Markdown reports and inspectable JSON use
-ordinary Save and a unique suggested filename; existing files are not replaced.
+Detailed exports group usage by feature, writer/import origin, UTC calendar
+date, software version, and commit—reporting invocations, completion,
+cancellation, failure, duration, and writer-reported last use (without assuming
+clock agreement or matching unlinked legacy outcomes by timestamp).
 
-The detailed export's usage table groups observations by feature, original writer/import origin,
-UTC calendar date, software version and commit. It reports invocations,
-completion, cancellation, failure, duration and last reported use. Dates and last
-use are writer-reported, not assertions that clocks agree. Earlier unlinked
-outcomes are shown separately rather than matched by timestamps.
+### Coverage and interpretation
 
-Coverage and interpretation:
+- **Command inventory:** Distinguishes registered/available commands from
+  commands disabled in Restricted Mode; availability means entry-point
+  registration, not that optional external tools are installed or will succeed.
+- **Outcomes:** Bridge calls, validated Study actions, and explicit
+  cancellations carry invocation/outcome links; completion means the handler
+  returned, not mathematical success.
+- **Boundaries:** Nested bridge calls stay diagnostic observations rather than
+  extra feature counts, and typing is never counted. "Unused" means zero
+  recorded invocations in the period for an inventoried available feature—not
+  missing coverage or offline devices. Counts never measure comprehension,
+  usefulness, or mathematical correctness.
 
-- MRW commands registered through the command wrapper; the inventory distinguishes
-  registered/available commands from unavailable commands in an untrusted workspace.
-  Availability here means the command entry point; it does not assert that an
-  optional external tool is installed or that the command will succeed.
-- Bridge invocations and validated Study action handlers have invocation/outcome
-  links. Cancelled native MRW dialogs and explicit Study cancellation are recorded.
-  Completion means the handler returned, not that its mathematical task succeeded.
-- Validated reader and proof-graph actions use the existing operation recorder.
-  Nested bridge calls remain diagnostic observations, not additional feature uses.
-  Typing is not counted; incomplete coverage remains explicit.
-- Unused means no invocation in the represented period for an inventoried available
-  feature. Missing inventory is not zero use. Other devices may still be offline.
+### Turn off usage recording
 
-**Configure History → Turn off usage recording**, or `mrw.usageRecording`, stops
-new command/bridge/action counts and durations. It does not erase earlier records
-or stop the pre-existing Study evidence and submitted-snapshot records. Usage
-counts do not collect arguments, prompt text, returned prose or error prose.
-Existing submitted work is shared only through the explicit history import and
-subsequent connection, not to measure feature use.
-
-Counts do not establish comprehension, usefulness or mathematical correctness.
-Study measures retain their separate origins, missing context and denominators.
-See [the study workflow](ACTIVE_STUDY_WORKFLOW.md#history-and-export).
+Choose **Configure History… → Turn off usage recording** (or disable
+`mrw.usageRecording`) to stop recording new command/bridge/action counts and
+durations. Earlier records and Study submission snapshots remain untouched.
+Usage counts never capture arguments, prompt text, returned prose, or error
+prose. See [Active study history and export](ACTIVE_STUDY_WORKFLOW.md#history-and-export).

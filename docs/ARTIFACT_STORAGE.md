@@ -1,200 +1,164 @@
 # Choose where MRW keeps saved work
 
-MRW keeps retained sources, outlines, annotations and associated records
-separately from ordinary notes and notebooks. A saved-work move applies to one
-VS Code workspace. Ordinary notes and notebooks stay at their existing paths.
+MRW stores retained sources, outlines, annotations, and associated records
+separately from your ordinary notes and notebooks. Each saved-work operation
+applies to one VS Code workspace and leaves your ordinary notes and notebooks
+at their existing paths.
 
-For an ordinary study-folder rename, use **Prepare Folder Rename…**
-and **Reconnect Saved Work After Folder Rename…** over this same core protocol.
-Preparation moves saved artifacts to stable host-local extension storage, then
-the reopened folder explicitly adopts the verified identity. See
-[the folder-rename workflow](FOLDER_RENAME_WORKFLOW.md). It does not change source
-provenance, merge stores or transfer editor recovery/UI state.
+| Goal | Command | Scope |
+| --- | --- | --- |
+| Inspect current storage path | **MRW: Show Artifact Location** | Reports active saved-work directory for this workspace |
+| Connect to an existing saved-work copy | **MRW: Open Saved Work Directory…** | Binds this workspace without moving files |
+| Move saved artifacts to a new directory | **MRW: Move Saved Work Directory…** | Moves saved sources, annotations, outlines, investigations, justification, and model-call records |
+| Rename a single-folder study | **MRW: Prepare Folder Rename…** → **MRW: Reconnect Saved Work After Folder Rename…** | Stages artifacts in host-local storage across a folder rename ([Folder rename workflow](FOLDER_RENAME_WORKFLOW.md)) |
+| Relocate an entire MRW workspace (including Studies & history) | **MRW: Move Workspace…** | Copies and verifies the workspace and private MRW stores ([Workspace relocation](WORKSPACE_RELOCATION_DESIGN.md)) |
 
-## Open or move saved work
-
-**Open Saved Work Directory…** connects this workspace to saved sources,
-outlines and annotations at the entered directory. It does not move those files.
-**Move Saved Work Directory…** transfers saved records to a new directory.
-Ordinary source documents, Markdown files and notebooks stay in place.
-
-Input and confirmation dialogs must be completed or cancelled with Esc before
+Complete or cancel (**Esc**) any input or confirmation dialog before starting
 another record operation. Completion notifications do not block reading.
 
 ## Move this workspace's saved artifacts
 
-1. Save reader annotations and human investigation summaries. Finish any active
-   MRW request. Close older MRW windows using this store; executables predating
-   0.7.0 cannot honor the new migration exclusion. Ordinary notes and notebooks
-   can stay open in their editors.
-2. Run **MRW: Show Artifact Location** in the intended workspace.
-3. Run **MRW: Move Saved Work Directory…**. Enter an absolute **new directory**
-   on the Linux/WSL/SSH workspace host. Its parent must already exist.
-4. Review the current directory, destination, affected project folders and
-   workspace scope. Choose **Move saved work** to commit the operation.
-5. The result shows the effective directory. Open readers rebind to it. Run
-   **MRW: Show Artifact Location** whenever you want to check it.
+1. Save reader annotations and human investigation summaries, finish any active
+   MRW request, and close other MRW windows using this store (ordinary notes
+   and notebooks may remain open).
+2. Run **MRW: Show Artifact Location** in the target workspace.
+3. Run **MRW: Move Saved Work Directory…** and enter an absolute **new
+   directory** on the Linux, WSL2, or Linux Remote - SSH workspace host whose
+   parent directory already exists.
+4. Review the current directory, destination, affected project folders, and
+   workspace scope, then choose **Move saved work** to commit.
+5. Verify the reported effective directory (open readers rebind automatically;
+   run **MRW: Show Artifact Location** anytime to confirm).
 
-The setting `mrw.artifactMoveDestination` only supplies the input's suggested
-path. Changing it never switches stores, initializes a new store or moves work.
-An existing directory belongs to the separate opening operation below; MRW never
-merges stores. Symlinks, redirected paths, self-moves, ancestor/descendant moves
-and destinations overlapping host-local VS Code storage are rejected.
+### Destination requirements
 
-Use a filesystem that supports the required private permissions, atomic
-replacement, hard-link publication and directory synchronization. Windows-backed
-private storage remains unqualified. Do not treat pausing synchronization or
-closing Obsidian as a supported remedy for failed capability checks. Another
-mount must pass its own checks; changing a setting does not establish support.
-Ordinary Windows-vault notes can stay in place while MRW's private store remains
-on the Linux host.
+- `mrw.artifactMoveDestination` only pre-fills the suggested path—changing the
+  setting never switches stores, initializes a store, or moves files.
+- MRW refuses existing directories (use **Open Saved Work Directory…**
+  instead; MRW never merges stores), symlinks, redirected paths, self-moves,
+  ancestor/descendant moves, and paths overlapping host-local VS Code storage.
+- The destination filesystem must support private permissions, atomic
+  replacement, hard-link publication, and directory synchronization.
+  Windows-backed private storage remains unqualified—do not treat pausing sync
+  or closing Obsidian as a remedy for failed capability checks. Keep ordinary
+  Windows-vault notes in place while keeping MRW's private store on Linux.
 
 ## What moves
 
-The saved-work mover transfers supported source, investigation, justification
-and model-call records, including records for project folders no longer open
-in this workspace. The confirmation lists the project roots. Its scope is:
+The saved-work mover transfers supported source, investigation, justification,
+and model-call records—including records for project folders no longer open in
+the workspace (the confirmation dialog lists every project root):
 
-| Saved material | Existing layout / treatment |
-|---|---|
-| Exact retained UTF-8 sources | `outlines-PROJECT_HASH/OUTLINE_ID/source-HASH.bin`; bytes remain immutable |
-| Supplied evidence attachments | Corresponding `artifact-HASH.bin` files, with separate evidence distinctions |
-| Outline/region identity, spans, context and attributed annotations | `outline.json`, preserved exactly during relocation |
-| Obsidian return destinations and stored labels | `obsidian-links.json`; no note prose |
-| Reader diagram renderings | `diagram-renders.json` pins exact annotation/code keys; immutable SVG `artifact-HASH.bin` blobs accompany it |
-| Saved investigation question, correction, conclusion and pending work | `investigation-PROJECT_HASH/active.json` |
-| Justification results, unfinished requests and proposal preparations | `justification-PROJECT_HASH/`, including its `pending/` and `preparations/` records |
-| Retained terminal model records | The workspace's `model-calls/*.json` |
-| Required parent/child records outside that storage | Exact verified copies retained as dependencies; their external originals are preserved |
-| Persistent store/project identity and compatibility mappings | Added once; preserved on subsequent moves/adoption |
+| Saved material | Storage layout and handling |
+| --- | --- |
+| Exact retained UTF-8 sources | `outlines-PROJECT_HASH/OUTLINE_ID/source-HASH.bin` (immutable bytes) |
+| Supplied evidence attachments | Matching `artifact-HASH.bin` files with separate evidence distinctions |
+| Outline/region identity, spans, context, and attributed annotations | `outline.json`, preserved verbatim |
+| Obsidian return destinations and labels | `obsidian-links.json` (no note prose) |
+| Reader diagram renderings | `diagram-renders.json` + immutable SVG `artifact-HASH.bin` blobs |
+| Saved investigation question, correction, conclusion, and pending work | `investigation-PROJECT_HASH/active.json` |
+| Justification results, unfinished requests, and proposal preparations | `justification-PROJECT_HASH/` (including `pending/` and `preparations/`) |
+| Retained terminal model-call records | Workspace `model-calls/*.json` |
+| Required external parent/child records | Exact verified copies retained as dependencies (externals left untouched) |
+| Persistent store/project identity and compatibility mappings | Added once and preserved on later moves or adoptions |
 
-Unresolved transmissions must be reconciled or explicitly ended before moving
-or initially opening a copied store. Navigation/migration never sends a request.
-Ordinary source documents, Markdown/Obsidian notes, notebooks, scans/PDFs in the
-vault, explicit exported records and unrelated files stay where they are. MRW
-does not collect arbitrary record graphs or exports: the dependency closure here
-is the reader's retained evidence and the saved investigation's exact parent and
-child records. Unknown files in old MRW directories are preserved.
+### What stays outside the move
 
-These are **host-local**, outside the chosen directory: the active-location
-binding, transaction/recovery journals, writer and publication locks, output
-reservations, credentials, caches, UI/session state, VS Code return markers,
-ordinary document recovery, trusted tool settings and build/runtime outputs.
+- **Ordinary files:** Source documents, Markdown/Obsidian notes, notebooks,
+  scans/PDFs, explicit exports, and unknown files in old MRW directories remain
+  untouched. Reconcile or end unresolved transmissions before moving or opening
+  a copied store (migration never sends network requests).
+- **Host-local state:** Active-location bindings, transaction/recovery
+  journals, writer/publication locks, output reservations, credentials, caches,
+  UI/session state, VS Code return markers, ordinary document recovery, trusted
+  tool settings, and build/runtime outputs always remain outside the chosen
+  directory.
+- **Excluded workspace stores:** Active Study checkpoints, study/interaction
+  history, and retained notebook results are outside this command—use
+  [Move Workspace…](WORKSPACE_RELOCATION_DESIGN.md) to move private workspace
+  stores.
 
-Study checkpoints, study/interaction history and retained notebook results are
-outside this operation. The separate [Move Workspace workflow](WORKSPACE_RELOCATION_DESIGN.md)
-includes private workspace stores; ordinary copying or renaming does not.
+## Commit, cancellation, and recovery
 
-## Commit, cancellation and recovery
+MRW acquires writer exclusion, records content hashes and deletion identities,
+stages a full copy **on the destination filesystem**, verifies all content and
+dependencies plus unchanged source files, durably publishes the destination,
+and atomically replaces and synchronizes one **host-local active-store
+binding** as the authority switch.
 
-MRW holds writer exclusion, records exact content hashes and deletion identities,
-then copies to staging **on the destination filesystem**. It verifies complete
-retained content and dependencies and checks that the source has not changed.
-It durably publishes the destination, then atomically replaces and synchronizes
-one **host-local active-store binding**. That is the authority switch; copying
-and deletion across volumes are not one filesystem operation.
+- **Interrupted before commit:** The original remains authoritative and intact.
+  Run **MRW: Recover Artifact Move** (an incomplete staging directory lacking a
+  complete deletion inventory is preserved for inspection and its path is
+  reported).
+- **Interrupted after commit:** The destination is authoritative. Cleanup
+  deletes only inventoried MRW-owned files with matching identity and bytes,
+  never recursively deleting enclosing VS Code directories or changed/unrelated
+  files. If MRW reports **Move committed; old copies still need cleanup**, run
+  **MRW: Recover Artifact Move**—writes stay blocked until recovery completes,
+  and you must never copy the old store back over the destination.
+- **Uncertain binding sync:** Both copies are preserved and writes block;
+  recovery compares the live binding against recorded alternatives, verifies
+  contents, and synchronizes it without trusting timestamps.
+- **Unavailable bound directory:** MRW reports an error and never creates an
+  empty replacement. Restore the mount and run recovery or refresh. Run **MRW:
+  Refresh Artifact Location** in another already-open local window to rebind it
+  while keeping reader drafts.
 
-- Before commit, failure/cancellation leaves the original active and intact.
-  Run **MRW: Recover Artifact Move** after interruption. An incomplete staging
-  directory without a complete recorded deletion inventory is retained for
-  inspection and its path is reported.
-- After commit, the destination remains authoritative. Cleanup deletes only
-  inventoried MRW-owned files with the same identity and bytes. It never
-  recursively deletes the enclosing VS Code directory. Changed/unrelated files
-  are preserved.
-- **Move committed; old copies still need cleanup** means the switch succeeded
-  but cleanup did not. Run **MRW: Recover Artifact Move** to retry. Operations
-  stay blocked while the persisted transaction requires recovery. Do not choose
-  the old copy or copy its contents back over the destination.
-- If binding replacement succeeds but synchronization is uncertain, both copies
-  are retained and writes block. Recovery compares the actual binding with its
-  exact recorded alternatives, verifies contents and synchronizes it. A journal
-  phase or directory timestamp cannot select authority.
-
-Successful completion means the old inventoried artifact payloads were removed.
-An unavailable bound directory produces an error; MRW never creates an empty
-replacement. Restore its mount and run recovery/refresh. **MRW: Refresh Artifact
-Location** rebinds an already open updated window after another local window
-moved its store; it retains reader drafts. Stale clients cannot write to the old
-location. MRW's locks coordinate updated local processes in the same VS Code
-user-data installation; they do not coordinate different computers, profiles or
-arbitrary filesystem edits. Use one active writing installation per store.
+Locks coordinate local processes within one VS Code user-data installation—not
+multiple computers, profiles, or manual filesystem edits. Always keep only one
+active writing installation per store.
 
 ## Open a complete synchronized copy on another computer
 
-Relocation and network synchronization are separate. Use your existing
-synchronization arrangement only with a filesystem that preserves MRW's required
-publication and private permissions. MRW installs no synchronization service.
+Relocation and network synchronization are separate. Use your own sync tool
+only on filesystems preserving private permissions and atomic publication:
 
-1. Stop writing on the first computer. Finish recovery and close MRW windows
-   using the store. Wait for your synchronization tool to finish copying the
-   entire selected artifact directory, including its identity, manifest and
-   generation files. Verify ownership and permissions on the receiving host after initial creation
-   and later replacement. Windows-backed private stores
-   are not qualified for this handover.
-2. On the receiving computer, open a workspace with one local folder for each
-   project in the store. This workspace must have no existing MRW saved artifacts
-   or store binding. There is no replace/merge operation in this release.
-3. Run **MRW: Open Saved Work Directory…** and choose the local complete
-   copy. Map each stored project explicitly to its local folder, then confirm
-   **Open saved work** and the one-writing-computer requirement.
-4. MRW verifies every required file/hash and record dependency before binding.
-   The same spelling of a directory path is never evidence of identity.
-5. When switching computers again, stop writing, close and finish synchronization
-   before opening/refreshing the other installation. Do not let both write at once.
+1. Stop writing on the first computer, finish any recovery, and close MRW
+   windows using the store. Wait until synchronization copies the **entire**
+   artifact directory (identity, manifest, and generation files) and verify
+   ownership/permissions on the receiving Linux host (Windows-backed private
+   stores are unqualified).
+2. On the receiving computer, open a workspace with one local folder per stored
+   project and **no** existing MRW saved artifacts or binding (no replace/merge
+   is supported).
+3. Run **MRW: Open Saved Work Directory…**, pick the complete local copy, map
+   each stored project explicitly to its local folder, and confirm **Open saved
+   work** along with the single-writer requirement.
+4. MRW verifies every file hash and dependency before binding (matching path
+   names alone never establish identity).
+5. Before switching back, stop writing, close MRW, and wait for complete sync.
 
-A manifest arriving first is insufficient. Missing bytes, altered records,
-unexpected active-generation files and Syncthing conflict copies cause explicit
-unavailable/conflict errors. Restore a complete consistent copy through your
-normal backup/synchronization process; MRW neither selects the newer file nor
-merges conflicting stores. Simultaneous writers whose changes have not yet
-arrived cannot be detected locally; the single-writer procedure is mandatory.
-A second-host synchronization acceptance check remains unavailable in the tested
-environment; local copied-store checks do not establish distributed safety.
+Missing bytes, altered records, unexpected active-generation files, and
+Syncthing conflict copies raise explicit unavailable/conflict errors; restore a
+consistent copy externally (MRW never merges conflicts). Simultaneous writers
+whose updates have not yet synced cannot be detected locally, so strict
+single-writer handover is mandatory. A second-host sync acceptance check has
+not been run in the tested environment.
 
 ## Existing links and boundaries
 
-Note opening/management resolves both verified path-based and logical references
-through the existing Python resolver before matching an association's exact
-retained target. Replacing/removing an existing association preserves its stored
-reference bytes; a current region's changed range never selects an earlier pin.
+- **Logical identity and `mrw-outline:v1` compatibility:** Moved stores keep a
+  persistent UUID, path-independent project IDs, and verified compatibility
+  mappings so earlier `mrw-outline:v1` references and exact pinned ranges
+  continue to resolve without rewriting immutable provenance.
+- **Opening links on another computer:** Open your mapped local workspace and
+  run **MRW: Open Link from Clipboard** with the old link (because the link's
+  saved workspace address may still name the first computer). Original-file
+  jumps may be unavailable if the source file path does not exist locally, but
+  exact retained passages and Obsidian associations remain accessible.
+- **Separate from notes:** Copying or syncing Markdown notes never copies MRW
+  saved work, and MRW never copies or rewrites your Obsidian vault.
 
-Old `mrw-outline:v1` links retain outline/region IDs, source hashes and exact
-pinned ranges. A moved store has a persistent UUID and project IDs independent
-of paths. Verified compatibility mappings preserve its earlier path-derived
-scopes. Immutable source provenance and absolute record locators stay unchanged;
-explicit local bindings/aliases resolve retained records at the new location.
-
-On another computer, open the mapped workspace yourself and use **MRW: Open Link
-from Clipboard** with the old link. Its verified store identity permits the old
-routing to resolve locally. A wrong/unbound window still offers **Copy Link and
-Open Workspace**, whose saved address may belong to the original computer.
-That button cannot invent a different local workspace address. Copy the link,
-open your mapped local workspace and use the clipboard command. Original-source
-navigation can remain unavailable if its original path is absent; exact
-retained passages and Obsidian associations remain accessible.
-
-**Copying or synchronizing a note alone does not copy its MRW saved material.**
-Moving/synchronizing the complete artifact store is the separate operation that
-makes those sources, outlines and annotations available. Obsidian URLs still
-need a corresponding local vault/note; MRW never copies or rewrites the vault.
-Handwritten work remains in the existing note/attachment workflow.
-
-Limits: 20,000 inventoried files and 512 MiB aggregate, including retained
-unreferenced generations. Managed writes publish complete copy-on-write
-generations and may temporarily require another full copy's disk space; this is
-not an archive/history browser or general garbage collector. New project-folder
-mappings are fixed at store creation/adoption in this increment. Native Windows
-backend portability and power-loss certification remain outside this release.
-The capability probe exercises private modes, file/directory synchronization,
-immutable hard-link publication and atomic replacement; it cannot prove hardware,
-driver or synchronization-service behavior under power loss.
+| Limit | Bound / constraint |
+| --- | --- |
+| Inventoried files / aggregate size | 20,000 files, 512 MiB (including retained unreferenced generations) |
+| Copy-on-write disk headroom | Managed writes publish full generations and may temporarily need another full copy's space |
+| Project-folder mappings | Fixed at store creation or adoption |
+| Out of scope | Native Windows backend portability and hardware/driver/sync power-loss certification |
 
 ## Saved-source Trash
 
 `source-status.json` is a bounded, revision-checked status record inside each
-saved-source directory. Earlier stores include it in the file inventory, and
-versioned stores include it in the generation hashes. Validation, moves and
-adoption cover the file. The file is optional for active earlier sources;
-once created its transition identity is retained through Restore. Trash never
-erases the source payload or annotations. See [controls and recovery](SAVED_SOURCE_TRASH.md).
+saved-source directory included in inventory and generation hashes, validation,
+moves, and adoption. Trash never erases source payloads or annotations. See
+[Saved source Trash](SAVED_SOURCE_TRASH.md).

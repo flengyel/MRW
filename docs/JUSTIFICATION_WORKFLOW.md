@@ -2,173 +2,170 @@
 
 <a id="justification-grounds-for-a-mathematical-claim"></a>
 
-MRW uses Justification Logic to represent and check explicit reasons for a
-mathematical claim. A retained argument shows its supporting passages,
-calculations or proof artifacts, the assumptions admitted, and the steps
-connecting those grounds to the conclusion. It answers a practical question
-when returning to an argument: **why was this claim used here?**
+MRW uses Justification Logic to represent and formally check explicit reasons
+for a mathematical claim. A retained argument links supporting passages,
+calculations, or proof artifacts to admitted assumptions and derivation steps,
+answering a practical question when you return to an argument: **why was this
+claim used here?**
 
-The reference is Sergei Artemov and Melvin Fitting,
-*Justification Logic: Reasoning with Reasons*, Cambridge Tracts in Mathematics
-216, Cambridge University Press, 2019
+The theoretical reference is Sergei Artemov and Melvin Fitting, *Justification
+Logic: Reasoning with Reasons*, Cambridge Tracts in Mathematics 216, Cambridge
+University Press, 2019
 ([publisher](https://www.cambridge.org/core/books/justification-logic/8E496BD49A8141542587B78EFBFCD5A9);
-[DOI](https://doi.org/10.1017/9781108348034)).
-MRW implements a limited part of the formal framework developed in this book.
-Its records, checker and bounded search have the specific scope described below.
+[DOI](https://doi.org/10.1017/9781108348034)). MRW implements a bounded subset
+of this framework with the scope defined below.
 
 ## Justification assertions and reasons
 
 Let `A` and `B` be formulas expressing claims, and let `s` and `t` be
-justification terms. The assertion `t:A` says that `t` is a reason for `A`.
-The term makes the reason available for inspection instead of suppressing it
-in a bare assertion of the claim. In MRW, a claim's mathematical content remains
-in its versioned prose, LaTeX, Lean or other representation; an opaque atom
-identifies that exact claim version.
+justification terms. The assertion `t:A` states that `t` is a reason for `A`,
+keeping the reason inspectable instead of hiding it inside a bare claim. In
+MRW, a claim's mathematical content stays in its versioned prose, LaTeX, Lean,
+or other representation while an opaque atom identifies that exact claim
+version.
 
 Two operations on reasons are central:
 
 | Operation | Inference | Meaning |
 | --- | --- | --- |
-| Application | From `s:(A → B)` and `t:A`, derive `(s·t):B`. | Compose a reason for an implication with a reason for its premise. |
-| Sum | From `s:A`, derive `(s+t):A`; from `t:A`, derive `(s+t):A`. | Either summand suffices as an available reason for the same claim. |
+| **Application** | From `s:(A → B)` and `t:A`, derive `(s·t):B`. | Compose a reason for an implication with a reason for its premise. |
+| **Sum** | From `s:A`, derive `(s+t):A`; from `t:A`, derive `(s+t):A`. | Either summand suffices as an available reason for the same claim. |
 
-Sum does not measure confidence, independence or additional corroboration.
-Distinct arguments may share an admission; the retained dependencies show
-that overlap.
+Sum never measures confidence, independence, or corroboration. Distinct
+arguments may share an admission, and retained dependencies make that overlap
+visible.
 
-MRW records a context: the exact admissions permitted in the argument, together
-with their sources, scope and attribution. The Lean checker verifies a
-certificate of derivation in the selected context and logic profile. The
-current profiles, `J₀` and `J(CS)`, are non-factive: deriving `t:A` alone
-does not license the further inference to `A`. Premise admission and the
-decision to rely on a claim remain explicit.
+### Profiles, contexts, and checker vs. search scope
 
-A `J(CS)` profile also identifies a constant specification: the permitted
-constant assertions about logical axioms. It is not a list of trusted authors,
-books, model providers or software. The book treats broader logics and semantic
-conditions; MRW does not implement all of them. The present subsystem adds no
-factivity axiom, positive introspection or general semantic model checker.
-The [technical specification](JUSTIFICATION_LOGIC_EXPERIMENT.md#logical-basis)
-defines the implemented syntax and rules.
+- **Non-factive profiles (`J₀` and `J(CS)`):** MRW records a context listing
+  exact permitted admissions with their sources, scope, and attribution. The
+  Lean checker verifies a derivation certificate within that context and
+  profile. Both profiles are non-factive: deriving `t:A` alone never licenses
+  inferring `A`, and every premise admission stays explicit.
+- **Constant specifications (`J(CS)`):** A `J(CS)` profile names permitted
+  constant assertions about logical axioms—not trusted authors, books, model
+  providers, or software. MRW adds no factivity axiom, positive introspection,
+  or general semantic model checker. See the
+  [logical basis](JUSTIFICATION_LOGIC_EXPERIMENT.md#logical-basis).
+- **Checker vs. bounded search:** The Lean checker verifies propositional
+  axioms, Application, Sum, modus ponens, contextual premises, and authorized
+  constant-specification steps. The
+  [bounded route search](JUSTIFICATION_ROUTE_SEARCH.md#scope-and-bounds)
+  composes admitted reason assertions through Application only (it does not
+  generate arbitrary sums, introduce constant-specification members, or perform
+  complete Hilbert search). Every returned route carries a certificate verified
+  by the checker; hitting a limit or finding no route never proves
+  underivability. The VS Code reader uses the `J₀` transport, while the generic
+  Lean API also accepts valid `J(CS)` profiles.
 
-The checker and search have different scopes. The checker supports the named
-profile's propositional axioms, Application, Sum, modus ponens, contextual
-premises and authorized constant-specification steps. The
-[bounded route search](JUSTIFICATION_ROUTE_SEARCH.md#scope-and-bounds) starts
-from admitted reason assertions and composes them through Application. It does
-not generate arbitrary sums, introduce constant-specification members or
-perform a complete Hilbert proof search. Each returned route carries a
-certificate accepted by the existing checker. Neither a limit nor an empty
-result proves that the goal is underivable. The reader uses the `J₀` transport;
-the generic Lean API also accepts valid `J(CS)` profiles within these limits.
+## Read, search, and resume grounds
 
-## Read, search and resume grounds
+### Explore an example and build the local checker
 
-Choose **Proofs → Justification…**, then **Explore Euclid’s lemma**. Read the
-claim and the supplied admissions; the source buttons show their exact retained
-text. Opening the view creates no admission or saved result.
+1. Choose **Proofs → Justification… → Explore Euclid’s lemma**. Inspect the
+   claim, admitted grounds, and source buttons (opening the view creates no
+   admission or saved record).
+2. Choose **Search under these admissions** to run the bounded Lean search and
+   retain its certificates.
+3. If the local checker is not built yet, expand **Local checker setup** and
+   choose **Build local checker**. This runs Lake against the installed Lean
+   `4.32.2` toolchain offline without downloading anything. If Lean `4.32.2` is
+   missing, install it in your workspace host terminal with:
 
-Choose **Search under these admissions** to run the bounded Lean search and
-retain its certificates. If its local checker is unavailable, expand **Local
-checker setup** and choose **Build local checker**. It runs Lake from the
-installed Lean 4.32.2 toolchain and downloads nothing. If Lean 4.32.2 is missing,
-install it in the workspace host’s terminal with
-`elan toolchain install leanprover/lean4:v4.32.2`, then retry the build.
-The checker requires the verified Linux x86-64/WSL build environment. MRW
-rejects different compiler output. The official Lean editor extension is optional.
+   ```sh
+   elan toolchain install leanprover/lean4:v4.32.2
+   ```
 
-Each route lists its admitted grounds. A source button opens the retained
-passage in the same reader; **Back to routes** restores the comparison.
-**Withdraw a ground…** creates and checks a successor context. The confirmation
-states its scope: the earlier context, source notes and old certificates remain.
-**Open earlier context** reads that predecessor without rerunning a check.
-**Return to document** returns to the originating document location and preserves
-its open buffer. An edited exact destination is reported rather than replaced.
+   Then retry the build. The checker requires the verified Linux x86-64/WSL
+   build environment (MRW rejects mismatched compiler output); the official
+   Lean editor extension is optional.
 
-Close/reopen MRW, choose **Justification…** and select the saved result. Reopening
-reads the immutable result, exact sources and recorded checker identity; it
-requires no Lean build, process or network connection. Before a search starts,
-MRW saves its exact request, source snapshots and originating document location.
-If the search fails or the reader closes, choose **Unfinished: …** in the same
-picker. It reopens that saved context without building or checking; retry is
-explicit and keeps the request ID. A completed result replaces the unfinished
-picker entry, including after an uncertain save. Earlier context bytes remain.
-If the initial context save fails, Lean is not started; keep the reader open
-and retry the save. Saved workspace locations are relative; notes-folder
-locations keep their original root. An unavailable or edited exact destination
-is reported rather than guessed.
+### Inspect routes, withdraw grounds, and reopen offline
 
-**Open an explicit context file…** accepts the existing formula/admission
-vocabulary with exact source snapshots and scoped attribution. This is a
-reviewed-input/developer route; ordinary reading never requests this file.
-For ordinary notes, use the [inference workflow](SOURCE_GROUNDS_WORKFLOW.md).
-Mathematical checking of the assertions remains separate. See the
-[bounded API and format](JUSTIFICATION_ROUTE_SEARCH.md).
+- **Inspect routes and sources:** Each route lists its admitted grounds. Click
+  a source button to view the retained passage in the same reader, and choose
+  **Back to routes** to return to the comparison.
+- **Withdraw a ground:** Choose **Withdraw a ground…** to check a successor
+  context while preserving the earlier context, source notes, and earlier
+  certificates intact. Choose **Open earlier context** to view a predecessor
+  without rerunning Lean.
+- **Return to originating document:** Choose **Return to document** to jump
+  back to the originating location while preserving open buffers (if the exact
+  target was edited, MRW reports it rather than overwriting it).
+- **Reopen completed or unfinished contexts:** Reopen **Proofs →
+  Justification…** after a restart and select a saved result to read immutable
+  certificates, exact sources, and checker identity offline without Lean or
+  network access. Before starting a search, MRW saves the request, source
+  snapshots, and originating location; if a search fails or closes early, pick
+  **Unfinished: …** in the same picker to reopen without rebuilding and retry
+  explicitly under the same request ID (completing replaces the unfinished
+  entry while preserving earlier context bytes). If the initial context save
+  fails, Lean does not start—keep the reader open and retry saving.
+
+For ordinary notes, use the
+[source-grounds workflow](SOURCE_GROUNDS_WORKFLOW.md). **Open an explicit
+context file…** is a reviewed-input/developer route accepting the explicit
+formula/admission schema (see
+[Bounded route search](JUSTIFICATION_ROUTE_SEARCH.md)); ordinary reading never
+requests it.
 
 ## Example: two proofs of Euclid's lemma
 
 If a prime divides a product, it divides one of the factors. One proof uses
 Bézout's identity; another uses unique prime factorization. The
-[walkthrough](JUSTIFICATION_EUCLID_EXAMPLE.md) gives both proofs and shows their
-distinct grounds. Withdrawing one bridge leaves the other recorded route
-available, while preserving the earlier context. The route checker verifies
-the conditional composition of those grounds, not the arithmetic proofs.
+[Euclid's lemma walkthrough](JUSTIFICATION_EUCLID_EXAMPLE.md) compares both
+proofs and shows how withdrawing one bridge leaves the alternate route intact
+while keeping the earlier context. The route checker verifies the conditional
+composition of admitted grounds, not the underlying arithmetic proofs.
 
 <a id="example-using-a-formal-proof-in-a-manuscript"></a>
 
 ## Relate a formal proof to a manuscript
 
-A formal check concerns an exact declaration in a recorded environment. Using
-it to support a manuscript also requires an admitted proof policy and a reviewed
-correspondence between the formal proposition and the prose statement. MRW
-checks how those grounds compose under the selected admissions; it does not
-automatically establish the correspondence.
-
-The [formal-proof example](JUSTIFICATION_LOGIC_EXPERIMENT.md#formal-proof-and-manuscript)
-gives the admissions and the resulting derivation.
+A formal check applies to an exact declaration in a recorded environment.
+Relying on it for a manuscript also requires an admitted proof policy and a
+reviewed correspondence between the formal proposition and the prose statement.
+MRW checks how those grounds compose under explicit admissions; it never
+establishes correspondence automatically. See the
+[formal-proof example](JUSTIFICATION_LOGIC_EXPERIMENT.md#formal-proof-and-manuscript).
 
 ## What the records establish
 
 | Record or relation | Question it answers |
 | --- | --- |
-| Provenance | Where did these bytes or this result come from? |
-| External verification | What exact artifact was checked, by which tool and environment? |
-| Premise admission | Which assertion or bridge was explicitly allowed in this argument? |
-| Checked justification | Do the stated inference steps yield the displayed conclusion under those admissions? |
-| Human assessment, recorded separately | Why were grounds or bridges accepted, challenged, qualified or withdrawn? Judgments can remain in ordinary notes. |
+| **Provenance** | Where did these bytes or this result come from? |
+| **External verification** | What exact artifact was checked, by which tool and environment? |
+| **Premise admission** | Which assertion or bridge was explicitly allowed in this argument? |
+| **Checked justification** | Do the stated inference steps yield the displayed conclusion under those admissions? |
+| **Human assessment (recorded separately)** | Why were grounds or bridges accepted, challenged, qualified, or withdrawn? |
 
 Provenance and source links identify origins and passages; a Justification Logic
-certificate checks inference under a specified profile and context. The source
-graph does not itself supply those logical steps.
-
-A citation does not automatically admit its source's assertion. A successful
-formal check does not supply the manuscript correspondence. Several citations
-may share the same underlying ground. In the logic, alternatives do not
-measure confidence or independent corroboration. The engine keeps these
-questions available for examination; mathematical judgment remains necessary.
+certificate checks inference under a specified profile and context. A citation
+never admits its assertion automatically, a formal check never supplies
+manuscript correspondence, and multiple routes never measure confidence or
+corroboration—mathematical judgment remains yours.
 
 ## Current tools
 
-| Task | Existing route and limit |
+| Task | Command and boundary |
 | --- | --- |
-| Search and compare admitted grounds | Choose **Proofs → Justification…**. The bounded reader retains checked routes and exact source snapshots, supports withdrawal and reopens completed or unfinished contexts. Write or correct an inference from selected text or saved passages, then choose its grounds for explicit admission. |
-| Inspect retained evidence in VS Code | Run **MRW: Inspect Retained Record**. Choose **Documentary warrant package** and its directory, or **Verification and matching bundle** and select both files. Inspection validates and displays existing records; it creates no admission and does not rerun Lean. |
+| **Search and compare admitted grounds** | Choose **Proofs → Justification…**. Retain checked routes and source snapshots, withdraw grounds, reopen completed or unfinished contexts, or write/correct an inference from selected text or saved passages before explicit admission. |
+| **Inspect retained evidence in VS Code** | Run **MRW: Inspect Retained Record** and choose **Documentary warrant package** (directory) or **Verification and matching bundle** (both files). Validates and displays saved records without creating admissions or rerunning Lean. |
 
-The documentary case records **that a model returned a particular passage**.
-Admitting that documentary fact does not admit the mathematical assertion
-written in the passage. An independently supported mathematical argument can
-cite its own grounds even if a model suggested the question.
+In documentary records, admitting **that a model returned a particular
+passage** does not admit the mathematical assertion inside that passage. An
+independently supported mathematical argument cites its own grounds even if a
+model suggested the question.
 
-Ordinary reading and note-taking require no claim-entry or admission form.
-Use [selected text or retained passages](SOURCE_GROUNDS_WORKFLOW.md) to write an
-inference or correct a companion proposal. Select its grounds explicitly before
-searching. The inference, supplied proposal and exact captures are versioned
-separately from the admissions.
+Ordinary reading and note-taking never require a claim-entry or admission form.
+Use [Write and correct an inference from a note](SOURCE_GROUNDS_WORKFLOW.md) to
+author or revise inferences separately from admissions.
 
 <a id="documentary-response-commands"></a>
 
-Developer commands for projecting, admitting and checking a retained model
-response are documented in the
-[technical specification](JUSTIFICATION_LOGIC_EXPERIMENT.md#executable-offline-documentary-bridge).
-The [route-search guide](JUSTIFICATION_ROUTE_SEARCH.md) gives checker setup and
-bounds; the [unfinished-context guide](UNFINISHED_CONTEXTS.md) describes resumption.
+Developer CLI commands for projecting, admitting, and checking retained model
+responses are specified in the
+[documentary bridge specification](JUSTIFICATION_LOGIC_EXPERIMENT.md#executable-offline-documentary-bridge).
+See [Bounded route search](JUSTIFICATION_ROUTE_SEARCH.md) for checker setup and
+bounds, and [Unfinished contexts](UNFINISHED_CONTEXTS.md) for resumption
+details.
