@@ -1,30 +1,33 @@
 # Resume an unfinished justification context
 
-An exact pending search remains available after the reader closes or the host
-restarts. Choose **Unfinished: …** in **Proofs → Justification…** to resume it.
+If a justification route search fails, is interrupted, or its reader closes
+before completing, MRW retains the exact pending request so you can resume it
+after a restart by choosing **Proofs → Justification… → Unfinished: …**.
 
-Search first publishes an immutable `mrw.route-intent` under the justification
-store's `pending` directory. Its request, source snapshots and Return pin are
-validated and retained before Lean starts. Opening an example does not save it.
-A failed initial publication starts no check. An uncertain save can be retried
-with the same request identity; it reuses the first captured Return location.
+## How pending intents work
 
-The picker derives unfinished/completed status from matching exact retained
-results. It never promotes a saved request to a checked result. A late successful
-result is opened as that result, rather than searched again. Earlier intent
-bytes remain; completed intents are suppressed from the unfinished list.
+1. Before invoking Lean, search publishes an immutable `mrw.route-intent` under
+   the justification store's `pending/` directory, validating and retaining the
+   request, exact source snapshots, and Return pin (simply opening an example
+   saves nothing, and a failed initial save never starts Lean).
+2. If saving is uncertain, retry explicitly with the same request ID; MRW
+   reuses the first captured Return location.
+3. The picker derives unfinished vs. completed status from exact retained
+   results—never promoting a saved intent into a checked result. If a late
+   completed result exists, MRW opens that result rather than re-searching,
+   suppresses the unfinished entry, and preserves earlier intent bytes.
 
-Workspace Return paths use the existing relative-location encoding. External
-notes keep their recorded notes root; choosing a different notes folder cannot
-redirect an earlier Return location. The existing navigation authorization and
-exact-revision checks still govern opening that destination. MRW does not save
-or reconstruct ordinary editor buffers.
+## Return pins, storage, and limits
 
-Managed publication, movement, interrupted HEAD recovery and private file locks
-remain the existing storage system's responsibility. Pending-only stores are
-included in discovery and moves. Inputs, catalog entries and total justification
-bytes stay bounded. Unpublished staging is preserved, not presented as work.
-
-General proof search and automatic paper–Lean correspondence checking remain
-outside this workflow. Formal checking is relative to the supplied admissions.
-Use [selected sources](SOURCE_GROUNDS_WORKFLOW.md) to assemble a new context.
+- **Return destinations:** Workspace paths use relative-location encoding, and
+  external notes keep their original notes root so changing `mrw.notesFolder`
+  never redirects earlier Return pins. Normal authorization and exact-revision
+  checks apply; MRW never saves or reconstructs ordinary editor buffers.
+- **Managed storage:** Pending-only stores participate in discovery, managed
+  moves, interrupted-HEAD recovery, and private file locking. Inputs, catalog
+  entries, and total justification bytes remain bounded, and unpublished
+  staging stays preserved without appearing as finished work.
+- **Scope:** Formal checking stays relative to supplied admissions; general
+  proof search and automatic paper–Lean correspondence checking remain outside
+  this workflow. Use [Write and correct an inference](SOURCE_GROUNDS_WORKFLOW.md)
+  to assemble a new context from selected sources.

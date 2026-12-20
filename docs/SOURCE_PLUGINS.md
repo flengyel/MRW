@@ -1,83 +1,91 @@
 # Source plugins: use and authoring (API 1)
 
-Source acquisition follows [the integration contract](INTEGRATION_BOUNDARIES.md).
-An adapter retains separately identified source snapshots; it does not obtain
-authority to edit an external library or execute computations. Source, lesson
-and execution capabilities remain separate.
+Source acquisition follows [the integration contract](INTEGRATION_BOUNDARIES.md):
+an adapter retains separately identified source snapshots without gaining
+authority to edit an external library or run computations. Source plugins, Lean
+lesson packs, and the optional [diagnostics companion](DIAGNOSTICS_PLUGIN.md)
+stay strictly separate—API 1 grants no maintenance, scheduling, or storage
+repair authority.
 
-The optional [diagnostics companion](DIAGNOSTICS_PLUGIN.md) uses a separate
-bounded inspection interface.
-API 1 below does not grant access to maintenance, scheduling or storage repair.
+## Built-in sources and plugin management
 
-**Import Source…** lists enabled sources. **Sources and References…** also
-offers direct commands for Stacks Project, Kerodon, Clowder and nLab.
-Use [**Import Clowder…**](CLOWDER_WORKFLOW.md) for a Clowder tag page or
-[**Import nLab Page…**](NLAB_WORKFLOW.md) for a named page or heading.
-**Add Source Plugin…** registers a local JSON profile or a selected installed
-Python adapter. No window reload or VSIX rebuild is required.
-**Manage Source Plugins…** enables, disables or removes registrations.
+| Command | Behavior |
+| --- | --- |
+| **MRW: Import Source…** | Lists all enabled sources (built-in and user-registered). **Sources and references…** also exposes direct commands for Stacks Project, Kerodon, [Clowder](CLOWDER_WORKFLOW.md), and [nLab](NLAB_WORKFLOW.md). |
+| **MRW: Add Source Plugin…** | Registers a local data-only JSON profile or an installed Python adapter (no window reload or VSIX rebuild needed). |
+| **MRW: Manage Source Plugins…** | Enables, disables, or removes registrations (including built-ins). |
 
-A profile is data selecting an installed parser family. An adapter is trusted
-installed code running with your account's permissions. Its Python subprocess
-is not a sandbox. MRW does not discover executable workspace files or execute
-code supplied by a website. Merely listing installed entry points reads package
-metadata; selecting and confirming **Enable adapter** loads the selected code.
+- **Data-only profile:** Selects an installed parser family using JSON data.
+- **Python adapter:** Trusted installed code running with your account's
+  permissions (its Python subprocess is **not** a sandbox). MRW never discovers
+  executable workspace files or executes code from a website. Listing installed
+  entry points reads package metadata only; confirming **Enable adapter** loads
+  the selected code.
 
 ## A working external profile
 
-Download [gerby-example.json](../examples/source-plugins/gerby-example.json) to
-any directory outside the MRW installation. In **Add Source Plugin…**, choose
-**Data-only source profile**, then that file. Use **Import Source… → External
-Gerby profile example** and enter `0004`. Review the revision/hash and destination,
-then import. This deliberately uses Kerodon's supported HTML with a separate
-example namespace; it does not claim support for another site.
+1. Download [gerby-example.json](../examples/source-plugins/gerby-example.json)
+   to any directory outside the MRW installation.
+2. Run **MRW: Add Source Plugin… → Data-only source profile** and pick that
+   file.
+3. Run **MRW: Import Source… → External Gerby profile example**, enter `0004`,
+   review the hash and destination, and confirm import. (This uses Kerodon's
+   supported HTML under an example namespace and does not claim support for
+   other sites.)
 
-The complete profile is the manifest below. `gerby-html-v1` expects the current
-Kerodon section structure, including complete tagged statements and proof
-articles. Different selectors, asset handling or revision conventions need a
-parser change, not a guessed configuration. `nlab-html-v1` expects nLab revision
-bodies and headings. The built-in `stacks-git-v1` acquisition is not configurable
-as a data-only profile. Clowder uses its own adapter for its static tag pages.
-PreTeXt remains a candidate for another adapter.
+Built-in parser families:
+
+- `gerby-html-v1`: Expects Kerodon's section HTML structure (tagged statements
+  and proof articles). Different selectors, asset layouts, or revision schemes
+  require a parser change rather than configuration guessing.
+- `nlab-html-v1`: Expects nLab revision bodies and headings.
+- `stacks-git-v1` and Clowder: Dedicated built-in adapters (not configurable as
+  data-only profiles). PreTeXt remains a candidate for a future adapter.
 
 ## A working external Python adapter
 
-Copy [the adapter template](../examples/source-plugins/adapter) outside MRW.
-Create a Python 3.11+ environment and install it there, for example:
+1. Copy [the adapter template](../examples/source-plugins/adapter) outside the
+   MRW installation and install it into a Python 3.11+ virtual environment:
 
-```sh
-python3 -m venv ~/venvs/mrw-sources
-~/venvs/mrw-sources/bin/python -m pip install /path/to/copied/adapter
-```
+   ```sh
+   python3 -m venv ~/venvs/mrw-sources
+   ~/venvs/mrw-sources/bin/python -m pip install /path/to/copied/adapter
+   ```
 
-Set **MRW: Python Executable** (`mrw.pythonExecutable`, User or Remote setting)
-to that environment's Python. Use **Add Source Plugin… → Installed Python
-adapter → example (mrw-example-source)** and confirm the trusted-code prompt.
-Then **Import Source… → External Python adapter example → 0004**. Ordinary
-reading uses the bundled MRW core. Python finds the external entry point in the
-configured interpreter's installed packages. Other optional tools retain their
-own requirements.
+2. Set **MRW: Python Executable** (`mrw.pythonExecutable`, User or Remote
+   setting) to that environment's Python.
+3. Run **MRW: Add Source Plugin… → Installed Python adapter → example
+   (mrw-example-source)** and confirm the trusted-code prompt.
+4. Run **MRW: Import Source… → External Python adapter example** and enter
+   `0004`.
 
-The entry-point group is `mrw.sources`. Each named entry points to a zero-argument
-factory returning an adapter with `.manifest` and these methods:
+Ordinary reading continues using the bundled MRW core while Python loads the
+entry point from your configured interpreter's installed packages.
 
-| Method | Input and result |
+### Adapter interface (`mrw.sources`)
+
+Register a zero-argument factory under entry-point group `mrw.sources` that
+returns an adapter with `.manifest` and five methods:
+
+| Method | Input → result |
 | --- | --- |
-| `recognize(value)` | User input string → bool; no acquisition |
+| `recognize(value)` | User input string → `bool` (no network acquisition) |
 | `normalize(value)` | Input → `{itemId, revision, fragment, canonicalUrl}` |
-| `plan(item, host)` | Normalized item, core acquisition helper → acquisition plan |
-| `parse(item, resources, plan)` | Item, `{name: bytes}`, plan → display model |
-| `live_url(item)` | Item → declared-origin HTTPS URL of the current page |
+| `plan(item, host)` | Normalized item + core acquisition helper → acquisition plan |
+| `parse(item, resources, plan)` | Item + `{name: bytes}` + plan → display model |
+| `live_url(item)` | Item → declared-origin HTTPS URL of the current live page |
 
-`ProfileAdapter` in `mrw.source_adapters` supplies these methods for the installed
-parser families; the template subclasses it. For a new format, override `plan`
-and `parse`, or implement all five operations. Public helpers in `mrw.source_api`
-include `API_VERSION`, `SourceDocument`, `source_span`, `normalize`, `qualified`
-and `page_url`. Parsers receive no saved-store object. They return data; the core
-validates, hashes and persists it.
+Subclass `ProfileAdapter` in `mrw.source_adapters` for existing parser
+families, or override `plan`/`parse` (or all five methods) for a new format.
+Public helpers in `mrw.source_api` include `API_VERSION`, `SourceDocument`,
+`source_span`, `normalize`, `qualified`, and `page_url`. Parsers never receive
+a saved-store handle; they return data that the core validates, hashes, and
+persists.
 
-The plan calls `host.fetch(name, url, limit=2097152)` for every dependency, including
-revision-discovery responses. It returns:
+### Acquisition helper and HTTPS restrictions
+
+Call `host.fetch(name, url, limit=2097152)` inside `plan` for every dependency
+(including revision-discovery requests) and return:
 
 ```python
 {
@@ -87,25 +95,22 @@ revision-discovery responses. It returns:
 }
 ```
 
-Core uses `live_url` for current-page navigation. A revision URL belongs in the
-item and retained resource URL; these are separate from that current-page URL.
-Revision kinds are `git`, `upstream-revision` and `dated-snapshot`. An optional
-`identityKey` string supplies a deterministic acquisition key (used to preserve
-existing Stacks/Kerodon identities). Its authority is still constrained by source
-namespace, exact bytes and private scope; it cannot overwrite a conflicting source.
-
-Fetching allows at most eight resources (sixteen for the built-in Clowder
-adapter), 2 MiB of combined UTF-8 bytes and 25 seconds for each response. It
-requires exact declared HTTPS origins. Redirects, credential URLs, proxies and
-fragments in fetch URLs are rejected. Clowder can retain same-site published SVG
-files during import. The offline reader renders them with the restricted SVG
-vocabulary and runs only its bundled renderer. Executable adapters are trusted
-code and can perform their own I/O. Use the helper to retain complete
-acquisition provenance.
+- Core uses `live_url` for current-page navigation, keeping revision URLs
+  separate in the item and retained resource metadata. Revision kinds are
+  `git`, `upstream-revision`, and `dated-snapshot`. An optional `identityKey`
+  preserves deterministic IDs (as in Stacks/Kerodon) within namespace, byte,
+  and scope constraints without overwriting conflicting sources.
+- **Fetch bounds:** At most **8 resources** (**16** for built-in Clowder),
+  **2 MiB** combined UTF-8 bytes, and **25 seconds** per response.
+- **HTTPS rules:** Exact declared HTTPS origins only; redirects, embedded
+  credentials, proxies, and URL fragments are rejected. Clowder retains
+  same-site SVGs rendered offline through the restricted SVG vocabulary.
+  Because executable adapters are trusted code, use `host.fetch` to preserve
+  complete acquisition provenance.
 
 ## Manifest
 
-All fields are required; unknown fields/API versions are rejected:
+Every field is required; unknown fields and API versions are rejected:
 
 ```json
 {
@@ -122,32 +127,25 @@ All fields are required; unknown fields/API versions are rejected:
 }
 ```
 
-`sourceId` is a lowercase namespace (letters, digits, hyphens, max 64). It does
-not change when a plugin/API version changes. `pluginId` names the producer;
-`pluginVersion` names its implementation revision. Conflicting namespace
-registrations are rejected, including a removed namespace claimed by a different
-plugin. The four capabilities are independent. A hashed snapshot need not claim
-an upstream numbered revision or support embedding.
-
-`origins[0]` is the canonical website. `itemPath` contains one `{id}`;
-`revisionPath`, when supplied, also contains `{revision}`. `identifier` is `tag`
-(four alphanumeric characters) or `page` (case-sensitive Unicode name). Other
-adapter formats can implement normalization themselves. Spaces in named-page
-URLs use `+`, literal plus uses `%2B`; retained item IDs percent-encode spaces,
-plus and slash reversibly. Fragments never become part of item identity.
-
-Registrations are local to the workspace host, normally
-`~/.config/mrw/source-plugins.json` (`XDG_CONFIG_HOME` is respected). The optional
-absolute `MRW_SOURCE_PLUGIN_REGISTRY` environment path is useful for isolated
-checks. Registration data is not loaded from a note or repository. Malformed
-individual registrations produce diagnostics without disabling unrelated sources.
-Manage can disable/remove built-ins as well; removal reserves the namespace and
-never deletes saved records. Re-enabling a missing adapter still requires its
-installed Python package.
+- **Namespaces:** `sourceId` is a stable lowercase namespace (`[a-z0-9-]`, max
+  64 chars) unchanged across plugin versions. `pluginId` and `pluginVersion`
+  identify the producer and revision. Conflicting namespace claims—including
+  claiming a removed namespace with a different plugin—are rejected.
+- **URL rules:** `origins[0]` is the canonical site; `itemPath` contains one
+  `{id}`, and optional `revisionPath` also contains `{revision}`. `identifier`
+  is `tag` (4 alphanumeric chars) or `page` (case-sensitive Unicode name: `+`
+  for spaces and `%2B` for literal `+` in URLs; retained IDs reversibly
+  percent-encode spaces, `+`, and `/`). Fragments never enter item identity.
+- **Registry storage:** Registrations live host-locally in
+  `~/.config/mrw/source-plugins.json` (respecting `XDG_CONFIG_HOME`; set
+  absolute `MRW_SOURCE_PLUGIN_REGISTRY` for isolated tests) and are never read
+  from notes or repositories. Malformed entries emit diagnostics without
+  breaking unrelated sources. Removing a registration reserves its namespace
+  and never deletes saved records.
 
 ## Display model 1
 
-A parser returns:
+Return a bounded display structure from `parse`:
 
 ```python
 {
@@ -164,59 +162,52 @@ A parser returns:
 }
 ```
 
-`source` is `SourceDocument.from_bytes('/page.html', resources['page.html'])`.
-`source_span` takes half-open Unicode offsets in the BOM-free original text,
-keeps original line endings, and returns the source SHA-256 and scalar range.
-Every part must map to a nonempty exact span (max 256 KiB). There are at most
-128 parts, 129 choices and 2 MiB of display data. These larger bounds apply to
-new plugin snapshots; earlier ordinary-source formats retain their bounds.
-nLab's inspected page has 66 headings, which required lifting the new import
-bound above 64. Choices select `[first,last)` including subsections. A supplied
-fragment must resolve uniquely; `default` identifies its choice.
+Construct `source = SourceDocument.from_bytes('/page.html', resources['page.html'])`.
+`source_span` accepts half-open Unicode offsets in BOM-free text, preserves
+original line endings, and emits the source SHA-256 and scalar range.
 
-Roles are `context`, `statement`, `proof`; formats `html` and `tex`. Optional
-`navigation` contains `chapter`, `chapter_tag`, `section_number`, `previous`,
-`next`; each neighbour is null or `{title,tag}`. This preserves Stacks chapter
-navigation without a source-specific reader branch. A result can supply a
-chapter with a null section number and neighbours.
+| Display bound / field | Constraint |
+| --- | --- |
+| Parts per snapshot | Max **128** (each mapped to a nonempty span up to **256 KiB**) |
+| Section choices | Max **129** (half-open `[first, last)` ranges; supplied fragments must resolve uniquely) |
+| Total display payload | Max **2 MiB** |
+| Part roles / formats | Roles: `context`, `statement`, `proof` · Formats: `html`, `tex` |
+| Optional `navigation` | `chapter`, `chapter_tag`, `section_number`, `previous`, `next` (each neighbor `null` or `{title, tag}`) |
 
-Supported tokens:
+### Supported tokens and safe rendering
 
-- `text`, `raw`, `math`: `text` string (`math` may include `display: true`).
-- `paragraph`: separator.
-- `em`, `strong`, `code`, `group`, `slogan`: `children` tokens.
-- `list`: `ordered` boolean and `items` arrays of tokens.
-- `reference`: `tag`, `label`, `retained` boolean; core supplies source namespace.
+- `text`, `raw`, `math`: `text` string (`math` accepts optional `display: true`).
+- `paragraph`: block separator.
+- `em`, `strong`, `code`, `group`, `slogan`: nested `children` tokens.
+- `list`: `ordered` boolean and `items` token arrays.
+- `reference`: `tag`, `label`, `retained` boolean (core supplies namespace).
 - `link`: `url` (HTTP(S) or local `#fragment`) and `label`.
-- `anchor`: original `name` for exact local navigation.
-- `mathml`, `svg`: `text` containing restricted inert XML, validated by both core
-  and reader. `mrw.source_rendering.safe_tree` converts parsed nodes with a
-  whitelist, rewrites local SVG IDs/references and uses theme color for black ink.
+- `anchor`: original `name` for local navigation.
+- `mathml`, `svg`: restricted inert XML validated by both core and reader
+  (`mrw.source_rendering.safe_tree` applies an allowlist, rewrites local SVG
+  IDs/references, and maps black ink to theme color).
 
-Source HTML is never inserted directly. Active elements, external resources,
-foreign objects and event handlers are rejected. Unsupported mathematics/media
-must emit a visible `raw` fallback at its location and a part `warning`. The
-original bytes remain available. The supported vocabularies/attributes and size,
-nesting and token bounds are defined in `mrw.source_rendering` and rechecked in
-`vscode/src/sourceRendering.js`; new constructs require a model/API extension,
-not arbitrary HTML execution.
+Source HTML is never injected directly: active elements, external resources,
+foreign objects, and event handlers are rejected. Unsupported media must emit a
+visible `raw` fallback and part `warning` while keeping original bytes
+available. Vocabularies and nesting/size bounds are enforced in
+`mrw.source_rendering` and rechecked in `vscode/src/sourceRendering.js`.
 
 ## Retention and upgrades
 
-The core writes `mrw.source-snapshot` version 1 with original resource hashes,
-URLs and bytes, item, revision evidence, UTC acquisition time, selected scope,
-attribution, display/mappings and producer API/plugin/version. Existing source
-records and links are preserved; this is not a storage migration.
+Core publishes `mrw.source-snapshot` version 1 containing resource hashes,
+URLs, exact bytes, item/revision evidence, UTC acquisition time, selected
+scope, attribution, normalized display/mappings, and producer metadata—keeping
+existing source records and links intact without storage migration.
 
-Offline reopening, annotations and exact copied citations use only this retained
-snapshot. Disabling, removing or upgrading a plugin does not reparse it. Identical
-reimport reopens its existing record and annotations. Changed bytes create a new
-record. **Reparse Saved Source…** explicitly creates a derived copy from retained
-bytes with the current plugin; it requires the plugin and supports new plugin
-snapshots. Earlier format imports remain readable but do not offer this reparse
-path. No annotations are moved to the copy. Its producer and `derivedFrom` identify
-the relationship; earlier references keep working. A changed selected heading
-that no longer exists causes an error, not a fallback to the whole page.
+- Offline reopening, annotations, and copied citations read only the retained
+  snapshot; disabling, removing, or upgrading a plugin never reparses it.
+- Identical reimports reopen the existing record and annotations; changed bytes
+  create a new record.
+- **MRW: Reparse Saved Source…** explicitly creates a derived snapshot from
+  retained bytes using the active plugin (new plugin snapshots only; never
+  moves annotations; records `derivedFrom` while keeping earlier links valid;
+  missing headings error rather than falling back to the whole page).
 
-These checks validate structure, byte provenance and navigation. They do not
-check mathematical correctness or certify an upstream revision label.
+These checks validate structure, byte provenance, and navigation—not
+mathematical correctness or upstream revision claims.

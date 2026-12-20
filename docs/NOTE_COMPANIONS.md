@@ -1,77 +1,72 @@
 # Notes applications and the MRW handoff
 
-MRW opens ordinary Markdown notes in VS Code. A configured notes application
-can create notes using its own templates and filenames. Obsidian is optional.
+MRW opens ordinary Markdown notes directly in VS Code and delegates new-note
+creation to your configured notes application so your existing templates and
+filenames stay in charge. Obsidian and Emacs are optional; see
 [Integration boundaries](INTEGRATION_BOUNDARIES.md).
 
 ## Develop and link notes
 
-A source note can contain a question, a calculation or part of an argument.
-Link it to an exact passage when the source matters. An ordinary note remains
-editable after it is linked. The link identifies the retained passage and its
-revision.
+A source note can hold a question, a calculation, or part of an argument. Link
+it to an exact retained passage whenever provenance matters—both the source
+annotation and the linked note remain independently editable afterward, while
+the link pins the retained passage and its revision.
 
 ## Start a note from MRW
 
-Choose **Reading and notes → New note in your authoring application…**,
-**New Note…** in the **MRW Document** menu, or run **MRW: New Note…** from the Command Palette.
+Choose **Reading and notes → New note in your authoring application…**, **New
+Note…** in the **MRW Document** menu, or **MRW: New Note…** in the Command
+Palette:
 
-- For a configured Obsidian vault, MRW brings Obsidian forward and runs your
-  explicitly selected template creation command. An unset command stops with
-  configuration instructions; there is no plain-file fallback. Complete its prompts in Obsidian; it supplies the
-  template and filename. See [configuration](OBSIDIAN_WORKFLOW.md#new-note).
-- For another notes folder, MRW opens a blank VS Code Markdown editor beside
-  the current document. Use Save to choose its filename and location.
+| Selected notes folder | Behavior |
+| --- | --- |
+| Configured Obsidian vault | Brings Obsidian forward and runs your configured template-creation command. An unset command stops with setup instructions (no plain-file fallback). Obsidian owns prompts, templates, and filenames ([Obsidian New Note](OBSIDIAN_WORKFLOW.md#new-note)). |
+| Any other folder | Opens a blank VS Code Markdown editor beside your current document; use Save to choose filename and location. |
 
-Your current MRW document stays open. Use **Open in MRW** from Obsidian to return
-with the note, or select it through **Open Document**. For other kinds of
-documents, use their authoring application or VS Code extension, then open the
-file in MRW. For retained passages, MRW can also [start a capture in Emacs](#capture-a-passage-in-emacs).
+Your current MRW document stays open. Return from Obsidian with **Open in
+MRW**, or open the file via **Open Document…**. For non-Markdown files, create
+them in their authoring app or VS Code extension and open them in MRW. For
+retained passages, you can also
+[capture a passage in Emacs](#capture-a-passage-in-emacs).
 
-For a saved reader annotation, **Link another note…** reuses that creation
-command or selects an existing note. Save the file in its native editor, then
-choose **Confirm selected saved note and link** to publish the association.
-[Continue an annotation](OBSIDIAN_WORKFLOW.md#continue-a-reader-annotation)
-describes optional copying, association, selected-format validation and recovery.
-Source annotations and linked notes remain independently editable. One source note
-can link several notes, and one note can combine several sources. Linking
-preserves an attributed source snapshot; it requires no matching prose or
-retirement of the source annotation.
+### Continue a saved reader annotation
+
+On any saved reader annotation, choose **Link another note…** to run your
+creation command or select an existing note, save in its native editor, and
+choose **Confirm selected saved note and link**. See
+[Continue a reader annotation](OBSIDIAN_WORKFLOW.md#continue-a-reader-annotation)
+for optional copying, format validation, and recovery. Links are many-to-many
+and preserve an attributed source snapshot without requiring matching prose or
+retiring the source annotation.
 
 ## Obsidian handoff
 
-[Configure the handoff](OBSIDIAN_WORKFLOW.md#new-note) with a vault root and the
-Obsidian command that already creates your notes. A Templater creation command
-uses the template already configured in Obsidian. Obsidian supplies the
-prompts, filename and save operation. MRW keeps the source open and
-records where to return.
-
-Creating a note uses the Obsidian CLI. Opening an existing note uses the desktop
-URI handler and does not need the CLI. Returning from Obsidian uses the optional
-Open in MRW command or an MRW note link. The [handoff details](OBSIDIAN_WORKFLOW.md#what-the-handoff-does)
-distinguish these routes. Sending a command does not prove that a note was saved;
-MRW does not infer its filename or scan for a newly created file.
+Configure your vault root and template-creation command in
+[Obsidian setup](OBSIDIAN_WORKFLOW.md#new-note). Creating a note uses the
+Obsidian CLI, opening an existing note uses the desktop URI handler (no CLI
+needed), and returning uses the optional **Open in MRW** command or an MRW note
+link (see [What the handoff does](OBSIDIAN_WORKFLOW.md#what-the-handoff-does)).
+Dispatching a creation command never proves the note was saved, and MRW never
+guesses or scans for new filenames.
 
 ## Capture a passage in Emacs
 
-Use **Capture passage in Emacs** in a saved source’s passage tools, or choose
-**MRW: Capture Passage in Emacs…** and select a saved passage. The command opens
-an Emacs draft with the retained passage and a link to its exact revision. Add
-your own note and finish with `C-c C-c`, or cancel with `C-c C-k`. Emacs owns the
-destination and Save. A request sent to `emacsclient` does not indicate a saved
-note. If the result is unclear, check Emacs before sending the passage again.
+Choose **Capture passage in Emacs** in a saved source's passage tools, or run
+**MRW: Capture Passage in Emacs…** and pick a saved passage. MRW opens an Emacs
+capture draft carrying the retained passage and a link to its exact revision.
+Add your note and press `C-c C-c` to finish (or `C-c C-k` to cancel). Emacs
+owns the file destination and Save; if dispatch is unclear, check Emacs before
+sending again.
 
 ### Set up a capture template
 
-Run Emacs and `emacsclient` on the same Linux host as the MRW extension. For
-VS Code in WSL, use Emacs in the same distribution. In the Emacs session you
-intend to use, load `org-protocol` and run `M-x server-start`. MRW calls
-`emacsclient` on the extension host’s PATH. Use the default local server.
-The examples below use Org 9.7’s per-template capture hook.
+Run Emacs and `emacsclient` on the same Linux/WSL host as the MRW extension,
+load `org-protocol`, and run `M-x server-start` (MRW calls `emacsclient` on
+`PATH` against the default local server). The examples below use Org 9.7's
+per-template `:hook`.
 
-Add this shared hook to your Emacs configuration. It inserts the source link
-and passage after Org has expanded the template. Org escapes lines that could
-otherwise end the example block. The link still identifies the exact text.
+Add this shared hook to your Emacs configuration to append the source link and
+escaped passage after Org expands the template:
 
 ```elisp
 (require 'org-protocol)
@@ -87,14 +82,14 @@ otherwise end the example block. The link still identifies the exact text.
                 "\n#+end_example\n")))))
 ```
 
-**Denote.** Install the `denote` Emacs package and set `denote-directory` to
-your notes folder. Denote supplies its usual title and keyword prompts.
-The following capture entry fits Christian Tietze’s setup with one Org file per
-note. Denote generates the identifier and filename. Set **MRW: Org Capture
-Backend** to **denote** and **MRW: Org Capture Template** to `m`, or use your
-own capture key in both programs.
-[Tietze’s EmacsConf setup](https://emacsconf.org/2025/talks/zettelkasten/) ·
-[Denote capture documentation](https://protesilaos.com/emacs/denote)
+#### Denote
+
+Install `denote`, set `denote-directory` to your notes folder, and configure
+**MRW: Org Capture Backend** to `denote` and **MRW: Org Capture Template** to
+`m` (or your chosen key in both tools). Denote handles title/keyword prompts
+and filename IDs
+([Tietze's EmacsConf setup](https://emacsconf.org/2025/talks/zettelkasten/) ·
+[Denote manual](https://protesilaos.com/emacs/denote)):
 
 ```elisp
 (require 'denote)
@@ -109,13 +104,13 @@ own capture key in both programs.
                :hook my-mrw-insert-passage))
 ```
 
-**Org-roam.** Use your `org-roam-directory` and enable
-`org-roam-db-autosync-mode` so Org-roam can find a node by its reference. This
-example uses a capture key in `org-roam-capture-ref-templates`. If a node
-already has that exact passage as a reference, Org-roam can capture into that
-node. Set **MRW: Org Capture Backend** to **org-roam** and **MRW: Org Capture
-Template** to `m`. The adapter uses Org-roam 2.3.1’s `roam-ref` protocol.
-[Org-roam protocol documentation](https://www.orgroam.com/manual.html)
+#### Org-roam
+
+Configure `org-roam-directory`, enable `org-roam-db-autosync-mode`, and set
+**MRW: Org Capture Backend** to `org-roam` and **MRW: Org Capture Template** to
+`m` (uses Org-roam 2.3.1's `roam-ref` protocol so existing nodes referencing
+the same passage can be reused; see the
+[Org-roam manual](https://www.orgroam.com/manual.html)):
 
 ```elisp
 (require 'org-roam-protocol)
@@ -127,27 +122,25 @@ Template** to `m`. The adapter uses Org-roam 2.3.1’s `roam-ref` protocol.
                :hook my-mrw-insert-passage))
 ```
 
-### Return to the passage
+### Return to the passage from Emacs
 
-Register the VS Code link type in Org to follow the saved link with `C-c C-o`.
-This example uses the system URL handler through `browse-url`. On WSL the
-opener must forward `vscode:` links to Windows VS Code. If the handler is
-unavailable, copy the URL and use **MRW: Open Link from Clipboard** in the
-workspace that retained the passage. The link needs that workspace’s retained
-source store.
+Register the `vscode` link type in Org so `C-c C-o` opens the saved link via
+`browse-url` (under WSL, ensure your opener forwards `vscode:` URLs to Windows
+VS Code; otherwise copy the URL and run **MRW: Open Link from Clipboard** in
+the owning workspace):
 
 ```elisp
 (org-link-set-parameters "vscode" :follow
   (lambda (target _) (browse-url (concat "vscode:" target))))
 ```
 
-Reopen the resulting note in Denote or Org-roam for editing and backlinks.
-MRW can open an `.org` file in the native text editor through **Open Document**.
-Its Contents and backlinks for ordinary notes are Markdown features.
+Edit and follow backlinks inside Denote or Org-roam. MRW can open `.org` files
+as plain text via **Open Document…**, while MRW's Contents and backlinks apply
+to Markdown notes.
 
-## The Archive
+## The Archive (proposed)
 
-The Archive documents `match`, `search` and `matchOrCreate` URLs. The first two
-match notes by query. Use `matchOrCreate` only for explicit creation. An MRW
-adapter would need verified note-opening and return behavior on macOS.
-[The Archive’s help](https://zettelkasten.de/the-archive/help/)
+The Archive documents `match`, `search`, and `matchOrCreate` URLs (use
+`matchOrCreate` only for explicit creation). An MRW adapter remains unbuilt and
+would require verified macOS note-opening and return behavior
+([The Archive help](https://zettelkasten.de/the-archive/help/)).

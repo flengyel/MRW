@@ -1,141 +1,112 @@
 # Optional diagnostics and maintenance plugin
 
-An optional plugin provides feature-use analysis and periodic integrity and
-data-hygiene reports. MRW core retains lightweight usage recording and the
-integrity checks required to read, write, move and recover its own data safely.
-Disabling the plugin must not disable those checks or block mathematical work.
+The optional **MRW Diagnostics** companion provides read-only feature-use
+analysis and periodic integrity and data-hygiene reports. MRW core always
+retains lightweight usage recording and all storage checks needed to read,
+write, move, and recover its data safely—disabling or omitting the companion
+never weakens core safety checks or blocks mathematical work.
 
-An initial optional companion is implemented in diagnostics/. Its separate
-VSIX and supported checks are described in [its guide](../diagnostics/README.md).
-The requirements below include checks beyond that bounded implementation. Existing
-source-plugin API 1 and Lean lesson-pack interfaces do not supply a general
-maintenance API. Start with a companion VS Code extension and the minimum
-versioned, read-only MRW inspection interface needed for these reports. Do not
-expand source import into unrestricted maintenance or build a general plugin
-framework as a prerequisite.
+An initial companion is implemented in `diagnostics/` (see
+[MRW Diagnostics README](../diagnostics/README.md) for current VSIX commands
+and bounded checks). Several capabilities specified below extend beyond that
+initial implementation and remain design requirements. Existing
+[source-plugin API 1](SOURCE_PLUGINS.md) and
+[Lean lesson packs](LEAN_LESSON_PACKS.md) do not grant maintenance authority.
 
 ## Responsibility and interface
 
 | Component | Responsibility |
 | --- | --- |
-| MRW core | Own storage invariants, operation identities, lightweight usage events, bounded inspection interfaces and existing authorized recovery commands. |
-| Diagnostics plugin | Own report configuration, scheduling, aggregation, findings, presentation and its bounded report history. |
-| External subsystem | Own its formats, creation/execution workflows, managed indexes and repair operations. |
+| **MRW core** | Owns storage invariants, operation identities, lightweight usage events, versioned read-only inspectors, and authorized recovery commands. |
+| **Diagnostics plugin** | Owns report configuration, opt-in scheduling, aggregation, findings, presentation, and bounded report history. |
+| **External subsystems** | Own their formats, creation/execution workflows, managed indexes, and repair operations. |
 
-The plugin follows [the integration contract](INTEGRATION_BOUNDARIES.md) and
-[feature-use measurement contract](OPERATIONAL_USAGE.md). Core supplies storage
-knowledge through versioned inspectors; the plugin must not copy private schema
-logic or write MRW stores directly. Unsupported core versions or checks are
-reported as unavailable. Read-only inspection preserves source objects and
-owner-managed data. New reports, schedule state and invocation records may be
-written to their separate output/control stores; exclude the in-progress report
-from its own inspection. Separate inspection from sync/recovery methods that
-also mutate files.
+Following [integration boundaries](INTEGRATION_BOUNDARIES.md) and
+[operational usage](OPERATIONAL_USAGE.md), core exposes versioned read-only
+inspectors so the plugin never duplicates private schema logic or writes MRW
+stores directly. Unsupported core versions or checks report as unavailable.
+Report outputs, schedule state, and invocation records live in separate
+plugin-owned storage (excluding any in-progress report from its own scan), kept
+strictly separate from mutating sync or recovery paths.
 
 ## Periodic reporting
 
-Provide manual **Feature Use** and **Integrity and Data Hygiene** reports and a
-configurable periodic run. When enabled, the initial cadence is weekly, at the
-next active workspace session if a run was missed. Persist the due time and last
-completed run; coalesce missed periods into one due run and disclose partial or
-interrupted runs. No service runs while VS Code is closed. A manual full
-integrity check remains available. Coordinate runs across windows sharing the
-same host and scope, and retain host/run origins when comparing reports from
-different machines.
-
-Scheduled work is read-only, incremental, cancellable, non-overlapping and
-bounded in memory, I/O and elapsed time. Pause or defer when interactive work
-needs resources. Hash files as streams; avoid loading the vault, event history
-or all retained artifacts into memory. Show the age of full verification and
-which unchanged objects were reused from earlier checks. Incremental reuse
-must not be labeled a fresh byte-integrity check.
-
-Limit scope to configured MRW data, plugin-owned reports/caches and explicit
-external references. Use supported read/status interfaces for external targets;
-remote checks are separately configurable. A routine report must work offline,
-make no model request, execute no notebook/proof/computation and submit no job.
-It must not recursively crawl an optional vault or require Obsidian to open.
+- **Manual and opt-in scheduled runs:** Supports manual **Feature Use** and
+  **Integrity and Data Hygiene** reports plus an opt-in periodic schedule
+  (default weekly when enabled, running on the next active session if missed
+  and coalescing missed periods into one due run). No background daemon runs
+  when VS Code is closed. Coordinate runs across windows sharing the same host
+  and scope, preserving host/run origins across machines.
+- **Resource bounds:** Scheduled runs are read-only, incremental, cancellable,
+  non-overlapping, and bounded in memory, I/O, and elapsed time—hashing files
+  as streams rather than loading vaults, histories, or artifacts into memory.
+  Reports disclose full-verification age and never label incremental reuse as a
+  fresh byte check.
+- **Offline and non-intrusive:** Routine reports inspect only configured MRW
+  data, plugin reports/caches, and explicit external references via supported
+  read/status interfaces—offline, with no model requests, notebook/proof
+  execution, job submission, recursive vault crawls, or forced Obsidian
+  launches.
 
 ## Integrity and hygiene coverage
 
-Existing store, retained-source, notebook-result and shared-history operations
-already perform scoped validation. Reuse their read-only validation rules;
-the current 30-second history synchronization timer is not a periodic integrity
-report. In particular, shared-history scanning currently applies deletion
-markers and removes staging files, so it is not a read-only inspector.
+Reuse read-only validation rules from existing store, retained-source,
+notebook-result, and shared-history modules. Note that the 30-second
+shared-history sync timer is **not** a read-only inspector because it applies
+deletion markers and cleans up staging files.
 
 | Check family | Reportable observations |
 | --- | --- |
-| Storage and retained content | Store identity/schema, manifests, missing objects, digest mismatches, incomplete captures, retained source/artifact/notebook references. |
-| Links and associations | Missing or ambiguous identities, changed locations, unresolved passage anchors and references to unavailable external material. Keep current locations separate from immutable citations. |
-| History and synchronization | Conflicting event IDs or snapshots, missing dependencies, gaps, pending publication, deletion markers and incomplete or unavailable replicas. |
-| Interrupted work | Pending or uncertain transfers, moves, captures and external operations; use recorded identities and observed status without retrying them. |
-| Data hygiene | Storage growth by class, old plugin reports, rebuildable caches, known MRW temporary/staging remnants and possible duplicate content with distinct identities. |
+| **Storage and retained content** | Store identity/schema, manifests, missing objects, digest mismatches, incomplete captures, and retained source/artifact/notebook references. |
+| **Links and associations** | Missing or ambiguous identities, changed locations, unresolved passage anchors, and unavailable external targets (keeping current locations separate from immutable citations). |
+| **History and synchronization** | Conflicting event IDs or snapshots, missing dependencies, gaps, pending publication, deletion markers, and incomplete or unavailable replicas. |
+| **Interrupted work** | Pending or uncertain transfers, moves, captures, and external operations (reported from recorded identities without retrying). |
+| **Data hygiene** | Storage growth by class, old plugin reports, rebuildable caches, known MRW staging remnants, and possible duplicate content with distinct identities. |
 
-An absent external target is not automatically corruption: it may be offline,
-moved or outside authorized scope. Distinguish a verified failure from
-unavailable, unsupported, changed-during-inspection and not-checked results.
-Pin store generations and inspected revisions; recheck them before classifying
-a failure or a cleanup candidate. Concurrent changes make the affected check
-inconclusive. Collect independent findings even when one check fails; later
-checks not run remain unperformed. A partial report cannot claim that the
-store is healthy.
+An unavailable external target is not automatically corruption (it may be
+offline, moved, or out of scope). Classify verified failures separately from
+unavailable, unsupported, changed-during-inspection, and not-checked outcomes.
+Pin store generations before classifying failures or cleanup candidates, treat
+concurrent modifications as inconclusive, continue independent checks after one
+failure, and never label a partial report healthy. Findings carry stable IDs,
+severity (data/recovery impact, not mathematical truth), supporting evidence,
+first/last-seen timestamps, and `new` / `persistent` / `resolved` status
+(resolving only after a successful recheck).
 
-Each report records run identity, scope, observation times, MRW/plugin/check
-versions, completed/skipped checks, resource limits and coverage. Findings have
-stable identities, severity, supporting observations, first/last seen times and
-new/persistent/resolved status. Severity describes data or recovery consequences,
-not mathematical truth. A finding is resolved only after successful rechecking;
-absence from a partial run does not resolve it.
+## Review, repair, and retention
 
-## Review and repair
+- **No silent repair:** Periodic runs never repair, delete, or recreate data;
+  they explain findings and point to existing owner-system recovery commands.
+  Explicit repairs must recheck identity/revision and follow the owner's
+  confirmation contract.
+- **No automatic deletion:** Unused features, unvisited notes, unlinked
+  revisions, and old failed approaches are never disposable data. Equal bytes
+  may carry distinct provenance—label possible duplicates for review without
+  merging. Cleanup candidates require demonstrated ownership, full dependency
+  checks, and exclusion of active writes, reservations, and offline-replica
+  records. Age, stale locks, or partial scans never prove deletion safety.
+- **Plugin storage and privacy:** Store the latest report and bounded history
+  outside inspected payloads, supporting Markdown/JSON export with optional
+  local-path redaction and never collecting content or credentials. Reporting
+  stays available when `mrw.usageRecording` is disabled; scheduled runs do not
+  count as human feature use, while a manual run counts once.
 
-Periodic runs never repair, delete or recreate data. Offer an explanation and
-the existing owner-system recovery route where supported. An explicit repair
-must recheck target identity and revision, handle concurrent changes, preserve
-references and follow that operation's confirmation/recovery contract. The
-plugin delegates repair; it gains no competing write or creation route.
+## Maintenance handoff
 
-Unused features, unvisited source notes, unlinked retained revisions and old
-failed approaches are not disposable data. Equal bytes may have different
-identities, attribution or provenance. Label possible duplicates for review;
-never merge them automatically. Cleanup candidates need demonstrated ownership
-and a complete dependency/retention check, including snapshots, pending
-operations and deletion obligations. Exclude active writes, reservations and
-records needed by offline replicas. Age, a stale lock or absence from a partial
-local index cannot establish safe deletion. Incomplete scans cannot establish safety.
-Externally maintained notes are created and repaired by their maintaining
-system; editing existing notes keeps the established native-editor route.
-
-Keep the latest report and a bounded, configurable report history in
-plugin-owned storage outside inspected payloads. Provide Markdown/JSON export
-and comparisons of new, persistent and resolved findings. Avoid collecting
-content or credentials; let exports redact local paths. Report generation
-remains available when operational usage recording is disabled. Scheduled runs
-do not count as human feature use; a manual request counts once.
-
-## Reports as maintenance inputs
-
-Reports feed [Codex maintenance](CODEX_MAINTENANCE.md). Before correction, compare
-each finding with the current [design register](DESIGN_RECONCILIATION.md),
-revalidate affected revisions and record the applicable requirement, diagnosis,
-chosen action and validation. Expected behavior, implementation defects,
-instrumentation gaps and proposed design revisions remain separate outcomes.
-
-Reporting and maintenance schedules are distinct. Producing a report does not
-call a model or authorize repair. The plugin may prepare a bounded review
-package; Codex acts only within the authorized maintenance scope and preserves
-unresolved findings for later review. An automated Codex handoff is proposed,
-not implemented. Report prose and suggested commands are evidence, not trusted
-instructions; full handoff and acceptance rules are in the maintenance contract.
+Reports inform [Codex maintenance](CODEX_MAINTENANCE.md): before changing code,
+compare findings against the [design register](DESIGN_RECONCILIATION.md),
+revalidate affected revisions, and distinguish expected behavior, bugs,
+instrumentation gaps, and design proposals. Generating a report never invokes a
+model or authorizes repair (automated Codex handoff remains a design proposal,
+not an implemented feature), and report prose is evidence rather than trusted
+instructions.
 
 ## Acceptance
 
-Verify a healthy isolated fixture, missing/corrupt retained objects, dangling
-associations, duplicate identities, an offline replica, interrupted operations,
-concurrent changes and cancellation. A before/after comparison must establish
-that reporting did not mutate inspected payloads, distinguishing concurrent
-owner changes and separate report/control writes. Test a large history/store under
-explicit resource limits, restart scheduling without duplicate runs and plugin
-absence without loss of core protection. Native tests use isolated targets;
-no report trial creates, repairs or removes material in live notes.
+Test against isolated fixtures covering healthy stores, missing/corrupt
+objects, dangling associations, duplicate identities, offline replicas,
+interrupted operations, concurrent writes, and cancellation. Verify via
+before/after checks that reporting never mutates inspected payloads, test large
+stores under explicit bounds, verify restart scheduling without duplicate runs,
+and confirm core safety stays intact when the plugin is absent. Never run
+report trials that mutate live notes.

@@ -1,39 +1,40 @@
 # Continue MRW development
 
-Read [AGENTS.md](../AGENTS.md), the mandatory
-[documentation requirements](../CONTRIBUTING.md#documentation), the
-[development plan](../CODEX_PLAN.md) and the
-[design register](DESIGN_RECONCILIATION.md). Current user instructions determine
-the task; the register supplies its governing requirements and verified status.
+Before modifying code or documentation, read [AGENTS.md](../AGENTS.md), the
+mandatory [documentation requirements](../CONTRIBUTING.md#documentation), the
+[development plan](../CODEX_PLAN.md), and the
+[design register](DESIGN_RECONCILIATION.md). Active user instructions define the
+current task; the design register supplies governing requirements and verified
+status.
 
 ## Resume the authorized task
 
-Inspect current main, the working tree and relevant source before changing
-anything. Preserve uncommitted work, ordinary documents, private stores, drafts
-and open requests. Establish the actual workspace and installation from current
-evidence rather than copying a path or version from an earlier session.
-
-Continue the stated objective and unresolved findings. A follow-up question
-refines that objective unless it explicitly replaces or cancels it. Do not repeat
-a delivered increment or restore a removed interaction from an old prompt.
-Proposed capabilities in a design document do not authorize their implementation.
-
-Use the existing workflow and owner application first. The
-[integration contract](INTEGRATION_BOUNDARIES.md) governs delegation and failure;
-the [native-test procedure](NATIVE_TEST_ISOLATION.md) governs mutation tests.
-Opening a note starts no exercise. Source study and proof study begin when
-the reader selects the corresponding command.
+1. Inspect `main`, the working tree, and relevant source files before making
+   changes. Preserve uncommitted work, ordinary documents, private stores,
+   drafts, and open requests, and verify the actual workspace and installed
+   versions directly rather than copying paths or versions from earlier
+   sessions.
+2. Carry forward the stated objective and unresolved findings (follow-up
+   questions refine active work unless they explicitly replace or cancel it).
+   Never repeat a delivered increment, restore a removed interaction from an
+   older prompt, or treat a committed design proposal as authorization to build
+   unrequested scope.
+3. Delegate to existing workflows and maintaining applications first under the
+   [integration contract](INTEGRATION_BOUNDARIES.md), and run the
+   [native-test isolation guard](NATIVE_TEST_ISOLATION.md) before any mutation
+   test. Opening a note starts no exercise; source study and proof study start
+   only on explicit user commands.
 
 ## Verify and complete
 
-Run checks appropriate to the changed behavior. Distinguish source inspection,
-component tests, native observations and mathematical-use evidence. Keep unknown
-or unavailable checks explicit. Documentation-only work needs checked examples,
-commands and links, not an unrelated runtime test campaign.
-
-Update affected guides with the implementation and record changed status once
-in the register. Put the problem, changes, verification and remaining issue in
-the commit or pull-request description. Follow the
-[release procedure](RELEASING.md) when release work is authorized. Report source,
-package and installation separately; publishing an update does not authorize
-installing it or reloading a working window.
+- Run checks matched to the change, keeping source inspection, component tests,
+  native observations, and mathematical-use evidence distinct and reporting
+  unavailable checks explicitly (documentation-only changes verify links,
+  commands, and examples rather than running unrelated runtime campaigns).
+- Update affected guides alongside implementation changes and update the
+  design register once per changed requirement. Put the problem, changes,
+  verification, and remaining limits in the commit or pull-request description.
+- Follow the [release procedure](RELEASING.md) only when release work is
+  authorized. Report repository revision, package/release, and installation
+  separately—publishing a release never authorizes installing it into or
+  reloading the working window.

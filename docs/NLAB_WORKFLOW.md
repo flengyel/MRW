@@ -1,46 +1,50 @@
-# Reading nLab in MRW
+# Read nLab pages in MRW
 
-Open **Sources and References… → Import nLab Page…** and enter a page URL, for
-example `https://ncatlab.org/nlab/show/adjoint+functor`. You can also select nLab
-in **Import Source…**. Choose **Whole page** or a heading
-with its subsections. A valid heading fragment preselects that section; a missing
-or unsupported fragment reports an error. The preview identifies the hash,
-revision evidence, attribution, destination and producing plugin.
+Import an official [nLab](https://ncatlab.org/nlab/show/HomePage) page or
+section into MRW to read math offline, attach reader annotations, and cite
+exact passages.
 
-Names retain case, Unicode, punctuation, literal plus signs and slashes.
-`nlab:adjoint%20functor` is the qualified identity; the website writes spaces as
-`+`. `nlab:A%2BB%2F%CE%B1` retains the distinct name `A+B/α`. A heading fragment
-is a location, not a different page identity.
+## Import a page or section
 
-MRW downloads the official HTML directly. A URL such as
-`https://ncatlab.org/nlab/revision/adjoint+functor/156` must identify that exact
-revision in the acquired page's Cite link. The nearby previous-revision link is
-not used to infer a current number. Ordinary page imports are dated, hashed
-snapshots without an asserted numbered revision. No Git mirror is combined with
-that HTML. Complete acquired bytes, response URL, hash, revision evidence and
-display/source mappings are retained.
+1. Choose **Sources and references → Import nLab Page…** (or select **nLab** in
+   **Import Source…**) and enter an official URL such as
+   `https://ncatlab.org/nlab/show/adjoint+functor`.
+2. Choose **Whole page** or a specific heading with its subsections (a valid
+   URL fragment preselects that section; missing or unsupported fragments
+   report an error).
+3. Review the hash, revision evidence, attribution, destination, and producing
+   plugin, then confirm import.
 
-**Saved text** renders the mathematical headings, supported MathML and inline
-SVG. Site sidebars, scripts and generated contents are excluded from the reading
-sequence, while the complete response stays available in **Open retained source**.
-Unsupported media has a visible fallback at its location; MRW neither downloads
-page scripts nor compiles its TeX. Local heading links scroll within the saved
-scope. A local anchor outside that scope reports its absence; use Open in browser to
-follow it on the site. Other website links open explicitly in the browser.
+## Identity, revisions, and display
 
-nLab sends `X-Frame-Options: DENY`; **Original page** explains that embedding is
-unavailable. **Open in browser** opens its current official page. Offline reading,
-annotations and exact citations need neither network nor the originating plugin.
-Switching to the website does not update the saved revision or move notes.
+- **Qualified names:** Identifiers preserve case, Unicode, punctuation, literal
+  plus signs, and slashes—for example, `nlab:adjoint%20functor` (the site
+  writes spaces as `+`) and `nlab:A%2BB%2F%CE%B1` for `A+B/α`. Heading
+  fragments locate a section rather than creating a different page identity.
+- **Revision evidence:** MRW downloads official HTML directly without mixing
+  Git mirrors. An explicit revision URL such as
+  `https://ncatlab.org/nlab/revision/adjoint+functor/156` must match the
+  acquired page's **Cite** link (MRW never infers a revision number from a
+  previous-revision link). Ordinary page imports record dated, hashed snapshots
+  without claiming a numbered revision.
+- **Offline rendering:** **Saved text** renders headings, supported MathML, and
+  inline SVG while excluding sidebars, scripts, and generated contents (the
+  complete response remains available under **Open retained source**).
+  Unsupported media shows a visible fallback; MRW neither downloads scripts nor
+  compiles TeX. Local heading links jump inside the saved scope (out-of-scope
+  anchors report their absence so you can use **Open in browser**). Because
+  nLab sends `X-Frame-Options: DENY`, **Original page** explains that embedding
+  is blocked and directs you to **Open in browser**.
 
-nLab encourages use with source acknowledgement and says no more formal licence
-has been agreed. MRW records that distinction and retains page-specific credits
-in the original bytes. It does not substitute MRW's or Stacks Project's licence.
-See the [nLab homepage](https://ncatlab.org/nlab/show/HomePage) and
-[HowTo](https://ncatlab.org/nlab/show/HowTo).
+## Attribution, licensing, and limits
 
-Imports currently require UTF-8 HTML within 2 MiB, at most 120 mathematical
-headings, and a retained passage under 256 KiB between adjacent headings. An
-unsupported layout or exceeded bound reports an error. This is not complete nLab
-coverage. Source hashes and structural validation are separate from mathematical
-checking.
+nLab encourages reuse with source acknowledgment and notes that no formal
+license has been agreed ([nLab HowTo](https://ncatlab.org/nlab/show/HowTo));
+MRW records that distinction and preserves page-specific credits in the
+retained bytes without substituting MRW's or Stacks Project's license.
+
+- **Bounds:** UTF-8 HTML up to **2 MiB**, at most **120 mathematical
+  headings**, and under **256 KiB** per passage between adjacent headings.
+- **Scope:** Unsupported layouts or exceeded bounds report an error. Offline
+  reading and annotations need neither network nor plugin access, and source
+  hashes never substitute for mathematical checking.

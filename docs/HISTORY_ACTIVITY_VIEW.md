@@ -1,34 +1,37 @@
 # Read recorded activity
 
-Run **MRW: Inspect Study History**. The initial view lists recorded commands
-and substantive saved-study events, with their reported time, software version,
-session and outcome. It requires no new Study or question record.
+Run **MRW: Inspect Study History** to open a compact activity view listing
+recorded MRW commands and substantive saved-study events—with timestamp,
+software version, session, and outcome—without creating a Study or question
+record.
 
-Repeated startup inventories and availability snapshots are collapsed to one
-count. Empty study-measure tables and raw event dumps no longer fill this view.
-Opening the report does not add another visible report-opening row. Scheduled,
-test, demo and development records do not appear as ordinary production activity.
+## What the activity view shows
 
-At most 100 activity entries are displayed. Sessions are ordered by their
-reported timestamps; sequence order is retained within each session, even when
-its wall clock moves backward. Clocks from separate writers may differ. The view
-does not reconstruct a cross-device order or treat an absent record as zero work.
+- **Compact summary:** Collapses repeated startup inventories and availability
+  snapshots to one count, omits empty study-measure tables and raw event dumps,
+  and excludes scheduled, test, demo, and development records from ordinary
+  production activity. Opening the view adds no visible report-opening row.
+- **Ordering and display cap:** Shows up to **100 activity entries** (loading
+  underlying private/shared history itself is not capped by this display
+  limit). Sessions sort by reported timestamp while preserving sequence order
+  within each session even if a wall clock steps backward. Separate writers'
+  clocks may differ; MRW never synthesizes a cross-device total order or treats
+  an absent record as zero work.
+- **Outcome links and notices:** Operation endings match explicit invocation
+  links, labeling missing, inconsistent, or ambiguous links. A completed
+  handler means MRW returned—not that an external proof or calculation
+  succeeded. Recording gaps, disabled-recording periods, snapshot conflicts,
+  and unclean session endings appear in a brief **Notices** section.
 
-Operation endings use their explicit invocation links. Missing, inconsistent
-or ambiguous links stay labelled. A completed handler means MRW returned from
-that action; it does not establish completion of an external calculation or
-proof. Recording gaps, disabled-recording observations, snapshot conflicts and
-unclean/unobserved session endings remain visible in a short notices section.
+## Detailed exports and diagnostics
 
-**MRW: Export Study History… → Detailed comparison and coverage** provides the
-existing usage tables and study measurements. **Events and submitted snapshots**
-provides the existing JSON records and retained submitted work. These formats,
-record IDs, links, sharing and deletion rules are unchanged. The compact view
-does not read submitted snapshot bodies, rewrite records or remove evidence.
+- **MRW: Export Study History… → Detailed comparison and coverage:** Writes
+  full usage tables and study measurements in Markdown.
+- **MRW: Export Study History… → Events and submitted snapshots:** Exports JSON
+  records with retained submitted work.
 
-The 100-entry display limit does not bound loading of private/shared history. Bounded feature-use inspection remains available through
-the optional Diagnostics plugin. Missing observations, usefulness, comprehension
-and mathematical checking remain separate questions.
-
-See [shared history](USAGE_HISTORY.md), [feature use](OPERATIONAL_USAGE.md) and
-[diagnostics](DIAGNOSTICS_PLUGIN.md).
+The compact view never reads submitted snapshot bodies, rewrites records, or
+deletes evidence. For bounded periodic feature-use inspection, see the optional
+[MRW Diagnostics plugin](DIAGNOSTICS_PLUGIN.md); see also
+[Shared usage history](USAGE_HISTORY.md) and
+[Operational usage](OPERATIONAL_USAGE.md).

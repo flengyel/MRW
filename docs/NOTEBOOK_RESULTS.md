@@ -1,91 +1,94 @@
 # Retained notebook results
 
-The notebook's application owns creation, editing and execution. The
-[integration contract](INTEGRATION_BOUNDARIES.md) governs MRW's capture and
-reference role. A retained result captures the saved code, outputs and any
-companion files you select.
+Capture an immutable snapshot of a saved Jupyter notebook (its code, outputs,
+and optional companion files) in workspace private storage, compare saved runs
+offline, link results into Markdown notes, and export provenance bundles. Your
+notebook application still owns editing and execution under the
+[integration contract](INTEGRATION_BOUNDARIES.md).
 
-Run the calculation and save the notebook with its outputs. For Sagebrush,
-[download the notebook as `.ipynb`](RECOMMENDED_EXTENSIONS.md#sagebrush).
-**MRW: Retain Notebook Result…** keeps an exact copy in this workspace's private
-storage. The Jupyter notebook toolbar exposes the same action. Use
-**Include companion files…** to retain a working note, input data or method
-file with the notebook. Save any edited files before selecting them.
+## Retain, open, and export a result
 
-**MRW: Open Retained Notebook Result…** lists captures by title, date and evidence.
-With Jupyter installed, it opens a read-only native notebook with its saved rich
-outputs. Otherwise, it opens a plain-text transcript. The action picker offers:
+1. Run your calculation and save the notebook with its outputs (for Sagebrush,
+   [download the notebook as `.ipynb`](RECOMMENDED_EXTENSIONS.md#sagebrush)).
+   Save any edited companion files too.
+2. Run **MRW: Retain Notebook Result…** (or click the matching action in the
+   Jupyter notebook toolbar). Optionally choose **Include companion files…** to
+   bundle a working note, input dataset, or method file alongside the notebook.
+3. Run **MRW: Open Retained Notebook Result…** to pick a capture by title,
+   date, and evidence. With Jupyter installed, it opens a read-only native
+   notebook with rich outputs; otherwise it opens a plain-text transcript. The
+   action picker offers:
+   - Compare with another retained result in VS Code's diff view
+   - Read a retained companion file
+   - Copy a link for an ordinary Markdown note
+   - Export provenance and exact files
+   - Delete this retained copy (after reviewing scope)
 
-- Compare with another retained result, in VS Code's diff view.
-- Read a retained companion file.
-- Copy a link for an ordinary note.
-- Export provenance and exact files.
-- Delete this retained copy after showing its scope.
+Press **Esc** to close the action picker while keeping the result open.
+Reopening, comparing, and exporting never start a kernel.
 
-Escape closes the action picker and leaves the result open. Reopening,
-comparison and export do not start a kernel. **MRW: Open Link from Clipboard**
-follows a copied result link in its owning workspace. Paste that URI into an
-ordinary Markdown link to keep it beside the argument. Preview, Contents and
-source-editor links open that saved result directly, without another action
-picker. **Return to Document** selects the exact originating link, including
-repeated occurrences; the pin survives restart. Wrong-workspace, deleted or
-stale links preserve the previous Return destination and unsaved work.
-Workspace relocation
-carries the results and rebases links through the existing move record.
+### Link results in Markdown notes
 
-**MRW: Export Notebook Provenance…** selects several captures for one ZIP. The
-archive contains exact notebooks and companions, readable transcripts, an
-artifact/checksum manifest, and separate Turtle files for the named provenance
-accounts. It includes the selected files' saved metadata and content; choose
-what to share accordingly. Original absolute paths are not added to the export.
-A destination must be a new ZIP file; MRW refuses to overwrite one.
+Paste a copied result URI into a Markdown link (or follow a copied URI with
+**MRW: Open Link from Clipboard** in its owning workspace). Preview, Contents,
+and source-editor links open the saved result directly without an extra picker,
+and **Return to Document** restores the exact originating link (including
+repeated links and across restarts). Wrong-workspace, deleted, or stale links
+preserve your previous Return pin and unsaved buffers. Workspace relocation
+carries retained results and rebases their links.
+
+### Export a provenance ZIP
+
+Run **MRW: Export Notebook Provenance…** to bundle multiple captures into a new
+ZIP file (MRW refuses to overwrite existing files). Each archive contains exact
+notebooks and companions, readable transcripts, an artifact/checksum manifest,
+and separate Turtle provenance files without exposing original absolute paths.
+Review selected files carefully before sharing.
 
 ## What a result establishes
 
-A saved notebook preserves code and outputs. It does not establish that the
-current code produced those outputs, or restore live kernel memory. Such captures
-say **execution context unknown**. A matching producer receipt adds a separately
-attributed execution account; it does not become an independently verified run.
-Structure and integrity checks do not check the mathematics.
+A saved notebook preserves code and saved outputs—it does not prove that the
+current code produced those outputs or restore live kernel memory, so captures
+are labeled **execution context unknown**. A matching producer receipt adds a
+separately attributed execution account without becoming an independently
+verified run, and structural/digest checks never verify mathematics.
 
-The [quadratic discriminant examples](../examples/notebook-provenance/README.md)
-include two Sage methods, a failed construction, an ordinary working note and an
-optional explicit execution helper. The helper starts a fresh kernel and records
-its report; it is not called by MRW. See the [profile](NOTEBOOK_PROVENANCE_PROFILE.md)
-for the exact receipt and export format.
+See the
+[quadratic discriminant examples](../examples/notebook-provenance/README.md)
+(two Sage methods, a failed construction, a working note, and an optional
+external execution helper never invoked by MRW) and the
+[notebook provenance profile](NOTEBOOK_PROVENANCE_PROFILE.md).
 
 <a id="native-retained-result-viewing"></a>
 
 ## Viewing and comparison
 
-Retained notebooks use a read-only `mrw-notebook-result` filesystem. Exact bytes
-and digests are checked. With Jupyter installed, comparison opens native notebook
-diff; otherwise it compares the transcripts. Capture and execution evidence
-remain separate from the displayed outputs. Opening or comparing a result starts
-no kernel, executes no cells and performs no merge.
-
-Source/method revisions and companion files are included in the provenance
-export.
+Retained notebooks open through a read-only `mrw-notebook-result` filesystem
+with exact byte and digest verification. With Jupyter installed, comparison
+uses native notebook diff; otherwise MRW diffs transcripts. Opening or
+comparing never starts a kernel, executes cells, or merges files. Source/method
+revisions and companion files are included in provenance exports.
 
 <a id="required-display-and-comparison-follow-up"></a>
 
 ### Saved plot comparison
 
-An isolated WSL check used VS Code 1.147.0, Jupyter 2025.9.1 and Notebook
-Renderers 1.3.0. After restarting, the native diff displayed both saved PNG
-plots from the exact retained notebooks.
+Verified in an isolated WSL check (VS Code 1.147.0, Jupyter 2025.9.1, Notebook
+Renderers 1.3.0): native diff displayed both saved PNG plots from exact
+retained notebooks after restart.
 
-## Limits and preservation
+## Limits and deletion
 
-Retain at most one 16 MiB notebook and sixteen companion files, each at most
-16 MiB and together at most 32 MiB. Exports accept up to eight captures and
-64 MiB of original material. Rich outputs remain in the exact notebook; the
-MRW transcript renders plain text and errors, not HTML, plots or widgets. Binary
-companions are available through export. MRW does not record arbitrary kernel
-state, authenticate producers or automatically collect external dependencies.
+| Resource | Limit |
+| --- | --- |
+| Notebook per capture | 16 MiB |
+| Companion files per capture | Up to 16 files (16 MiB each, 32 MiB combined) |
+| Provenance ZIP export | Up to 8 captures, 64 MiB total original material |
+| Transcript renderer | Plain text and errors only (rich HTML/plots/widgets stay in the `.ipynb`; binary companions come through export) |
 
-Deletion removes the chosen private snapshot, including its copied companions.
-It preserves ordinary files, other captures and separately exported archives.
-An opaque marker prevents deleted IDs from reappearing. A restart completes a
-pending deletion. Already open read-only views can retain their displayed text
-until closed. Study deletion does not own these explicitly retained results.
+MRW does not record arbitrary kernel state, authenticate producers, or collect
+unselected external dependencies. Deleting a retained result removes only that
+private snapshot and its copied companions while preserving ordinary files,
+other captures, and exports; an opaque marker blocks deleted IDs from
+reappearing (restarting completes any pending deletion). Study deletion never
+removes explicitly retained notebook results.
