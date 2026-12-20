@@ -265,3 +265,19 @@ test('native checker allowance is case-specific, path-pinned and content-verifie
   if(kind==='correct')await f.check();else await assert.rejects(f.check(),/grant|hash/);
  }
 });
+
+test('inherited external executable, path and workspace-URI settings are refused in native fixtures',async t=>{
+ for(const [key,val] of [
+  ['selectorKernelExecutable','/usr/local/bin/ask-kernel'],
+  ['selectorKernelExecutable','ask-kernel'],
+  ['obsidianExecutable','/usr/bin/obsidian'],
+  ['citationExecutable','pandoc'],
+  ['citationBibliography','/tmp/outside.bib'],
+  ['citationStyle','/tmp/outside.csl'],
+  ['artifactMoveDestination','/tmp/outside-store'],
+  ['navigationWorkspaceUri','vscode-remote://ssh-remote+host/work'],
+ ]){
+  const f=await fixture(t);f.values[key]=val;
+  await assert.rejects(f.check(),new RegExp('inherited '+key));
+ }
+});

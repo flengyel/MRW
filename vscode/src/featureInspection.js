@@ -8,20 +8,21 @@ const path = require('node:path');
 const { validateEvent, canonical } = require('./historyRecords');
 
 const category = id =>
-  /notebook/.test(id)
+  /notebook/i.test(id)
     ? 'calculation'
-    : /lean|proof|graph/.test(id)
+    : /lean|proof|graph|selector|atlas|correspondence|justification/i.test(id)
       ? 'proofs'
-      : /zotero|import|source|Outline/.test(id)
+      : /zotero|import|source|Outline|bookSampler|mathematicsNews/i.test(id)
         ? 'sources'
         : /history|Study|study/.test(id)
           ? 'saved-work'
-          : /setup|Workspace|config|Plugin/.test(id)
+          : /setup|Workspace|config|Plugin|artifact|FolderRename/i.test(id)
             ? 'tools'
             : 'reading';
 
 function featureID(operation) {
   if (typeof operation !== 'string') return null;
+  if (operation === 'bridge.document_render_diagram') return operation;
   return operation.startsWith('bridge.') ? null : operation;
 }
 

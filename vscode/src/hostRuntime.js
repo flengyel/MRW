@@ -147,7 +147,7 @@ function createHostRuntime({ hostVscode, moveHost, moveSession, context, runBrid
         ...registered.map(id => ({
           id,
           status: vscode.workspace.isTrusted ? 'available' : 'unavailable',
-          prerequisites: /Zotero|Lean|Obsidian|Notebook|Emacs/.test(id)
+          prerequisites: /Zotero|Lean|Obsidian|Notebook|Emacs|runSelector|inspectSelector/.test(id)
             ? 'configuration/companion readiness unchecked'
             : 'entry point registered',
         })),
@@ -186,6 +186,12 @@ function createHostRuntime({ hostVscode, moveHost, moveSession, context, runBrid
           status: 'available',
           prerequisites: 'graph must be open; action guards apply',
         })),
+        {
+          id: 'bridge.document_render_diagram',
+          status: 'available',
+          prerequisites: 'Markdown preview render action; host TeX/bwrap unchecked',
+        },
+        { id: 'selector.playback', status: 'uninstrumented' },
         { id: 'study.typing', status: 'uninstrumented' },
       ];
       if (recorder.started) recorder.record('usage.coverage', { features: recorder.coverage }, 'observed_action', {});

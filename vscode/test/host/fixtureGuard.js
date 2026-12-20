@@ -167,9 +167,13 @@ async function assertFixture(vscode,context,extension){
  if(!pin&&(context.workspaceState.keys().length||context.globalState.keys().length))fail('first fixture launch already contains MRW state');
  const owned=[marker.root,storage,global];configPaths(config,owned,marker);
  const configuration=vscode.workspace.getConfiguration('mrw');
- for(const key of ['notesFolder','dataDirectory','leanStudyParent']){
+ for(const key of ['notesFolder','dataDirectory','leanStudyParent','artifactMoveDestination','citationBibliography','citationStyle']){
   const value=configuration.get(key,'');if(value&&!inside(marker.root,await canonical(value)))fail('inherited '+key+' points outside the fixture');
  }
+ for(const key of ['selectorKernelExecutable','obsidianExecutable','citationExecutable']){
+  const value=configuration.get(key,'');if(value&&(!path.isAbsolute(value)||!inside(marker.root,await canonical(value))))fail('inherited '+key+' points outside the fixture');
+ }
+ if(configuration.get('navigationWorkspaceUri',''))fail('inherited navigationWorkspaceUri points outside the fixture');
  for(const name of ['active-store.json','transaction.json']){
   try{controlPaths(await json(path.join(storage,'artifact-runtime',name),1024*1024),marker.root);}
   catch(e){if(e.code!=='ENOENT')throw e;}

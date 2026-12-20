@@ -114,11 +114,11 @@ The abstraction assumes source/private payloads and candidate verification
 correspond to the values read, and that the owning runtime honors its locks and
 durable authority boundary. Source/candidate changes during preparation are
 handled by runtime verification; arbitrary same-account interference is outside
-this proof. The model does not prove content-hash authenticity, crash durability,
-interprocess fairness, remote synchronization, storage cleanup or scheduling.
-It does not model independent edits to linked notes or source notes as text
-equality. A source may support several notes and each may develop separately.
+this proof. The model does not prove content-hash authenticity, crash
+durability, interprocess fairness, remote synchronization, storage cleanup, or
+scheduling, and never models independent edits to linked notes or source notes
+as text equality.
 
-Only safety is established. Eventual successful publication/recovery would need
-explicit availability and fairness assumptions. Delegated-operation and report
-classification proofs remain subsequent bounded work.
+For general toolchain pinning, safety-vs-liveness boundaries, and proposed
+follow-up models (delegated operations and report classification), see
+[Selective formalization of MRW contracts](CONTRACT_FORMALIZATION.md).

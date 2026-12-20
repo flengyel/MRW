@@ -112,12 +112,18 @@ model request, compilation or notebook execution.
   quotation and the attributed correction. A chapter with circular
   cross-references must remain readable in source order.
 
-The first implementation should take a selected text through anchored
-reference extraction, review of a proposed argument, correction and reopening.
-The existing [proof-study handoff](PROOF_STUDY_WORKFLOW.md) and graph viewer
-supply the review and display routes. A Lean adapter can first expose the type
-and value dependencies of one declaration. Extraction of local proof steps
-requires its own evidence and acceptance example.
+Anchored text extraction, overview/atlas generation (**Outline a Work…**,
+**Proof map**, **Blueprint**, and **Reading list**), companion outline review,
+correction, and offline reopening are delivered (see
+[Start an atlas from a passage](PROOF_STUDY_WORKFLOW.md#start-an-atlas-from-a-passage)
+and [D23](DESIGN_RECONCILIATION.md#reconciliation-register)). Local Lean files
+can be outlined as text, while elaborated Lean type and proof-value
+dependencies and internal Lean proof-step extraction remain open work requiring
+their own acceptance examples. For concrete Hilbert modus ponens derivations
+from the external Rust `ask-kernel`, MRW also provides path-specific reversible
+intermediate-vertex hiding in the **Hilbert Graph** view alongside **Proof
+Net** and **Gentzen Tree** playback (see
+[Artemov Selector Kernel workflow](SELECTOR_KERNEL_WORKFLOW.md)).
 
 ## Visible claims and explanations
 
@@ -220,40 +226,24 @@ outlines, attributed AI proposals and reversible deletion. General extraction,
 automatic gap detection and verification of mathematical implications remain
 outside this representation.
 
-<a id="first-manual-overview-across-sources--reference-contract-2026-10-16"></a>
-
 ## Source references
 
 Ordinary Markdown overviews refer to retained sources, including informal
-arguments. An overview may concern a subject, book, monograph, article, section
-or argument and connect sources
-without imposing a hierarchy. VS Code owns editing, undo, saving, recovery and
-preview. No template, questionnaire or reading sequence is required. Overview
-prose is reader synthesis; its references supply navigation, not checked
-dependencies, proof status or source assertions.
+arguments. An overview may concern a subject, book, monograph, article, section,
+or argument and connect sources without imposing a hierarchy. VS Code owns
+editing, undo, saving, recovery, and preview. No template, questionnaire, or
+reading sequence is required. Overview prose is reader synthesis; its
+references supply navigation, not checked dependencies, proof status, or source
+assertions.
 
-The `mrw-outline:v1` grammar is:
-
-```text
-mrw-outline:v1/SCOPE/OUTLINE/SOURCE
-mrw-outline:v1/SCOPE/OUTLINE/SOURCE/REGION/SL.SC-EL.EC
-```
-
-For stores using path-based scopes, `SCOPE` is the lowercase SHA-256 of the canonical project
-path, NUL and canonical private outline-store path (UTF-8). For explicitly moved
-stores it is SHA-256 of `mrw-store-v1`, NUL, persistent store UUID, NUL and
-persistent project UUID. The immutable store identity retains a recomputed,
-verified compatibility mapping for its earlier path-based scope. Explicit local adoption
-maps each project to a local folder; matching path names alone cannot establish
-identity. The grammar is unchanged, and unrelated scope checks remain enforced.
-See [the relocation/adoption contract](ARTIFACT_STORAGE.md).
-`OUTLINE` and optional `REGION`
-are existing UUIDs; `SOURCE` is the retained source's exact-byte SHA-256.
-Region endpoints are half-open, 1-based lines and 0-based Unicode scalar
-columns, with canonical decimal spelling. The URI contains no filesystem path,
-command, query, fragment, encoded argument or executable payload. It is bounded
-and strictly parsed. Only the current Markdown document's workspace-derived
-store is eligible; document text cannot choose another store or project.
+Retained references use the canonical `mrw-outline:v1` (local and legacy) and
+source-qualified `mrw-outline:v2/<qualified-id>/…` (published sources) URI
+grammar defined in
+[Source identity, revisions, and exact passages](SOURCE_IDENTIFIERS.md#navigation-and-retention),
+with scope identity and verified compatibility mappings governed by
+[Saved-work storage](ARTIFACT_STORAGE.md). Only the current Markdown document's
+workspace-derived store is eligible; document text cannot choose another store
+or project.
 
 Insertion explicitly chooses a saved source, then the whole source or a
 passage. The link caption uses the source title or filename, its qualified
@@ -262,7 +252,8 @@ the exact retained revision and range. Open the saved source for its
 bibliographic details. To shorten an older caption, edit the text between
 the square brackets and keep the destination in parentheses.
 
-**MRW: Follow Source or Passage Link at Cursor** accepts this reference grammar.
+**MRW: Follow Source or Passage Link at Cursor** accepts both `mrw-outline:v1`
+and `mrw-outline:v2` references.
 It opens the existing reader; a region reference also opens and selects its
 exact retained passage. Annotation edits do not change reference
 identity. If a region is removed or its range changes, navigation reports the
@@ -285,8 +276,6 @@ authority credential or universal identity for mathematical occurrences.
 Automatic source discovery and cross-host synchronization remain outside this
 reference contract. Explicit inference graphs and vertex elimination use the
 [separate graph format](PROOF_GRAPH_WORKFLOW.md#file-boundary).
-
-<a id="obsidian-companion-navigation--2026-10-17"></a>
 
 ## Companion navigation
 

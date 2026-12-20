@@ -82,7 +82,7 @@ function companionStatus(vscode){
   {label:'Codex and companion plugins',description:'Separate application; manual reviewable handoff',guide:'READER_AI_WORKFLOW.md'},
   {label:'Emacs',description:c.get('orgCaptureTemplate','')?'capture template configured; server unchecked':'capture template not configured',guide:'NOTE_COMPANIONS.md#capture-a-passage-in-emacs'},
   {label:'Artemov Selector Kernel (Rust)',description:c.get('selectorKernelExecutable','')?'executable configured; identity checked only on demand':'uses ask-kernel on PATH or prompts to locate on first live run (offline playback always available)',guide:'SELECTOR_KERNEL_WORKFLOW.md',menu:'selectorKernel'},
-  {label:'SageQueue / Wolfram / The Archive',description:'No MRW adapter delivered',guide:'INTEGRATION_BOUNDARIES.md'}
+  {label:'CoCalc / SageQueue / Wolfram / The Archive',description:'No MRW adapter delivered',guide:'INTEGRATION_BOUNDARIES.md'}
  ];
 }
 function registerCompanionTools({vscode,register,openSimplicialFibers}){

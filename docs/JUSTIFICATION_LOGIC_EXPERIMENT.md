@@ -174,12 +174,20 @@ lake build
 lake test
 ```
 
-The Python application validates the bundle schema, profile, dependencies and
+The Python application validates the bundle schema, profile, dependencies, and
 expected digest before displaying the derivation. The
 [bounded route search](JUSTIFICATION_ROUTE_SEARCH.md) finds Application routes
-from admitted premises. The reader can inspect the admissions and their
-external bases, the derivation and its dependencies. Withdrawing a premise
-changes the active context and preserves the earlier derivation.
+from admitted premises (using separate `lakefile-routes.toml` /
+`lakefile-runtime-routes.toml` build profiles so `lean/lakefile.toml` stays
+byte-pinned). The reader can inspect the admissions and their external bases,
+the derivation, and its dependencies. Withdrawing a premise changes the active
+context and preserves the earlier derivation.
+
+Concrete Hilbert modus ponens verification records emitted by the external Rust
+[Artemov Selector Kernel (`ask-kernel`)](SELECTOR_KERNEL_WORKFLOW.md) carry
+`scope: concrete_instance_only` and remain separate external verification
+artifacts; replaying or saving a selector verification record never creates a
+Justification Logic `PremiseAdmission` automatically.
 
 ## Executable offline documentary bridge
 

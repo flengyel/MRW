@@ -42,21 +42,25 @@ in the note itself. PDF return is file-level. For a saved study attempt, use
 **Resume Study**.
 [Resumption research](LEARNING_RESEARCH.md#returning-to-an-unfinished-argument) ·
 [Reading and restart](READING_OUTLINE_WORKFLOW.md#backlinks-edits-and-restart) ·
-[Study controls](ACTIVE_STUDY_DESIGN.md#archive-and-delete-studies)
+[Study controls](STUDY_LIFECYCLE.md)
 
 ## Mathematical atlases
 
-The proposed atlas lets a reader start with a chapter or theorem and see what
-each part contributes. Each component states its inputs and conclusion and
-opens the passage or declaration on which it rests. A reader can follow the
-argument backwards, defer a cited proof, or expand a step to inspect the
-premises used together. A chapter without formal proofs can be read through
-its definitions, examples and references.
+A Mathematical Atlas lets you start with a chapter or theorem and see what each
+part contributes. Each component states its inputs and conclusion and opens the
+exact passage or declaration on which it rests. You can follow the argument
+backward, defer a cited proof, or expand a step to inspect joint premises. A
+chapter without formal proofs can still be read through its definitions,
+examples, and references.
 
-MRW currently imports proposed outlines from selected passages and can hide or
-restore intermediate claims. Generating an atlas from a new text or Lean proof
-is a design requirement. The [generation design](PROOF_OUTLINES.md#generating-a-mathematical-atlas)
-specifies extraction, correction, evidence and examples.
+MRW delivers anchored Markdown and LaTeX atlas generation (**Outline a Work…**,
+**Generate Mathematical Atlas…**, **Proof map**, **Blueprint**, and **Reading
+list**), offline `.mrw-atlas.json` reopening, companion outline review, and
+local Lean text reading (see [D23](DESIGN_RECONCILIATION.md#reconciliation-register)
+and [Start an atlas from a passage](PROOF_STUDY_WORKFLOW.md#start-an-atlas-from-a-passage)).
+Elaborated Lean type/value dependencies, internal Lean proof steps, and
+cross-component inference remain open; see the
+[generation design](PROOF_OUTLINES.md#generating-a-mathematical-atlas).
 
 ## Reconstructing a compressed solution
 
@@ -104,7 +108,10 @@ its schedule.
 | [Zotero](ZOTERO_WORKFLOW.md) | Read-only reference and attachment access; citation rendering. |
 | [Lean](LEAN_STUDY_WORKFLOW.md) | Native proof interaction and optional [local lesson packs](LEAN_LESSON_PACKS.md). |
 | [Jupyter and SagePod](SAGEPOD_NOTEBOOK_WORKFLOW.md) | Notebook execution, with MRW capture, comparison and export of retained results. |
-| [Source plugins](SOURCE_PLUGINS.md) | Explicit imports from Stacks Project, Kerodon, Clowder and nLab. |
+| [Source plugins](SOURCE_PLUGINS.md) | Explicit imports from Stacks Project, Kerodon, Clowder, and nLab. |
+| [Emacs (Denote / Org-roam)](NOTE_COMPANIONS.md#capture-a-passage-in-emacs) | Delegate retained passages and source links to local Emacs capture templates. |
+| [Artemov Selector Kernel (`ask-kernel`)](SELECTOR_KERNEL_WORKFLOW.md) | Local Rust Hilbert modus ponens playback (Proof Net, Gentzen Tree, Hilbert Graph) and concrete-instance verification records. |
+| [Book Sampler & Mathematics News](READING_COMPANIONS.md) | Optional statement sampling (Markdown/LaTeX/PDF transcriptions) and RSS/Atom feed reading. |
 | [Diagnostics companion](DIAGNOSTICS_PLUGIN.md) | Optional local feature-use and integrity reports. |
 
 CoCalc, Wolfram interoperability, repository study imports and broader
@@ -175,7 +182,7 @@ Open a selected file in place. Retaining an exact copy is a separate action.
 | Material | Current path and limits |
 | --- | --- |
 | Markdown | Open in place; edit or preview; navigate headings and supported links through Contents. Note-local macros and explicitly rendered TikZ diagrams stay separate from the original text. |
-| PDF | Hand off to an available reader. MRW does not extract text or Contents, or restore a PDF page. |
+| PDF | Hand off to an available reader. MRW does not extract PDF text or Contents or restore PDF pages; [Book Sampler](READING_COMPANIONS.md#draw-from-your-books) can optionally retain reader-supplied PDF transcriptions with edition and page. |
 | Notebook / SageMath | Use VS Code/Jupyter with SagePod. Notebook editing and execution belong to that integration; MRW does not restore live kernel state. |
 | Lean / LaTeX / code | Use the relevant host extension or tool. MRW does not independently submit a check, build or run on opening; normal owner-extension diagnostics remain available. |
 | Handwritten work | Keep a link to the scan, image or PDF in a note and open it with an available viewer. MRW supplies no handwriting recognition. |
@@ -188,15 +195,14 @@ Reopening an external file uses its recorded URI and the applicable workspace,
 trust and access checks. If the target is unavailable on another host, report
 the missing target. WSL can read an accessible Windows notes folder in place.
 
-<a id="existing-zettelkasten"></a>
-
 ### Notes applications
 
 Choose **New Note…** in MRW. For a configured Obsidian vault, MRW invokes the
-selected creation command. Obsidian owns templates and naming. For an ordinary
-folder, MRW opens a blank Markdown editor. The current document stays open.
-[Notes applications](NOTE_COMPANIONS.md) describes the handoff and the proposed
-integrations with Org and The Archive.
+selected creation command and Obsidian owns templates and naming; for an
+ordinary folder, MRW opens a blank Markdown editor while keeping your current
+document open. [Notes applications](NOTE_COMPANIONS.md) documents Obsidian
+handoff, delivered [Emacs capture](NOTE_COMPANIONS.md#capture-a-passage-in-emacs)
+(Denote and Org-roam), and the proposed integration with The Archive.
 
 <a id="zettelkasten"></a>
 
@@ -213,9 +219,10 @@ the selected folder and include open, unsaved notes. [Link forms and scope](READ
 
 Opening a note preserves its filename, front matter and contents. The
 [published note template](https://github.com/flengyel/Zettel#self-documenting-note-specification)
-is one optional format. **Open in Obsidian** uses the configured vault name or
-ID, with the selected notes folder's name as a fallback. The host and Obsidian
-must have access to the same file. [Obsidian configuration](OBSIDIAN_WORKFLOW.md#configure-obsidian-with-mrw).
+is one optional format. **Open in Obsidian** (preview button) and **MRW: Open
+Note in Obsidian** (Command Palette / Document menu) use the configured vault
+name or ID, falling back to the selected notes folder's name. The host and
+Obsidian must access the same file. [Obsidian configuration](OBSIDIAN_WORKFLOW.md#configure-obsidian-with-mrw).
 
 ## Implementation status
 

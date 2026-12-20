@@ -552,27 +552,26 @@ limits, non-secret settings, times, status, response identifier when supplied,
 and raw response. This record permits inspection; it does not promise
 deterministic replay. Provider-side conversation state is not canonical.
 
-When the provider allows API response storage to be disabled, the first
-experiment requests that setting and records it. This does not assert that the
-provider performs no other processing or retention; the configured service's
-terms still govern its handling of the request.
+When the provider allows API response storage to be disabled, MRW requests
+that setting and records it. This does not assert that the provider performs no
+other processing or retention; the configured service's terms still govern its
+handling of the request.
 
 The raw response is preserved before extraction. Response digestion is the
 human-led work of reconstructing, checking, and synthesizing returned material.
-Its first executable step is a deterministic local response-review view that
-keeps provider, model, purpose, and response digest
-visible and initially shows a numbered passage index rather than flooding the
-terminal. The complete exact response remains available. Viewing writes
-nothing, makes no provider request, invokes no tool or Lean process, and creates
-no representation or task event.
+MRW provides deterministic local response-review views (in VS Code via
+`mrw.review`, `mrw.passage`, `mrw.index`, and `mrw.fullResponse`, as well as
+the Python CLI) that keep provider, model, purpose, and response digest visible
+and present a numbered passage index before the full exact response. Viewing
+writes nothing, makes no provider request, invokes no tool or Lean process, and
+creates no representation or task event.
 
-The mathematician selects a visible passage; the application resolves that
-selection and computes and validates the digest-anchored half-open UTF-8 byte
-span internally. The interface never requires the mathematician to calculate
-byte offsets. Every displayed record-derived string passes through the safe
-terminal renderer. The application emits no terminal hyperlink escapes and
-never interprets or dispatches returned markup, commands, or URLs; a terminal
-may nevertheless auto-link plain URL text. The recorded response remains
+The mathematician selects a visible passage; MRW resolves that selection and
+computes and validates the digest-anchored half-open UTF-8 byte span
+internally without requiring manual byte offsets. Every displayed
+record-derived string passes through safe rendering: MRW emits no active
+markup, terminal hyperlink escapes, or executable links and never interprets or
+dispatches returned markup, commands, or URLs. The recorded response remains
 unchanged.
 
 Only a statement, hint, outline, calculation, source suggestion, criticism,
@@ -629,39 +628,28 @@ active mathematical work do not make MRW a general chat client,
 prompt manager, conversation archive, provider-orchestration layer, or
 autonomous agent system.
 
-Ordinary mathematical sessions never require a model call. The Stage 1
-evaluation deliberately includes one request at a genuine obstruction so that
-this function is tested.
+Ordinary mathematical sessions never require a model call; evaluate AI
+assistance on genuine mathematical obstructions rather than synthetic fixtures.
 
 Assistance is useful only if it reduces the time or obstruction between the
 mathematician and substantive work. A feature that requires more correction or
 record keeping than the mathematical help it supplies is removed.
 
-The executable offline documentary bridge covers only the mechanics behind
-exact-span projection and checker handoff. Its explicit sequence is projection,
-documentary admission, and Lean checking of (m:D). It does not make a model
-request, create a substantive (F), admit (D\to F), or show that assistance
-helped. It therefore cannot replace the genuine-obstruction request below or
-satisfy the acceptance criteria of §9.1.
-
-The public check repeats strict response, span, assertion-hash, and cross-link
-validation before invoking Lean and rejects a source, compiled module, or
-executable that does not match the pinned Linux x86-64/WSL checker identity.
-The application stamps the checker-handoff time in canonical UTC; the resulting
-external `Verification` and Lean check record use it separately from the earlier
-admission and context time. The external record also binds the exact retained
-projection and stamped request bytes. Lean checks
-derivability over opaque atom identities; it is not used as the response-hash
-validator.
+For the exact domain entities and offline documentary bridge protocol (`ModelCall`,
+`ModelProduced(C,h,s,R)`, `m:D`, `r:(D→F)`, and pinned Lean verification), see
+[DOMAIN_MODEL.md](DOMAIN_MODEL.md#representations-and-model-calls) and
+[JUSTIFICATION_LOGIC_EXPERIMENT.md](docs/JUSTIFICATION_LOGIC_EXPERIMENT.md#executable-offline-documentary-bridge).
 
 ---
 
 ## 9. Study and collaboration evaluation
 
-Evaluate usefulness as each R1–R3.1 increment is delivered. Source choice follows
-the current mathematical need. Reading/re-entry and unformalized problem work
-test distinct capabilities; neither substitutes for the other. The warrant
-experiment in §9.3 has independent acceptance criteria.
+Evaluate usefulness against real mathematical work as capabilities evolve (the
+[design register](docs/DESIGN_RECONCILIATION.md) tracks delivered scope and
+remaining gaps). Source choice follows the current mathematical need.
+Reading/re-entry and unformalized problem work test distinct capabilities;
+neither substitutes for the other. The warrant experiment in §9.3 has
+independent acceptance criteria.
 
 Report epistemic, practical, explanatory, and organizational benefit separately,
 using the evidence appropriate to each. A restored file demonstrates a mechanism;
@@ -762,40 +750,44 @@ warrant experiment, not entry into mathematical study.
 
 ---
 
-## 10. Later large-corpus experiment
+## 10. Published sources and delivered interactive views
 
-**Import Stacks Project…** accepts an official section or result URL/tag, downloads source and its tag map
-at one Git commit, and shows identity, revision and effective destination before
-publication. The source reader offers direct statement/proof navigation,
-restricted bundled MathML, exact retained TeX and explicit local citation
-following. Source context, authors, canonical citations and license remain
-available; editable annotations retain their separate attribution. Reimport at
-the same revision reopens the saved outline; a new revision creates a separate
-one. Unsupported structural syntax offers explicit source-only retention;
-display limitations show the complete raw fragment. Retained reading, citation
-following and annotation do not download or execute anything. Existing links and
-Obsidian controls apply. [Usage and limits](docs/STACKS_WORKFLOW.md).
+### Published multi-source reading
 
+MRW ships explicit, bounded importers for the **Stacks Project** (Git commit),
+**Kerodon** (HTML section snapshot), **Clowder** (tagged HTML + bounded SVGs),
+**nLab** (HTML page or verified revision), and user-registered API 1 source
+plugins ([Source identifiers](docs/SOURCE_IDENTIFIERS.md) ·
+[Source plugins](docs/SOURCE_PLUGINS.md) · [Stacks and Kerodon](docs/STACKS_WORKFLOW.md)).
+Each import shows identity, revision, and destination before publication;
+retained reading, local citations, and annotations work offline with no network
+or execution. Broader whole-corpus ingestion remains out of scope unless
+separately authorized; when evaluating multi-section corpus workflows, verify
+that a mathematician can:
 
-Broader corpus ingestion requires a separately authorized task after evaluation
-of the relevant study workflows. Use either the [Stacks Project](https://stacks.math.columbia.edu/)
-or [Kerodon](https://kerodon.net/).
-
-1. Import the selected source's published hierarchy, stable identifiers,
+1. Import the selected sections with stable qualified identifiers,
    cross-references, and revision information.
-2. Begin from a subject-level mathematical question.
-3. Obtain the statements, proofs, examples, and surrounding context required by
-   the current work.
-4. Preserve the ordered source locations consulted, work artifacts, model
-   assistance, unresolved questions, and later reconstruction tasks.
-5. Resume the work after an interruption.
-6. After a source revision, identify the stored records whose cited source
-   material changed.
+2. Begin from a subject-level mathematical question without preliminary
+   semantic classification.
+3. Preserve ordered consulted locations, work artifacts, model assistance,
+   unresolved questions, and later reconstruction work.
+4. Resume after interruption and identify stored records whose cited source
+   material changed after a newer revision.
 
-**Acceptance.** A mathematician can identify a coherent sequence of relevant
-source locations, study selected material, perform substantive mathematical
-work, and later resume it without a preliminary semantic classification of the
-corpus. A source revision identifies the stored records that require inspection.
+### Delivered workstation views and lifecycle controls (`0.24.x`)
+
+In addition to ordinary reading, Contents, WikiLinks, Zotero, and Active Study
+(the earlier document **Problems** workflow is retired and kept read-only),
+MRW provides these task-triggered views governed by the same non-intrusive,
+explicit-action UX principles:
+
+| View / workflow | UX boundary |
+| --- | --- |
+| **Artemov Selector Kernel playback** ([SELECTOR_KERNEL_WORKFLOW.md](docs/SELECTOR_KERNEL_WORKFLOW.md)) | Three synchronized animated views (**Proof Net**, paper-style **Gentzen Tree**, **Hilbert Graph**) for bundled samples, saved `.mrw-selector.json` verification records, or explicit live Rust `ask-kernel` runs. Always distinguishes **Live check** from offline recorded verdicts, keeps `scope: concrete_instance_only`, and never runs on startup. |
+| **Mathematical Atlas** ([PROOF_STUDY_WORKFLOW.md](docs/PROOF_STUDY_WORKFLOW.md#start-an-atlas-from-a-passage)) | Custom editor (`mrw.atlasEditor` for `.mrw-atlas.json`) with **Proof map**, **Blueprint**, and **Reading list**, plus **Outline a Work…** for author-order Markdown overviews. |
+| **Paper–Lean Correspondence Review** ([CORRESPONDENCE_REVIEW.md](docs/CORRESPONDENCE_REVIEW.md)) | Side-by-side statement vs. sandboxed Lean declaration facts, 5-aspect verdicts, blind second-reader reconstruction before reveal, and immutable/exportable reports. |
+| **Book Sampler & Mathematics News** ([READING_COMPANIONS.md](docs/READING_COMPANIONS.md)) | Independently opt-in workspace companions for uniform statement sampling (Markdown/LaTeX/PDF transcriptions) and explicit RSS/Atom feed refresh. |
+| **Emacs capture, Saved-source Trash, & Relocation** ([NOTE_COMPANIONS.md](docs/NOTE_COMPANIONS.md) · [SAVED_SOURCE_TRASH.md](docs/SAVED_SOURCE_TRASH.md) · [WORKSPACE_RELOCATION_DESIGN.md](docs/WORKSPACE_RELOCATION_DESIGN.md)) | Explicit Denote/Org-roam capture handoff, reversible Trash for saved sources, single-folder rename preparation, and verified workspace relocation. |
 
 ---
 
@@ -853,11 +845,8 @@ It has also failed if:
 
 ## 12. Open questions
 
-- Which initial problem cluster best tests both theoretical proof and
-  computation without requiring broad ingestion?
-- Which of the Stacks Project and Kerodon should be used for the later
-  large-corpus experiment, and which published interfaces provide its hierarchy,
-  identifiers, cross-references, and revision information?
+- Which problem cluster best tests combined theoretical proof, formal checking,
+  and computation without requiring broad corpus ingestion?
 - How much prerequisite context can be recovered from sources and prior work
   without manual classification?
 - What orientation view serves a large problem-centered source and what view

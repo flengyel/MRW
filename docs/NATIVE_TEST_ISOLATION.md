@@ -23,8 +23,10 @@ The receipt binds the new directory's device/inode, UUID, staged extension,
 project and uniquely named `MRW-Fixture-<UUID>` profile. Its `launch.json` contains
 the explicit Windows/WSL arguments. Preparation launches or installs nothing.
 
-Use those arguments with the Windows VS Code CLI. Enable the WSL connector in
-that specific profile first, using the approved installed connector version.
+Use those arguments with the Windows VS Code CLI (note that
+`prepare-native-host.py` currently targets `--remote wsl+Debian`). Enable the
+WSL connector in that specific profile first, using the approved installed
+connector version.
 Do not disable every extension: doing so can disable remote resolution. Keep
 the working profile and windows open. The isolated profile does not need GitHub
 sign-in or Settings Sync. Do not substitute the working profile when setup fails.
@@ -34,9 +36,9 @@ Supported cases are `isolation`, `sourceTrash`, `activation`, `sourceReturn`,
 case uses a guarded bootstrap before its run-style test entry. Other older
 cases require explicit fixture/UI migration before they are added to this list.
 `--seed` copies at most 4,000 entries/64 MiB into the new project; symlinks and private
-repository/account directories are refused. `--config` accepts case options
-with `${ROOT}`, `${PROJECT}` and `${PROFILE}` placeholders. It does not grant
-permission to use external paths. Existing notes are not created in a vault.
+repository/account directories are refused. `--config` accepts case options with `${ROOT}`, `${PROJECT}`, `${EXTENSION}`,
+and `${PROFILE}` placeholders. It does not grant permission to use external
+paths. Existing notes are not created in a vault.
 
 ## Preflight and scope
 
@@ -45,9 +47,13 @@ Every host module's exported activation/run/check is guarded before its body:
 - The owned directory and staged extension must match their receipt and remain
   canonical, private and free of redirected/shared files. Inspection is bounded
   to 5,000 entries and 80 MiB.
-- Exactly one declared project may be open. Config paths, notes/data/Lean-parent
-  settings and saved-source bindings/recovery metadata must stay in the declared scopes. External
-  file tabs and pre-existing unsaved documents stop the first entry.
+- Exactly one declared project may be open. Config paths, inherited path/executable
+  settings (`notesFolder`, `dataDirectory`, `leanStudyParent`,
+  `artifactMoveDestination`, `citationBibliography`, `citationStyle`,
+  `selectorKernelExecutable`, `obsidianExecutable`, `citationExecutable`, and
+  `navigationWorkspaceUri`), and saved-source bindings/recovery metadata must
+  stay inside the declared fixture scope (cleared by `prepare-native-host.py`).
+  External file tabs and pre-existing unsaved documents stop the first entry.
 - The test context uses dedicated workspace/global store directories under the
   owned root. Raw native contexts are not passed to production activation.
   Native Mementos are wrapped with a UUID key prefix, using their existing
@@ -82,8 +88,13 @@ Focused guard checks cover wrong/missing ownership, working scopes/raw contexts,
 orphaned fixture-owned state, source bindings, inherited settings, symlinks/hardlinks,
 external paths/tabs, dirty buffers and changed restart scopes. A test probes
 every exported activation, run and check entry point at the preflight barrier.
-Guard refusal cases exercise the real preflight separately. Both direct Python bridges refuse unscoped/external writes and still
-accept an owned fixture. Retired preparers leave supplied directories unchanged.
+Guard refusal cases exercise the real preflight separately. Both direct Python test bridges (`deterministic_bridge.py` and
+`offline_outline_bridge.py`, sharing `bridge_fixture.py`) refuse
+unscoped/external writes and still accept an owned fixture. Retired preparers
+leave supplied directories unchanged. Note that live VS Code Remote–WSL tests
+for external Rust `ask-kernel` binaries remain separate from scripted
+host-double regressions and will require their own staged binary allowance
+(modeled on `--route-cache`) before adding a native `selector` case.
 
 ## Note/source/Return case
 

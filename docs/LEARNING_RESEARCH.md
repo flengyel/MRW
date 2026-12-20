@@ -97,12 +97,13 @@ summary. These studies concern programming. They motivate a trial of short
 passage cues in mathematical work. [Resumption strategies](https://chrisparnin.me/pdf/parnin-sqj11.pdf) ·
 [Evaluating cues](https://www.microsoft.com/en-us/research/publication/evaluating-cues-for-resuming-interrupted-programming-tasks/)
 
-Bruce, Jones and Dumais used descriptions of earlier work to cue participants
+Bruce, Jones, and Dumais used descriptions of earlier work to cue participants
 returning to websites months later. Participants sometimes believed they had
-returned to the intended page when the URL differed. MRW should show the nearby
-words as a recognition cue and check the saved revision before applying the
-range. The reader can open current text when the saved location is unavailable.
-The note and its links carry the question and its grounds. [Keeping found things found](https://informationr.net/ir/10-1/paper207.html) ·
+returned to the intended page when the URL differed. Accordingly, **Recent
+Documents…** shows nearby words as a recognition cue and checks the saved
+revision before applying the range, opening current text cleanly when the saved
+location is unavailable. The note and its links carry the question and its
+grounds. [Keeping found things found](https://informationr.net/ir/10-1/paper207.html) ·
 [Recent Documents](RECENT_DOCUMENTS.md)
 
 Test a return after switching documents and restarting. Record whether the
@@ -163,7 +164,11 @@ Track reported mental effort, observed actions and task outcomes separately. A r
 | Krieglstein et al. (2022), [Reliability and validity of cognitive-load questionnaires](https://doi.org/10.1007/s10648-022-09683-4) | Four multi-item questionnaires showed satisfactory internal consistency, with mixed relationships among the proposed load categories. This does not validate MRW's single-item rating. | A single rating must not be presented as a decomposition of intrinsic, extraneous and germane load. |
 | de Jong (2010), [Cognitive load theory: some food for thought](https://doi.org/10.1007/s11251-009-9110-0) | Reviews conceptual and measurement limitations, including relations among effort, performance and duration. | Display observations and their uncertainty; do not show a percentage of working memory used. |
 
-The proposed nine-point mental-effort item follows the single-item tradition, but its exact wording, sparse sampling and adaptation rules in MRW are design choices requiring evaluation. A score is not a clinical or physiological measurement. Omit no-response events from averages and show their count.
+MRW's nine-point mental-effort item (`Report effort`) follows the single-item
+tradition, while its exact wording, sparse sampling, and adaptation rules
+remain design choices requiring empirical evaluation. A score is not a clinical
+or physiological measurement. Omit no-response events from averages and report
+their count.
 
 ## Models of expertise
 
@@ -203,4 +208,6 @@ Record relevant MRW actions and results with software/policy versions, including
 
 Immediate decisions should use the current task, explicit outcomes and preferences. Later review should examine delayed retrieval, assistance burden, source-navigation effort, interruptions, errors and resumption. Compare comparable tasks and expose missing observations. A newer version receiving easier tasks cannot be credited with improved learning merely from its aggregate success rate.
 
-Start with descriptive evidence and replayable policy decisions. Randomized comparisons, a trained load estimator and CHREST simulations are separate experiments, not conditions for delivering the first usable increment.
+Start with descriptive evidence and replayable policy decisions. Randomized
+comparisons, a trained load estimator, and CHREST simulations remain separate
+research experiments rather than implementation prerequisites.

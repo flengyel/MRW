@@ -37,11 +37,22 @@ workspace's saved copy. Saving the comment remains a reader action.
 
 TikZ and Xy-pic share **Render diagram**. Saved-source annotation renders
 record `reader.render_diagram` with `bridge.outline_render_diagram` as a child
-operation. Markdown preview renders record `bridge.document_render_diagram`.
-Coverage tracks render actions across both formats. It does not infer
-availability from the button or count display of a cached image as a render.
-**Copy Xy-pic Selection as TikZ** records `mrw.copyXyPicAsTikz`. Opening the
-optional **TikZ code** disclosure in a saved source has no separate recording.
+operation. Markdown preview renders record top-level
+`bridge.document_render_diagram`, tracked in both history exports and
+Diagnostics **Feature Use** reports. Coverage tracks render actions across both
+formats without inferring availability from the button or counting cached image
+display as a render. **Copy Xy-pic Selection as TikZ** records
+`mrw.copyXyPicAsTikz`; opening the optional **TikZ code** disclosure has no
+separate recording.
+
+Delivered `0.24.x` workflow coverage declarations:
+
+| Subsystem | Recorded entry points / actions | Declared omissions / prerequisites |
+| --- | --- | --- |
+| **Artemov Selector Kernel (`ask-kernel`)** | `mrw.runSelectorApplication`, `mrw.openSelectorTrace`, `mrw.openSelectorExample`, `mrw.inspectSelectorKernel` (categorized under `proofs`) | Live run/inspect commands mark companion readiness unchecked; in-webview playback interactions (`selector.playback`) are declared `uninstrumented`. |
+| **Mathematical Atlases & Correspondence Review** | `mrw.generateAtlas`, `mrw.openAtlas`, `mrw.outlineWork`, `mrw.correspondenceReview`, `mrw.correspondenceReports` (categorized under `proofs` / `sources`) | Atlas canvas pan/zoom gestures are uninstrumented. |
+| **Book Sampler & Mathematics News** | `mrw.bookSampler`, `mrw.mathematicsNews` (categorized under `sources`) | Independently opt-in via `mrw.bookSampler.enabled` / `mrw.mathematicsNews.enabled`. |
+| **Emacs capture & Pandoc/CSL citations** | `mrw.capturePassageInEmacs`, `reader.capture_emacs`, `mrw.refreshCitations` | Companion readiness unchecked (`emacsclient`, `pandoc`, Better BibTeX); passive preview renders are not counted as user invocations. |
 
 Count one user action once at the feature level. Correlate nested commands,
 bridge calls and external operation IDs as children; retain them for diagnosis
@@ -61,10 +72,10 @@ The report distinguishes these cases:
 | Label | Meaning |
 | --- | --- |
 | Used | An attributable user invocation occurred in the selected recorded interval. |
-| Available, unused | No invocation occurred during an interval with established availability and complete instrumentation. |
+| Available, unused | No invocation occurred during an interval with established availability and complete instrumentation (reported in full **Export Study History…** tables; bounded local Diagnostics reports instead classify zero-invocation available features as `unknown-or-partial` because closed-window intervals and remote replicas are unobserved). |
 | Unavailable | The required entry point or declared prerequisite was unavailable during the stated interval. |
 | Uninstrumented | MRW cannot observe this feature's use completely. |
-| Unknown or partial | Recording was disabled, history is missing, a device is offline, or coverage cannot be established. |
+| Unknown or partial | Recording was disabled, history is missing, a device is offline, or coverage cannot be established across the full period (including zero-invocation available features in bounded local Diagnostics reports). |
 
 Availability of a command is distinct from readiness of its optional companion.
 Do not probe by creating notes, starting kernels or submitting requests. Use
@@ -82,7 +93,7 @@ history before interpreting counts. Initial summaries need:
 - user invocations, distinct recorded active days used, last reported use;
 - observed outcomes, pending/uncertain operations and elapsed durations grouped
   by outcome, with the number of duration samples;
-- available-but-unused features, unavailable features and instrumentation gaps;
+- available-but-unused features (in full exports) or `unknown-or-partial` zero-invocation features (in bounded local Diagnostics reports), unavailable features, and instrumentation gaps;
 - comparisons with another selected period or version, retaining changes in
   availability and recording coverage.
 

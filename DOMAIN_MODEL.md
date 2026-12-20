@@ -161,8 +161,14 @@ MathematicalObject
 
 A source problem or exercise that can be attempted directly. In an
 exercise-driven text, it may supply an omitted proof step, application,
-calculation, example or counterexample. The proposed representation below is
+calculation, example, or counterexample. The conceptual representation below is
 not a registration requirement for questions in ordinary notes.
+
+Note on current implementation: the earlier document **Problems** workflow is
+retired; existing records remain read-only (`vscode/src/studyDocumentCompat.js`,
+accepting late draft checkpoints and failed-save retries while rejecting stale
+creation, grading, and scheduling), separate from optional
+[Active Study](docs/ACTIVE_STUDY_WORKFLOW.md).
 
 ```
 Problem
@@ -298,6 +304,16 @@ All directed kinds are interpreted from `from` to `to`:
 A grouping references these judgments rather than silently merging occurrences.
 A changed judgment creates a new correspondence version. Neither the grouping
 nor the correspondence supplies a premise admission or a checked implication.
+
+In the delivered [Paper–Lean correspondence review](docs/CORRESPONDENCE_REVIEW.md)
+subsystem (`src/mrw/correspondence_schema.py`), statement-level comparisons
+record five aspects (`objects`, `hypotheses`, `quantifiers`, `conclusion`,
+`assumptions`), five aspect verdicts (`matches`, `lean_assumes_more`,
+`lean_proves_less`, `lean_stronger`, `not_comparable`), three reconciliation
+resolutions, and a staged blind-reconstruction workflow (`blind` → `saved` →
+`facts` → `revealed` → `reconciled`) alongside immutable report snapshots—mapping
+cleanly to `formalizes`, `strengthens`, `weakens`, or an open `Discrepancy`
+when `sorryAx` or an incomparable aspect is present.
 
 ### MathematicalRelation
 
@@ -643,8 +659,12 @@ Reported citations and checks require independently obtained source or checking
 evidence. A selected response passage remains inert attributed text.
 
 The [reader AI workflow](docs/READER_AI_WORKFLOW.md) defines preview, Send,
-continuation and review. The [Responses adapter](src/mrw/openai_response.py) defines transport, response
-limits, credentials and immutable publication.
+continuation, and review. The Responses adapter—split across
+[`src/mrw/openai_request.py`](src/mrw/openai_request.py) (request preparation,
+limits, and preview), [`src/mrw/openai_transport.py`](src/mrw/openai_transport.py)
+(HTTPS transport and redirect rejection), and
+[`src/mrw/openai_response.py`](src/mrw/openai_response.py) (credentials,
+reservation, and immutable publication)—enforces those boundaries.
 
 ### AI-to-warrant projection
 
@@ -915,6 +935,22 @@ neither mathematical correctness nor understanding.
 explanation, example, or counterexample remains a `WorkArtifact` whether or not
 it has been checked. Any correctness claim is recorded separately as a
 `Verification` with a stated method and scope.
+
+---
+
+## Delivered subsystem record families
+
+Several delivered `0.24.x` subsystems store bounded, versioned records under
+these same immutability, attribution, and non-admission invariants:
+
+| Record family | Owning spec / schema | Boundary |
+| --- | --- | --- |
+| Selector kernel verification records (`mrw.selector-kernel-receipt` v1, `.mrw-selector.json`) | [Selector kernel workflow](docs/SELECTOR_KERNEL_WORKFLOW.md) | External Rust `ask-kernel` concrete-instance replay (`scope: concrete_instance_only`); distinct from Lean `justification_checker` and creates no `PremiseAdmission`. |
+| Mathematical Atlases (`.mrw-atlas.json`) | [Proof outlines](docs/PROOF_OUTLINES.md) · `src/mrw/atlas_records.py` | Immutable captured text/structure snapshots plus reader corrections and scoped retained citations; never infers mathematical proof checking. |
+| Paper–Lean Correspondence Reviews & Reports | [Correspondence review](docs/CORRESPONDENCE_REVIEW.md) · `src/mrw/correspondence_schema.py` | Aspect-level judgments, sandboxed `FormalFact` extraction, blind reconstruction before reveal, and immutable report snapshots. |
+| Retained notebook results (`mrw-notebook-result:1`, `mrw-notebook-run:1`) | [Notebook provenance profile](docs/NOTEBOOK_PROVENANCE_PROFILE.md) | Immutable `.ipynb` and companion snapshots with optional separate producer execution accounts; never proves live execution. |
+| Published source snapshots (`mrw.source-snapshot` v1) & Trash (`source-status.json`) | [Source plugins](docs/SOURCE_PLUGINS.md) · [Saved source Trash](docs/SAVED_SOURCE_TRASH.md) | Exact acquired bytes, hashes, and normalized offline display models (Stacks, Kerodon, Clowder, nLab, API 1 adapters) plus reversible Trash transitions. |
+| Book Sampler indices & Mathematics News feeds | [Reading companions](docs/READING_COMPANIONS.md) | Workspace-scoped statement indices (including reader-marked PDF transcriptions) and explicit RSS/Atom feed snapshots; never create studies. |
 
 ---
 

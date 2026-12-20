@@ -13,11 +13,15 @@ for manual review against the current design. The reader chooses whether to
 send them to Codex. Automated handoff and a separate maintenance schedule
 are proposed.
 
-The package identifies report/check versions, observation periods and coverage,
-workspace/host scope, data revisions, finding IDs and locators for supporting
-evidence. Include the prior maintenance disposition of recurring findings.
-Export no credentials, document bodies or unrelated personal material by
-default. Prefer references and bounded excerpts to copying the whole history.
+The current clipboard handoff (`diagnostics/src/reports.js`) includes the
+report ID, schema and API versions, observation period and coverage,
+workspace/host scope, finding IDs, check/state/locator/detail rows, and
+open/resolved rollup counts. Re-checking current data revisions and comparing
+against prior maintenance dispositions (stored in commits, pull requests, or
+issues—the diagnostics plugin does not yet maintain a local disposition store)
+are required manual review steps before proposing changes. Export no
+credentials, document bodies, or unrelated personal material by default, and
+prefer references and bounded excerpts over copying the whole history.
 
 At the start of maintenance, inspect current main, the working tree and any
 ongoing task. Read the [register](DESIGN_RECONCILIATION.md), governing documents

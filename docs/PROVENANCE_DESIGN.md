@@ -122,25 +122,44 @@ Provide links from a result to its inputs, method and relevant note; compare
 alternative runs on request. Optional study and spaced review use the same
 sources without treating all research questions as exercises.
 
-Apply [Study lifecycle controls](ACTIVE_STUDY_DESIGN.md#archive-and-delete-studies)
+Apply [Study lifecycle controls](STUDY_LIFECYCLE.md)
 to study-owned data. Provenance is not a reason to retain deleted private
 content indefinitely. Archiving leaves content available and is not PROV
 invalidation. PROV invalidation describes an entity becoming unavailable; it
 does not itself erase files or define MRW's retention policy. Keep any minimal
 deleted-target marker separate from retained mathematical content.
 
-## First bounded implementation
+## Delivered bounded provenance consumers
 
-The [notebook workflow](NOTEBOOK_RESULTS.md) retains alternative calculations,
-their input and method revisions, outputs and companion notes. It supports
-reopening, comparison and export without executing the retained work.
+MRW currently applies these provenance boundaries across several delivered
+record families without introducing a general PROV server:
 
-Acceptance requires correct relation directions and identities, preserved
-revision-specific links, readable retained results, explicit missing context,
-and a documented validation scope. Exercise one failed run and the deletion
-boundary. Do not claim complete PROV conformance from a subset validator.
+- **Retained notebook results ([NOTEBOOK_RESULTS.md](NOTEBOOK_RESULTS.md)):**
+  Maps saved notebooks, companion files, and optional producer execution
+  accounts to the [notebook PROV profile](NOTEBOOK_PROVENANCE_PROFILE.md) with
+  reopening, comparison, and Turtle/ZIP export without running kernels.
+- **Zotero references ([ZOTERO_WORKFLOW.md](ZOTERO_WORKFLOW.md)):** Retains
+  immutable bibliographic metadata snapshots and attachment hashes separately
+  with `acquiredAt` and `derivedFrom`.
+- **Published source snapshots ([SOURCE_PLUGINS.md](SOURCE_PLUGINS.md)):**
+  Stacks Project, Kerodon, Clowder, nLab, and API 1 plugins retain exact bytes,
+  hashes, revision evidence, UTC timestamps, and producer metadata.
+- **Proof, atlas, correspondence, and selector records:** Mathematical Atlas
+  captures ([PROOF_STUDY_WORKFLOW.md](PROOF_STUDY_WORKFLOW.md)), Paper–Lean
+  Correspondence Reviews ([CORRESPONDENCE_REVIEW.md](CORRESPONDENCE_REVIEW.md)),
+  Book Sampler indices ([READING_COMPANIONS.md](READING_COMPANIONS.md)), and
+  Rust `ask-kernel` concrete-instance verification records
+  ([SELECTOR_KERNEL_WORKFLOW.md](SELECTOR_KERNEL_WORKFLOW.md)) each bind exact
+  input/output digests and scope without conflating byte integrity with
+  mathematical truth or automatic premise admission.
 
-CoCalc and Wolfram adapters, repository-based study imports
-and data-analysis workflows remain unimplemented follow-on work. Compare their available interfaces
-against this profile before adding new machinery; see
+Acceptance for exported PROV bundles requires correct relation directions and
+identities, preserved revision-specific links, readable retained results,
+explicit missing context, and a documented validation scope (exercising failed
+runs and deletion boundaries without claiming complete PROV conformance from a
+subset validator).
+
+CoCalc and Wolfram adapters, repository-based study imports, and broader
+data-analysis workflows remain unimplemented follow-on work. Compare their
+available interfaces against this profile before adding new machinery; see
 [related systems](RESEARCH_WORKSTATION_DESIGN.md#related-systems-and-reuse).

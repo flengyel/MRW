@@ -3,9 +3,9 @@
 MRW has a first [executable contract pilot](CONTRACT_PILOT.md) for identity
 preservation during relocation and immutable citation targets. Operation-state
 and report-classification invariants remain subsequent targets.
-Formalizing the complete interface, external applications or mathematical
-usefulness is outside this proposal. This document authorizes no toolchain
-upgrade or claim that MRW's runtime is verified.
+Formalizing the complete interface, external applications, or mathematical
+usefulness is outside this scope. This document authorizes no toolchain upgrade
+or claim that MRW's runtime is verified.
 
 ## Candidate obligations
 
@@ -67,14 +67,14 @@ capability, pinned compatibly with the selected toolchain:
   Current [documentation](https://lean-lang.org/doc/reference/latest/The--mvcgen--tactic/)
   recommends `vcgen` over `mvcgen`; [4.35 release notes](https://lean-lang.org/doc/reference/latest/releases/v4.35.0/)
   describe the newer support. Do not copy latest APIs into the existing 4.32.2
-  development or upgrade its checker merely to run this pilot. These tools do
+  development or upgrade its checker merely to run contract checks. These tools do
   not automatically verify arbitrary JavaScript/Python or external applications.
 
 No `sorry` or new axioms may discharge the contract obligations. List environment
 assumptions explicitly and inspect theorem dependencies. Use bounded build/test
 jobs with measured memory/time; ordinary MRW reading must not require Lean.
-Formalization must not block concrete usability repairs, including bibliography
-rendering and the remaining [evaluation items](DESIGN_RECONCILIATION.md).
+Formalization must not block concrete usability repairs or the remaining open
+items in the [design register](DESIGN_RECONCILIATION.md).
 
 ## Completion evidence
 

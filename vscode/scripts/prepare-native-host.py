@@ -42,6 +42,9 @@ def prepare(case, parent=None, seed=None, config=None, route_cache=None):
         shutil.copytree(seed,project,dirs_exist_ok=True)
     (project/'.vscode').mkdir(exist_ok=True)
     settings={'mrw.notesFolder':str(project),'mrw.dataDirectory':'','mrw.leanStudyParent':str(project),
+              'mrw.selectorKernelExecutable':'','mrw.obsidianExecutable':'','mrw.citationExecutable':'',
+              'mrw.citationBibliography':'','mrw.citationStyle':'','mrw.artifactMoveDestination':'',
+              'mrw.navigationWorkspaceUri':'',
               'mrw.usageRecording':False,'files.autoSave':'off','workbench.startupEditor':'none','window.title':profile+' ${folderName}'}
     (project/'.vscode/settings.json').write_text(json.dumps(settings,indent=2)+'\n')
     if not (project/'reading.md').exists():(project/'reading.md').write_text('# Disposable native fixture\n\nA retained passage.\n')
@@ -88,7 +91,7 @@ def main():
     parser.add_argument('--route-cache',type=Path,help='verified disposable route cache; stage only its pinned runtime for the justification case')
     parser.add_argument('--parent',type=Path)
     parser.add_argument('--seed',type=Path,help='copy ordinary fixture files into the new project')
-    parser.add_argument('--config',type=Path,help='case options, with ${ROOT}, ${PROJECT}, ${PROFILE} placeholders')
+    parser.add_argument('--config',type=Path,help='case options, with ${ROOT}, ${PROJECT}, ${EXTENSION}, ${PROFILE} placeholders')
     a=parser.parse_args()
     try:result=prepare(a.case,a.parent,a.seed,json.loads(a.config.read_text()) if a.config else None,a.route_cache)
     except ValueError as error:raise SystemExit(str(error))

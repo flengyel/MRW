@@ -71,3 +71,15 @@ test('manual Feature Use and cancelled integrity runs do not postpone weekly int
  f.advance(1000);
  assert.equal(await f.r.due(true),true);
 });
+
+test('markdown reports and Codex maintenance handoffs include schema/API versions and finding IDs',async t=>{
+ const f=await fixture(t);
+ f.api.inspect=async()=>({status:'completed-supported-checks',roots:[{label:'store',status:'complete'}],resources:{files:1,bytes:10,milliseconds:1},findings:[{id:'finding-42',kind:'digest',state:'failure',locator:'store/item',detail:'mismatch'}],verified:[],coverage:'Fixture store only.'});
+ const report=await f.r.run({origin:'human'});
+ const md=markdown(report),handoff=maintenance(report);
+ assert.match(md,/schema mrw\\.diagnostics-report v1/);
+ assert.match(md,/API v1/);
+ assert.match(md,/finding-42/);
+ assert.match(handoff,/schema mrw\\.diagnostics-report v1/);
+ assert.match(handoff,/finding-42/);
+});

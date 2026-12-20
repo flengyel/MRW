@@ -72,7 +72,6 @@ a new study after permanent deletion needs a distinct identity.
 [W3C PROV](PROVENANCE_DESIGN.md) describes provenance relationships. Content
 can remain immutable while retained and still be subject to permanent deletion.
 
-<a id="purpose-and-next-delivery"></a>
 <a id="purpose"></a>
 
 ## Current material and session behavior
@@ -101,7 +100,12 @@ Question generation and mathematical feedback remain separate from formal checki
 
 A saved question needs an application-assigned identity, content revision, activity kind, prompt, reference answer (or explicitly unavailable), optional ordered hints, exact selected source references and author/origin. Keep revision history when editing its mathematical content. The reference answer remains attributed material, not a proof certificate.
 
-Provide a small editable question form and one bounded import path: the existing Codex clipboard exchange may return a versioned object containing at most ten question records with these fields. Reuse exact selected-source binding and strict JSON/code-block parsing; reject unsupported fields or references with local feedback. Do not add a general prose-to-question parser. Imported questions are available for use; only explicitly kept questions enter continuing review. Choose storage compatible with existing study validation, preserving older study files.
+The study view provides an editable question form and one bounded import path:
+the Codex clipboard exchange accepts a versioned object containing at most ten
+question records with these fields, reusing exact selected-source binding and
+strict JSON/code-block parsing and rejecting unsupported fields or references
+locally (there is no general prose-to-question parser). Imported questions are
+immediately usable; only explicitly kept questions enter continuing review.
 
 At submission, retain the exact answer snapshot or an existing immutable record reference, plus attempt ID and submission sequence. A link to a subsequently mutable note is insufficient. Paper-based attempts may have no answer text and carry an explicit reader report instead. Later answer edits/corrections create linked submissions. Hint, source and answer exposure events retain their order relative to submission: reviewing feedback afterward must not relabel the earlier unaided attempt as assisted.
 
@@ -112,7 +116,7 @@ Separate scheduling from admission and selection:
 - The scheduler uses bundled ts-fsrs with default parameters and fuzzing disabled. Each scheduled observation records the scheduler version and parameter identifier.
 - A stable question revision and activity type are the scheduling item. A changed answer, substantially different question or changed source requires explicit rebinding/new revision; retain earlier history instead of silently transferring it.
 - Eligible due questions come first within the current material. Add new questions only while the current study's admission and time budgets permit. Stable tie-breaking makes selection explainable.
-- Initial product defaults: at most **three questions or approximately five minutes** in one light-review block, stopping at an attempt boundary; at most **one new question** in that block. These are adjustable prototype choices, not research-derived optima. Continuing is always possible.
+- Default block budgets (`mrw.studyQuestions`, `mrw.studyMinutes`, `mrw.studyNewQuestions`): at most **three questions or approximately five minutes** in one light-review block, stopping at an attempt boundary, with at most **one new question**. These are adjustable defaults, not research-derived optima; continuing is always possible.
 - **Keep for spaced review** enrolls a selected recall question. Saving a question alone does not enroll it.
 - Questions outside the current context remain available with their history; they are not obligations displayed as a global overdue queue. Retirement/suspension preserves records. Logs distinguish relevance deferral, budget deferral and retirement.
 - Update the scheduler only from an eligible completed recall observation. Record hints and answer visibility separately. Recollection after seeing the answer is not unaided success; skip, interruption, reading and missing assessment do not update recall as failure.
@@ -145,14 +149,21 @@ Initial adaptation rules are conservative, inspectable product policies:
 | Missing effort rating, long duration or tab switching | No cognitive-load conclusion. Use explicit outcomes and preferences. |
 | Repeated import/save/navigation failures | Treat these as interface obstacles, not evidence of poor mathematical understanding. |
 
-If a high-effort threshold is needed initially, 7–9 is a documented provisional rule, not a validated overload boundary. Record the observations used and the reader's acceptance or override. Never change a recall outcome to force a preferred interval.
+Documented provisional effort thresholds in `vscode/src/studyModel.js`: **7–9**
+triggers high-effort adaptation offers when paired with repeated difficulty,
+and **1–3** on an unresolved attempt triggers low-effort clarification offers
+(neither is a validated clinical boundary). Record the observations used and
+the reader's acceptance or override, and never change a recall outcome to force
+a preferred interval.
 
 ## Instrumentation for two uses
 
-The [history workflow](USAGE_HISTORY.md) describes configurable storage and
-exports. Use one recorder for MRW commands and study interactions. Request
-subjective input sparingly; keep observed actions, reader reports and estimates
-distinct.
+The [shared history workflow](USAGE_HISTORY.md) and
+[operational usage contract](OPERATIONAL_USAGE.md) govern the shared event
+recorder, local-by-default privacy boundaries, bounded buffering, and
+production-vs-test origin separation. Active Study records study-specific
+events into that same recorder while keeping observed actions, reader reports,
+AI assessments, external checks, and derived estimates distinct.
 
 ### Event envelope and categories
 
@@ -181,7 +192,8 @@ Select relevant questions within the budget, offer support based on explicit tas
 
 ### Version-to-version evaluation
 
-Provide a compact local summary/export for selected studies, date ranges and versions:
+**MRW: Export Study History…** produces a local summary/export for selected
+studies, date ranges, and versions:
 
 | Development question | Evidence |
 | --- | --- |

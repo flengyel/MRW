@@ -22,14 +22,29 @@ the exact quoted span.
 Following them opens the official page in the browser. They make no
 promise about content revision. No source is acquired merely to resolve a link.
 
-New retained published references include the qualified ID:
+New retained published references use the source-qualified `v2` grammar (while local and legacy unqualified links use `v1`):
 
 ```text
-mrw-outline:v2/kerodon:000A/<scope>/<outline>/<source-sha256>/<region>/<start>-<end>
+mrw-outline:v2/<qualified-id>/<scope>/<outline>/<source-sha256>
+mrw-outline:v2/<qualified-id>/<scope>/<outline>/<source-sha256>/<region>/SL.SC-EL.EC
+mrw-outline:v1/<scope>/<outline>/<source-sha256>
+mrw-outline:v1/<scope>/<outline>/<source-sha256>/<region>/SL.SC-EL.EC
 ```
 
-The hash and exact scalar range retain their meaning. Outline-level
-links omit the region/range. A prefix cannot excuse a hash mismatch or authorize
+For example:
+
+```text
+mrw-outline:v2/kerodon:000A/<scope>/<outline>/<source-sha256>/<region>/12.0-18.42
+```
+
+Here `<outline>` and optional `<region>` are UUIDs, `<source-sha256>` is the
+retained source's exact-byte SHA-256, and `SL.SC-EL.EC` denotes half-open
+1-based lines and 0-based Unicode scalar columns in canonical decimal spelling.
+`<scope>` is the SHA-256 of the canonical project/store paths (or of
+`mrw-store-v1`, persistent store UUID, and persistent project UUID after a
+managed move; see [Saved-work storage](ARTIFACT_STORAGE.md)). The URI contains
+no filesystem path, command, query, fragment, or executable payload. Outline-level
+links omit the region and range. A prefix cannot excuse a hash mismatch or authorize
 another private scope. A canonical URL cannot substitute for a failed retained
 reference. Retaining a changed page creates a distinct snapshot. Earlier
 citations still resolve to the retained bytes and passage.
@@ -47,9 +62,10 @@ assert that those quotations are identical.
 
 | Namespace | Explicit acquisition | Retained provenance |
 | --- | --- | --- |
-| `stacks-project` | Official Git chapter, tag map, license and preamble at one commit | Git commit, exact file hashes, UTC time, source spans |
+| `stacks-project` | Official Git chapter, tag map, license, and preamble at one commit | Git commit, exact file hashes, UTC time, source spans |
 | `kerodon` | One official section/subsection HTML page | Exact response hash, UTC time, HTML source spans |
-| `clowder` | One tagged HTML page, upstream license and bounded SVG diagrams | Response and asset hashes, UTC time, HTML source spans |
+| `clowder` | One tagged HTML page, upstream license, and bounded SVG diagrams | Response and asset hashes, UTC time, HTML source spans |
+| `nlab` | One official HTML page or verified revision URL | Exact response hash, revision evidence, UTC time, HTML source spans |
 
 Stacks Project and Kerodon use [Gerby](https://gerby-project.github.io/). This
 allows common published-source identity and reader controls, while acquisition,
