@@ -6,8 +6,8 @@ Data Hygiene** reports for MRW.
 
 ## Requirements and installation
 
-- Install `mrw-diagnostics-0.1.13.vsix` from the
-  [MRW 0.24.31 release](https://github.com/flengyel/MRW/releases/tag/v0.24.31)
+- Install `mrw-diagnostics-0.1.14.vsix` from the
+  [MRW 0.24.32 release](https://github.com/flengyel/MRW/releases/tag/v0.24.32)
   using **Extensions: Install from VSIX…** on the same Linux, WSL2, or Remote -
   SSH workspace host as `flengyel.mrw`.
 - Requires VS Code 1.96 or later and MRW core with inspection API 1 (0.23.32 or

@@ -3,9 +3,9 @@
 The recommended installation pairs **MRW** with **MRW Diagnostics** on the same
 Linux, WSL2, or Remote - SSH workspace host.
 
-- [MRW 0.24.31](https://github.com/flengyel/MRW/releases/download/v0.24.31/mrw-0.24.31.vsix) (`flengyel.mrw`): reading, notes, sources, proof tools, and research workflows.
-- [MRW Diagnostics 0.1.13](https://github.com/flengyel/MRW/releases/download/v0.24.31/mrw-diagnostics-0.1.13.vsix) (`flengyel.mrw-diagnostics`): optional read-only feature-use and integrity reports.
-- [Release notes and SHA256SUMS](https://github.com/flengyel/MRW/releases/tag/v0.24.31)
+- [MRW 0.24.32](https://github.com/flengyel/MRW/releases/download/v0.24.32/mrw-0.24.32.vsix) (`flengyel.mrw`): reading, notes, sources, proof tools, and research workflows.
+- [MRW Diagnostics 0.1.14](https://github.com/flengyel/MRW/releases/download/v0.24.32/mrw-diagnostics-0.1.14.vsix) (`flengyel.mrw-diagnostics`): optional read-only feature-use and integrity reports.
+- [Release notes and SHA256SUMS](https://github.com/flengyel/MRW/releases/tag/v0.24.32)
 
 MRW is distributed through GitHub Releases (there is no VS Code Marketplace
 listing). You can omit MRW Diagnostics; core MRW retains all essential storage
@@ -60,16 +60,16 @@ filesystem. Your ordinary notes folder can remain on Windows (reached through
 ### 2. Install both VSIX packages on the workspace host
 
 Run **Extensions: Install from VSIX…** in the connected window and install
-`mrw-0.24.31.vsix` first, then `mrw-diagnostics-0.1.13.vsix`. Alternatively,
+`mrw-0.24.32.vsix` first, then `mrw-diagnostics-0.1.14.vsix`. Alternatively,
 install from that window's integrated Linux terminal:
 
 ```sh
-code --install-extension /absolute/path/to/mrw-0.24.31.vsix
-code --install-extension /absolute/path/to/mrw-diagnostics-0.1.13.vsix
+code --install-extension /absolute/path/to/mrw-0.24.32.vsix
+code --install-extension /absolute/path/to/mrw-diagnostics-0.1.14.vsix
 code --list-extensions --show-versions
 ```
 
-Confirm that `flengyel.mrw@0.24.31` and `flengyel.mrw-diagnostics@0.1.13`
+Confirm that `flengyel.mrw@0.24.32` and `flengyel.mrw-diagnostics@0.1.14`
 appear under the WSL/SSH host's installed extensions. Save any unfinished work
 and reload the window once if VS Code prompts you. Keep existing workspace
 storage when upgrading.

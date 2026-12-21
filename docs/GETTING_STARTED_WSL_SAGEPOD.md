@@ -65,15 +65,15 @@ in the location listed:
 | Jupyter | `ms-toolsai.jupyter` | WSL |
 | SageMath Enhanced | `Lov3.sagemath-enhanced` | WSL |
 
-Install MRW via **F1 → Extensions: Install from VSIX…** (`mrw-0.24.31.vsix`),
+Install MRW via **F1 → Extensions: Install from VSIX…** (`mrw-0.24.32.vsix`),
 or from the WSL integrated terminal:
 
 ```bash
-code --install-extension /absolute/path/to/mrw-0.24.31.vsix
+code --install-extension /absolute/path/to/mrw-0.24.32.vsix
 code --list-extensions --show-versions
 ```
 
-Confirm that `flengyel.mrw@0.24.31`, Jupyter, and SageMath Enhanced appear
+Confirm that `flengyel.mrw@0.24.32`, Jupyter, and SageMath Enhanced appear
 under **WSL: \<distro\> — Installed** (click **Install in WSL** if any appears
 only under **Local — Installed**; see Microsoft's
 [WSL extension guide](https://code.visualstudio.com/docs/remote/wsl#_managing-extensions)).
