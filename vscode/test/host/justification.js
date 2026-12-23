@@ -14,7 +14,10 @@ async function run(context){
  try{
   bridgeModule=require('../../src/bridge');realBridge=bridgeModule.runBridge;bridgeModule.runBridge=async(...args)=>{report.requests.push(args[2].method);if(!config.phase&&args[2].method==='route_run')throw Error('Synthetic search interruption after durable staging');return realBridge(...args);};
   vscode.window.showErrorMessage=async message=>{if(message==='MRW: Synthetic search interruption after durable staging')report.expectedFailureDisplayed=true;else report.errors.push(message);await save();};
-  vscode.window.showWarningMessage=async(_message,_options,...choices)=>choices.includes('Search successor')?'Search successor':undefined;
+  vscode.window.showWarningMessage=async(message,_options,...choices)=>{
+   if(choices.includes('Search successor')){report.withdrawalPrompt=message;return 'Search successor';}
+   return undefined;
+  };
   vscode.window.showQuickPick=async items=>{
    if(items.some(i=>i.kind==='example'))return config.phase==='restart'?items.find(i=>i.revision===config.successor):config.phase==='resume_pending'?items.find(i=>i.requestId===config.pendingId):items.find(i=>i.kind==='example');
    if(items.some(i=>i.admission))return items.find(i=>i.admission==='bezout-proof-bridge');
@@ -72,12 +75,21 @@ async function run(context){
    assert.ok(draft.isDirty);assert.equal(draft.getText(),'Unsent grounds fixture\n'+draftBaseline);assert.equal(await fs.readFile(draft.uri.fsPath,'utf8'),draftBaseline);
    report.checks.push('real native reader obtains two Lean-checked routes and retains an unrelated unsent document without saving it');
    await click('Withdraw a ground…');await wait(()=>last?.revision&&last.revision!==first&&!last.busy,'successor search');
+   assert.match(report.withdrawalPrompt||'',/Prediction from recorded dependencies/);
+   assert.match(report.withdrawalPrompt||'',/Earlier routes using this ground: Route 1/);
+   assert.match(report.withdrawalPrompt||'',/Predicted survivors: Route 2/);
    assert.equal(last.result.routes.length,1);assert.deepEqual(last.result.routes[0].admission_ids,['factorization-proof-bridge','factorization-theorem']);
-   config.successor=last.revision;config.first=first;report.checks.push('native withdrawal preserves the factorization route in a successor context');
+   assert.equal(last.comparison?.status,'ok');assert.equal(last.comparison.predecessor_revision,first);
+   assert.deepEqual(last.comparison.using_withdrawn.map(e=>e.earlier_route),[1]);
+   assert.deepEqual(last.comparison.found_again.map(e=>[e.earlier_route,e.current_route]),[[2,1]]);
+   assert.deepEqual(last.comparison.newly_found,[]);
+   await wait(()=>observed.includes('Comparison with earlier context')&&observed.includes('Earlier Route 2 → Route 1'),'visible withdrawal comparison');
+   config.successor=last.revision;config.first=first;report.checks.push('native withdrawal previews recorded dependencies and renders read-only comparison with earlier context');
    await click('Unique factorization argument');await wait(()=>observed.includes('prime factorizations concatenate'),'exact retained source');assert.ok(report.domMath>0);
-   await click('← Back to routes');await wait(()=>observed.includes('Checked routes'),'source Return');
-   await click('Open earlier context');await wait(()=>last.revision===first&&!last.busy,'earlier context');assert.equal(last.result.routes.length,2);
-   report.checks.push('same reader shows exact retained mathematical source, rendered mathematics, Back to routes, and the preserved earlier context');
+   await click('← Back to routes');await wait(()=>observed.includes('Checked routes')&&observed.includes('Comparison with earlier context'),'source Return');
+   await click('Open earlier context');await wait(()=>last.revision===first&&!last.busy,'earlier context');assert.equal(last.result.routes.length,2);assert.equal(last.comparison,null);
+   await wait(()=>!observed.includes('Comparison with earlier context'),'cleared comparison on earlier context');
+   report.checks.push('same reader shows exact retained mathematical source, rendered mathematics, Back to routes, and clears comparison on the preserved earlier context');
    await click('← Return to document');await wait(()=>vscode.window.tabGroups.activeTabGroup.activeTab?.input?.uri?.toString()===note.uri.toString(),'origin Return to rendered document');await pause(150);
    assert.ok(draft.isDirty);assert.equal(draft.getText(),'Unsent grounds fixture\n'+draftBaseline);
    // Restore only the verified synthetic edit before a real host reload.
@@ -87,8 +99,11 @@ async function run(context){
    reloading=true;void vscode.commands.executeCommand('workbench.action.reloadWindow');return;
   }
   assert.equal(last.revision,config.successor);assert.equal(last.result.routes.length,1);
+  assert.equal(last.comparison?.status,'ok');assert.equal(last.comparison.predecessor_revision,config.first);
+  assert.deepEqual(last.comparison.found_again.map(e=>[e.earlier_route,e.current_route]),[[2,1]]);
+  await wait(()=>observed.includes('Comparison with earlier context')&&observed.includes('Earlier Route 2 → Route 1'),'reopened comparison after real host reload');
   assert.ok(!report.requests.slice(openedAt).some(m=>['route_run','route_setup','route_stage'].includes(m)));
-  report.checks.push('after a real extension-host/window reload, the saved successor reopens without another Lean build or search');
+  report.checks.push('after a real extension-host/window reload, the saved successor reopens and reconstructs its withdrawal comparison without another Lean build or search');
   assert.equal(report.errors.length,0);report.complete=true;await save();await fs.writeFile(path.join(root,'ready'),'complete');
   // Keep the isolated reader visible briefly for a scoped screenshot.
   for(let i=0;i<160&&!await fs.stat(path.join(root,'finish')).catch(()=>null);i++)await pause(250);
@@ -122,7 +137,10 @@ async function sourceWorkflow(context,marker,config){
    }
    return config.sourcePhase?items.find(v=>v.revision===config.sourceResult):items.find(v=>v.kind==='selection');
   };
-  vscode.window.showWarningMessage=async(_message,_options,...choices)=>choices.includes('Search successor')?'Search successor':undefined;
+  vscode.window.showWarningMessage=async(message,_options,...choices)=>{
+   if(choices.includes('Search successor')){report.withdrawalPrompt=message;return 'Search successor';}
+   return undefined;
+  };
   vscode.window.createWebviewPanel=(...args)=>{
    const native=original.create.apply(vscode.window,args);if(args[0]!=='mrw.justification')return native;
    let ownedPanel;

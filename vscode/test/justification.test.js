@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
 const {registerJustification}=require('../src/justification');
+const {compareWithdrawal}=require('../src/justificationComparison');
 const {digest}=require('../src/navigation');
 function request(){return {id:'11111111-1111-4111-8111-111111111111',goal:['atom',{id:'E'}],claims:[{id:'E',display_name:'Euclid lemma'}],sources:[],context:{id:'original',admissions:['a','bridge']},admissions:[{id:'a',scope:'This claim',rationale:'Chosen source'},{id:'bridge',scope:'This implication',rationale:'Chosen argument'}],withdrawal:null};}
 function result(q,revision='a'.repeat(64)){return {revision,effective:structuredClone(q),record:{request:structuredClone(q),response:{routes:[{admission_ids:['a','bridge']}],statistics:{limits_hit:[]}},verification:{checked_at:'2026-11-15T12:00:00Z'}}};}
@@ -27,7 +28,7 @@ function harness(store={intents:new Map(),results:new Map()},selectPassages){
   return {};
  };let service=defaultService;
  const vscode={Uri:{parse(value){const url=new URL(value);return {scheme:'file',fsPath:url.pathname,toString:()=>value};}},ViewColumn:{Active:1,One:1},ProgressLocation:{Notification:1},workspace:{textDocuments:[]},window:{
-  async showQuickPick(items){return picks.length?picks.shift()(items):items.find(x=>x.kind==='example');},async showWarningMessage(){return warnings.shift();},async showErrorMessage(e){errors.push(e);},
+  async showQuickPick(items,options){return picks.length?picks.shift()(items,options):items.find(x=>x.kind==='example');},async showWarningMessage(message,options,...actions){const next=warnings.shift();return typeof next==='function'?next(message,options,actions):next;},async showErrorMessage(e){errors.push(e);},
   async withProgress(_options,fn){return fn({}, {onCancellationRequested(){return {dispose(){}};}});},
   createWebviewPanel(){const messages=[];let listener,disposed;const panel={messages,webview:{html:'',onDidReceiveMessage(fn){listener=fn;return{dispose(){}};},async postMessage(v){messages.push(v);}},onDidDispose(fn){disposed=fn;return{dispose(){}};},onDidChangeViewState(){return{dispose(){}};},dispose(){disposed?.();},receive(v){return listener(v);}};panels.push(panel);return panel;}
  }};
@@ -232,4 +233,297 @@ test('local correction saves an immutable revision and reopens from its selected
  assert.equal(changedPanel.messages.at(-1).material.sources[0].text,exact);
  await next.send('return');assert.deepEqual(next.fileOnlyReturns,[false,true]);
  assert.equal(next.requests.some(q=>['route_material_write','route_material_accept','route_stage','route_run','route_setup'].includes(q.method)),false);
+});
+
+function euclidFixture(limits={rounds:4,routes:16,pairs:4096,nodes:64}){
+ const gHash={algorithm:'sha256',value:'1'.repeat(64)};
+ const bHash={algorithm:'sha256',value:'2'.repeat(64)};
+ const uHash={algorithm:'sha256',value:'3'.repeat(64)};
+ const G=['atom',{id:'euclid-lemma',content_hash:gHash}];
+ const B=['atom',{id:'bezout',content_hash:bHash}];
+ const U=['atom',{id:'factorization',content_hash:uHash}];
+ const srcSha='4'.repeat(64);
+ const ref=[{kind:'SourcePassage',id:'euclid:0',revision:srcSha}];
+ const admissions=[
+  {id:'bezout-theorem',formula:['reason',['atom','b'],B],basis_refs:ref,admitted_by:{kind:'person',id:'local-reader'},at:'2026-12-23T00:00:00Z',scope:'Bézout',rationale:'Bézout theorem'},
+  {id:'bezout-proof-bridge',formula:['reason',['atom','c'],['implication',B,G]],basis_refs:ref,admitted_by:{kind:'person',id:'local-reader'},at:'2026-12-23T00:00:00Z',scope:'Bézout bridge',rationale:'Bézout implies Euclid'},
+  {id:'factorization-theorem',formula:['reason',['atom','u'],U],basis_refs:ref,admitted_by:{kind:'person',id:'local-reader'},at:'2026-12-23T00:00:00Z',scope:'Factorization',rationale:'Unique factorization'},
+  {id:'factorization-proof-bridge',formula:['reason',['atom','d'],['implication',U,G]],basis_refs:ref,admitted_by:{kind:'person',id:'local-reader'},at:'2026-12-23T00:00:00Z',scope:'Factorization bridge',rationale:'Factorization implies Euclid'},
+ ];
+ const req={
+  schema:'mrw.route-request',version:1,id:'10000000-0000-4000-8000-000000000010',profile:'mrw.jl.j.v1',
+  context:{id:'ctx-root',profile:'mrw.jl.j.v1',predecessor:null,admissions:admissions.map(a=>a.id),added:admissions.map(a=>a.id),removed:[],change_kind:'initial',created_at:'2026-12-23T00:00:00Z',created_by:{kind:'person',id:'local-reader'},rationale:'Euclid'},
+  claims:[
+   {id:'euclid-lemma',display_name:'Euclid lemma',assertion:'Euclid',description:'d',content_hash:gHash,representation_refs:ref},
+   {id:'bezout',display_name:'Bézout',assertion:'Bézout',description:'d',content_hash:bHash,representation_refs:ref},
+   {id:'factorization',display_name:'Factorization',assertion:'Factorization',description:'d',content_hash:uHash,representation_refs:ref},
+  ],
+  sources:[{id:'euclid:0',title:'Euclid lemma',reference:'mrw-example:euclid#0',source_revision:srcSha,sha256:srcSha,text:'Euclid source'}],
+  admissions,goal:G,limits:structuredClone(limits),withdrawal:null,
+ };
+ const routeBezout={
+  term:['app',['atom','c'],['atom','b']],claim:structuredClone(G),admission_ids:['bezout-proof-bridge','bezout-theorem'],
+  certificate:{conclusion:['reason',['app',['atom','c'],['atom','b']],structuredClone(G)],nodes:[
+   {index:0,formula:structuredClone(admissions[1].formula),rule:{kind:'premise',admission_id:'bezout-proof-bridge'}},
+   {index:1,formula:structuredClone(admissions[0].formula),rule:{kind:'premise',admission_id:'bezout-theorem'}},
+   {index:2,formula:['reason',['app',['atom','c'],['atom','b']],structuredClone(G)],rule:{kind:'application',major:0,minor:1}},
+  ]},
+ };
+ const routeFactor={
+  term:['app',['atom','d'],['atom','u']],claim:structuredClone(G),admission_ids:['factorization-proof-bridge','factorization-theorem'],
+  certificate:{conclusion:['reason',['app',['atom','d'],['atom','u']],structuredClone(G)],nodes:[
+   {index:0,formula:structuredClone(admissions[3].formula),rule:{kind:'premise',admission_id:'factorization-proof-bridge'}},
+   {index:1,formula:structuredClone(admissions[2].formula),rule:{kind:'premise',admission_id:'factorization-theorem'}},
+   {index:2,formula:['reason',['app',['atom','d'],['atom','u']],structuredClone(G)],rule:{kind:'application',major:0,minor:1}},
+  ]},
+ };
+ return {req,routeBezout,routeFactor};
+}
+
+function makeStoredResult(req,routes,limitsHit,revision,projectRoot='/tmp/mrw-unit-project'){
+ const eff=structuredClone(req);
+ if(eff.withdrawal){
+  const w=eff.withdrawal;
+  eff.context={...eff.context,id:w.successor_id,predecessor:eff.context.id,admissions:eff.context.admissions.filter(id=>!w.removed.includes(id)),added:[],removed:[...w.removed],change_kind:'withdrawal',created_at:w.at,created_by:w.actor,rationale:w.rationale};
+  eff.withdrawal=null;
+ }
+ const byId=Object.fromEntries(req.admissions.map(a=>[a.id,a]));
+ const record={
+  schema:'mrw.route-result',version:1,project_root:projectRoot,request:structuredClone(req),
+  response:{
+   schema:'mrw.route-response',version:1,request_id:req.id,request:structuredClone(req),
+   context:{id:eff.context.id,profile_id:eff.context.profile,admissions:eff.context.admissions.map(id=>({id,formula:structuredClone(byId[id].formula)}))},
+   goal:structuredClone(req.goal),routes:structuredClone(routes),
+   statistics:{known_routes:routes.length+2,attempted_pairs:limitsHit.includes('pairs')?8:25,completed_rounds:1,limits_hit:[...limitsHit]},
+  },
+  verification:{checked_at:'2026-12-23T00:00:00Z'},
+ };
+ return {revision,effective:eff,record};
+}
+
+function withdrawalService(initialReq,runResolver){
+ const byRev=new Map(),intents=new Map(),byReqId=new Map();
+ let seq=1;
+ const nextRev=()=>String(seq++).padStart(64,'0');
+ const service=async p=>{
+  if(p.method==='route_list')return {records:[...byRev.values()].map(r=>({goal:'Euclid lemma',revision:r.revision,routes:r.record.response.routes.length,checked:'now',predecessor:r.record.request.withdrawal?.predecessor||null}))};
+  if(p.method==='route_material_list')return {materials:[]};
+  if(p.method==='route_pending')return {pending:[...intents.entries()].filter(([id])=>!byReqId.has(id)).map(([id,v])=>({goal:'Euclid lemma',intent:v.intent,request_id:id}))};
+  if(p.method==='route_example')return {request:structuredClone(initialReq)};
+  if(p.method==='route_stage'){
+   let value=intents.get(p.request.id);
+   if(!value){value={intent:nextRev(),request:structuredClone(p.request),origin:structuredClone(p.origin)};intents.set(p.request.id,value);}
+   return {intent:value.intent,origin:value.origin};
+  }
+  if(p.method==='route_resume'){
+   const entry=[...intents.entries()].find(([,v])=>v.intent===p.intent),saved=entry[1];
+   return byReqId.has(entry[0])?{result:structuredClone(byReqId.get(entry[0])),origin:saved.origin}:structuredClone(saved);
+  }
+  if(p.method==='route_successor'){
+   const parent=byRev.get(p.revision);
+   const base=structuredClone(parent.effective);
+   base.id=p.request_id;
+   base.withdrawal={predecessor:p.revision,predecessor_digest:p.revision,successor_id:'ctx-succ-'+seq,removed:[...p.removed],at:'2026-12-23T00:01:00Z',actor:{kind:'person',id:'local-reader'},rationale:'Withdraw ground.'};
+   return {request:base};
+  }
+  if(p.method==='route_run'){
+   const out=await runResolver(p.request,nextRev);
+   byRev.set(out.revision,out);byReqId.set(p.request.id,out);
+   return structuredClone(out);
+  }
+  if(p.method==='route_read'){
+   const found=byRev.get(p.revision);
+   if(!found)throw Error('Missing revision '+p.revision);
+   return structuredClone(found);
+  }
+  return {};
+ };
+ return {service,byRev,intents,byReqId};
+}
+
+test('three withdrawal rows show pre-confirmation prediction, avoid misleading Saving status, and compute exact comparisons',async()=>{
+ // Row 1: Normal limits, withdraw c
+ {
+  const {req,routeBezout,routeFactor}=euclidFixture({rounds:4,routes:16,pairs:4096,nodes:64});
+  const ws=withdrawalService(req,(q,rev)=>q.withdrawal?makeStoredResult(q,[routeFactor],[],rev()):makeStoredResult(q,[routeBezout,routeFactor],[],rev()));
+  const h=harness();h.setService(ws.service);
+  const panel=await h.open();await h.send('search');
+  let modalText='',pickDetail='',busyDuringPick='';
+  h.picks.push(items=>{
+   busyDuringPick=panel.messages.at(-1).busyLabel;
+   const item=items.find(i=>i.admission==='bezout-proof-bridge');
+   pickDetail=item.detail;return item;
+  });
+  h.warnings.push((msg,_opts,actions)=>{modalText=msg;assert.deepEqual(actions,['Search successor']);return 'Search successor';});
+  await h.send('withdraw');
+  assert.equal(busyDuringPick,'Choose a ground to withdraw…');
+  assert.doesNotMatch(busyDuringPick,/Saving/);
+  assert.match(pickDetail,/Prediction from recorded dependencies/);
+  assert.match(modalText,/Prediction from recorded dependencies/);
+  assert.match(modalText,/Earlier routes using this ground: Route 1/);
+  assert.match(modalText,/Predicted survivors: Route 2/);
+  const cmp=panel.messages.at(-1).comparison;
+  assert.equal(cmp.status,'ok');
+  assert.equal(cmp.equality_required,true);
+  assert.deepEqual(cmp.using_withdrawn.map(e=>e.earlier_route),[1]);
+  assert.deepEqual(cmp.found_again.map(e=>[e.earlier_route,e.current_route]),[[2,1]]);
+  assert.deepEqual(cmp.newly_found,[]);
+  assert.equal(h.requests.filter(r=>r.method==='route_read').length,0,'uses cached observed parent without extra read');
+ }
+
+ // Rows 2 & 3 from the SAME eight-pair predecessor
+ {
+  const {req,routeBezout,routeFactor}=euclidFixture({rounds:1,routes:16,pairs:8,nodes:64});
+  const ws=withdrawalService(req,(q,rev)=>{
+   if(!q.withdrawal)return makeStoredResult(q,[routeBezout],['pairs'],rev());
+   if(q.withdrawal.removed.includes('bezout-proof-bridge'))return makeStoredResult(q,[routeFactor],['pairs'],rev());
+   return makeStoredResult(q,[routeBezout],['pairs'],rev());
+  });
+  const h=harness();h.setService(ws.service);
+  const panel=await h.open();await h.send('search');
+  const parentRev=h.controller.current.value.revision;
+
+  // Row 2: withdraw c -> newly found d·u
+  let modalRow2='';
+  h.picks.push(items=>items.find(i=>i.admission==='bezout-proof-bridge'));
+  h.warnings.push(msg=>{modalRow2=msg;return 'Search successor';});
+  await h.send('withdraw');
+  assert.match(modalRow2,/Earlier routes using this ground: Route 1/);
+  assert.match(modalRow2,/Predicted survivors: None/);
+  const cmp2=panel.messages.at(-1).comparison;
+  assert.equal(cmp2.status,'ok');
+  assert.equal(cmp2.equality_required,false);
+  assert.deepEqual(cmp2.found_again,[]);
+  assert.deepEqual(cmp2.using_withdrawn.map(e=>e.earlier_route),[1]);
+  assert.deepEqual(cmp2.newly_found.map(e=>e.admission_ids),[['factorization-proof-bridge','factorization-theorem']]);
+
+  // Navigate back to the SAME predecessor -> comparison clears
+  await h.send('predecessor');
+  assert.equal(h.controller.current.value.revision,parentRev);
+  assert.equal(panel.messages.at(-1).comparison,null);
+
+  // Row 3: withdraw d from the SAME predecessor -> found again c·b, newly found None
+  let modalRow3='';
+  h.picks.push(items=>items.find(i=>i.admission==='factorization-proof-bridge'));
+  h.warnings.push(msg=>{modalRow3=msg;return 'Search successor';});
+  await h.send('withdraw');
+  assert.match(modalRow3,/Earlier routes using this ground: None/);
+  assert.match(modalRow3,/Predicted survivors: Route 1/);
+  const cmp3=panel.messages.at(-1).comparison;
+  assert.equal(cmp3.status,'ok');
+  assert.equal(cmp3.predecessor_revision,parentRev);
+  assert.deepEqual(cmp3.using_withdrawn,[]);
+  assert.deepEqual(cmp3.found_again.map(e=>[e.earlier_route,e.current_route]),[[1,1]]);
+  assert.deepEqual(cmp3.newly_found,[]);
+ }
+});
+
+test('cancellation at modal, disposed view during prompt, failed successor retry, multi-generation navigation, and offline reopen',async()=>{
+ const {req,routeBezout,routeFactor}=euclidFixture({rounds:4,routes:16,pairs:4096,nodes:64});
+ let failOnce=true;
+ const ws=withdrawalService(req,(q,rev)=>{
+  if(!q.withdrawal)return makeStoredResult(q,[routeBezout,routeFactor],[],rev());
+  if(q.withdrawal.removed.includes('bezout-proof-bridge')){
+   if(failOnce){failOnce=false;throw Error('interrupted successor');}
+   return makeStoredResult(q,[routeFactor],[],rev());
+  }
+  return makeStoredResult(q,[],[],rev());
+ });
+ const h=harness();h.setService(ws.service);
+ const panel=await h.open();await h.send('search');
+ const gen0=h.controller.current.value.revision;
+
+ // Cancel at modal warning -> no successor/stage/run
+ h.picks.push(items=>items.find(i=>i.admission==='bezout-proof-bridge'));
+ h.warnings.push(()=>undefined);
+ await h.send('withdraw');
+ assert.equal(h.controller.current.value.revision,gen0);
+ assert.equal(h.requests.some(r=>r.method==='route_successor'),false);
+
+ // Disposed panel during modal confirmation -> never prepares/stages/runs
+ let resumeModal;
+ h.picks.push(items=>items.find(i=>i.admission==='bezout-proof-bridge'));
+ h.warnings.push(()=>new Promise(resolve=>{resumeModal=resolve;}));
+ const pendingWithdraw=h.send('withdraw');
+ await new Promise(r=>setTimeout(r,10));
+ panel.dispose();
+ resumeModal('Search successor');
+ await pendingWithdraw;
+ assert.equal(h.requests.some(r=>r.method==='route_successor'),false);
+
+ // Reopen gen0, run withdrawal that fails once after staging, verify no comparison while pending, then retry
+ h.picks.push(items=>items.find(i=>i.revision===gen0));
+ const p2=await h.open();
+ h.picks.push(items=>items.find(i=>i.admission==='bezout-proof-bridge'));
+ h.warnings.push(()=>'Search successor');
+ await h.send('withdraw',p2);
+ assert.equal(p2.messages.at(-1).pending,true);
+ assert.equal(p2.messages.at(-1).comparison,null);
+ assert.match(h.errors.at(-1),/interrupted successor/);
+
+ // Cancel pending successor restores gen0 with comparison cleared; re-run fails? No, failOnce is now false
+ await h.send('cancel_successor',p2);
+ assert.equal(h.controller.current.value.revision,gen0);
+ assert.equal(p2.messages.at(-1).comparison,null);
+
+ // Retry path: fail once again, then explicit 'search' retry succeeds and reconstructs comparison via route_read
+ failOnce=true;
+ h.picks.push(items=>items.find(i=>i.admission==='bezout-proof-bridge'));
+ h.warnings.push(()=>'Search successor');
+ await h.send('withdraw',p2);
+ assert.equal(p2.messages.at(-1).pending,true);
+ await h.send('search',p2);
+ const gen1=h.controller.current.value.revision;
+ assert.equal(p2.messages.at(-1).comparison.status,'ok');
+ assert.equal(p2.messages.at(-1).comparison.predecessor_revision,gen0);
+
+ // Second generation withdrawal (gen1 -> gen2) then navigate back gen2 -> gen1 -> gen0
+ h.picks.push(items=>items.find(i=>i.admission==='factorization-proof-bridge'));
+ h.warnings.push(()=>'Search successor');
+ await h.send('withdraw',p2);
+ const gen2=h.controller.current.value.revision;
+ assert.equal(p2.messages.at(-1).comparison.predecessor_revision,gen1);
+ assert.deepEqual(p2.messages.at(-1).comparison.using_withdrawn.map(e=>e.earlier_route),[1]);
+ assert.deepEqual(p2.messages.at(-1).comparison.found_again,[]);
+
+ await h.send('predecessor',p2);
+ assert.equal(h.controller.current.value.revision,gen1);
+ assert.equal(p2.messages.at(-1).comparison.predecessor_revision,gen0);
+ await h.send('predecessor',p2);
+ assert.equal(h.controller.current.value.revision,gen0);
+ assert.equal(p2.messages.at(-1).comparison,null);
+ p2.dispose();
+
+ // Offline reopen after restart (via route_read AND completed route_resume): zero route_run/stage/setup
+ const fresh=harness();fresh.setService(ws.service);
+ fresh.picks.push(items=>items.find(i=>i.revision===gen2));
+ const reopened=await fresh.open();
+ assert.equal(reopened.messages.at(-1).comparison.predecessor_revision,gen1);
+ assert.equal(reopened.messages.at(-1).comparison.successor_revision,gen2);
+ assert.equal(fresh.requests.some(r=>['route_run','route_stage','route_setup'].includes(r.method)),false);
+});
+
+test('deliberate prefix violation surfaces discrepancy and mismatched parent fails validation',async()=>{
+ const {req,routeBezout,routeFactor}=euclidFixture({rounds:4,routes:16,pairs:4096,nodes:64});
+ // Deliberate prefix violation: parent had [routeBezout, routeFactor] with limits_hit=[], child drops routeFactor
+ const ws=withdrawalService(req,(q,rev)=>q.withdrawal?makeStoredResult(q,[],[],rev()):makeStoredResult(q,[routeBezout,routeFactor],[],rev()));
+ const h=harness();h.setService(ws.service);
+ const panel=await h.open();await h.send('search');
+ h.picks.push(items=>items.find(i=>i.admission==='bezout-proof-bridge'));
+ h.warnings.push(()=>'Search successor');
+ await h.send('withdraw');
+ const cmp=panel.messages.at(-1).comparison;
+ assert.equal(cmp.status,'discrepancy');
+ assert.equal(cmp.discrepancy.kind,'missing_survivor');
+ assert.equal(cmp.discrepancy.first_differing_position,0);
+
+ // Mismatched parent revision fails validation cleanly
+ const parentRev=cmp.predecessor_revision, childRev=cmp.successor_revision;
+ const parentRec=ws.byRev.get(parentRev).record, childRec=ws.byRev.get(childRev).record;
+ assert.throws(()=>compareWithdrawal('f'.repeat(64),parentRec,childRev,childRec),/predecessor digest/);
+
+ // Changed goal hash fails validation cleanly
+ const badChild=structuredClone(childRec);
+ badChild.request.goal=['atom',{id:'euclid-lemma',content_hash:{algorithm:'sha256',value:'9'.repeat(64)}}];
+ assert.throws(()=>compareWithdrawal(parentRev,parentRec,childRev,badChild),/changed prior goal/);
 });

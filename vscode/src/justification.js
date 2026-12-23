@@ -4,6 +4,7 @@ const {digest,matchesTextPosition,sourceSnapshot}=require('./navigation'),{outli
 const locations=require('./workspacePaths');
 const materialTools=require('./groundsMaterial');
 const {hostStoragePath}=require('./hostStorage');
+const {predictWithdrawal,formatRouteList,formatWithdrawalPreview,compareWithdrawal}=require('./justificationComparison');
 const HEX=/^[a-f0-9]{64}$/;
 
 function savedPreparations(rows, selected, origin, root) {
@@ -55,9 +56,18 @@ function registerJustification({vscode,context,register,bridge,rawBridge,project
  }
  function send(c){if(c.disposed)return;void c.panel.webview.postMessage({type:'grounds',generation:++c.generation,
   material:c.material||null,materialRevision:c.materialRevision||null,request:requestOf(c),result:c.value?.record.response||null,revision:c.value?.revision||null,
-  verification:c.value?.record.verification||null,origin:!!c.origin,busy:c.busy,error:c.error||'',
+  verification:c.value?.record.verification||null,comparison:c.comparison||null,origin:!!c.origin,busy:c.busy,busyLabel:c.busyLabel||'',error:c.error||'',
   sourceStatus:c.originState?.sourceStatus||'',sourceChanged:c.originState?.sourceChanged===true,
   proposalRevision:c.proposalRevision||c.value?.material||null,pending:!!c.request,pendingSaved:!!c.intent,title:c.material?(c.material.review?.claims.find(v=>v.id===c.material.review.goal)?.title||c.material.sources[0].title):goalLabel(requestOf(c))});}
+ async function resolveComparison(scope,value,cachedParent=null){
+  const w=value?.record?.request?.withdrawal;
+  if(!w)return null;
+  const pred=w.predecessor;
+  if(typeof pred!=='string'||!HEX.test(pred))throw Error('Invalid predecessor revision digest.');
+  const parent=(cachedParent&&cachedParent.revision===pred)?cachedParent:await call(scope,'read',{revision:pred});
+  if(!parent||parent.revision!==pred)throw Error('Predecessor revision mismatch.');
+  return compareWithdrawal(parent.revision,parent.record,value.revision,value.record);
+ }
  async function progress(title,action){
   const controller=new AbortController();
   return vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title,cancellable:true},async(_p,token)=>{
@@ -67,21 +77,36 @@ function registerJustification({vscode,context,register,bridge,rawBridge,project
  }
  async function setup(){return progress('MRW: building the local justification checker (no downloads)',options=>
   rawBridge({method:'route_setup',assets:path.join(context.extensionPath,'media/route-engine'),cache:cache()},options));}
- async function run(c){
+ async function run(c,cachedParent=null){
   if(!c.request)throw Error('Choose an explicit context before searching.');
   const request=c.request;
   const checkerCache=cache();
   const notes=vscode.workspace.getConfiguration?.('mrw').get('notesFolder','')||'';
+  c.busyLabel='Saving the exact context before checking… Keep this view open until confirmed.';
+  send(c);
   const staged=await call(c,'stage',{request,origin:locations.encode(c.origin||null,c.root,notes)});
-  c.intent=staged.intent;c.origin=locations.decode(staged.origin,c.root);send(c);
+  c.intent=staged.intent;c.origin=locations.decode(staged.origin,c.root);
+  c.busyLabel='Working… The exact unfinished context is saved.';
+  send(c);
   const result=await progress('MRW: checking routes under the displayed admissions',options=>call(c,'run',{request,cache:checkerCache},options));
-  if(!c.disposed){c.value=result;c.request=null;c.error='';c.panel.title='Grounds: '+goalLabel(result.effective);}
+  if(!c.disposed){
+   c.value=result;c.comparison=null;c.request=null;c.panel.title='Grounds: '+goalLabel(result.effective);
+   const comparison=await resolveComparison(c,result,cachedParent);
+   if(!c.disposed){c.comparison=comparison;c.error='';}
+  }
+ }
+ function initialBusyLabel(c,value){
+  if(value?.type==='withdraw')return 'Choose a ground to withdraw…';
+  if(value?.type==='search')return c.intent?'Working… The exact unfinished context is saved.':'Saving the exact context before checking… Keep this view open until confirmed.';
+  if(value?.type==='copy_material')return 'Copying passages…';
+  if(c.material)return 'Saving…';
+  return 'Working…';
  }
  async function message(c,value){
   if(value?.type==='ready'){send(c);return;}
   if(c.disposed||value?.generation!==c.generation)return;
   if(c.busy||frozen)return;
-  c.busy=true;c.error='';send(c);
+  c.busy=true;c.busyLabel=initialBusyLabel(c,value);c.error='';send(c);
   try{
    if(c.material){
     const revision=c.materialRevision;
@@ -105,7 +130,7 @@ function registerJustification({vscode,context,register,bridge,rawBridge,project
      saved=await call(c,'material_edit',{revision,claim:claim.id,field:value.field,value:text});
     }else if(value.type==='accept_material'){
      const accepted=await call(c,'material_accept',{revision,selected:value.selected});
-     c.proposalRevision=accepted.material;c.material=null;c.materialRevision=null;c.request=accepted.request;c.intent=accepted.intent;
+     c.proposalRevision=accepted.material;c.material=null;c.materialRevision=null;c.comparison=null;c.request=accepted.request;c.intent=accepted.intent;
      c.origin=locations.decode(accepted.origin,c.root);c.panel.title='Grounds: '+goalLabel(c.request);return;
     }else return;
     if(saved){c.material=saved.material;c.materialRevision=saved.material_revision;}return;
@@ -128,32 +153,51 @@ function registerJustification({vscode,context,register,bridge,rawBridge,project
    }else if(value.type==='predecessor'){
     const ref=c.value?.record.request.withdrawal?.predecessor;
     if(!ref||!HEX.test(ref))throw Error('This is the initial context.');
-    c.value=await call(c,'read',{revision:ref});c.request=null;
+    const prior=await call(c,'read',{revision:ref});
+    const comparison=await resolveComparison(c,prior);
+    if(!c.disposed){c.value=prior;c.comparison=comparison;c.request=null;c.panel.title='Grounds: '+goalLabel(prior.effective);}
    }else if(value.type==='withdraw'){
     if(!c.value||c.request)throw Error('Finish or cancel the pending successor first.');
     const observed=c.value,request=observed.effective,active=new Set(request.context.admissions);
-    const choice=await vscode.window.showQuickPick(request.admissions.filter(a=>active.has(a.id)).map(a=>({
-      label:a.id.replaceAll('-',' '),description:a.scope,detail:a.rationale,admission:a.id})),
+    const routes=observed.record.response.routes;
+    const choice=await vscode.window.showQuickPick(request.admissions.filter(a=>active.has(a.id)).map(a=>{
+      const prediction=predictWithdrawal(routes,[a.id]);
+      const summary='Prediction from recorded dependencies · Uses ground: '+formatRouteList(prediction.using_withdrawn)+' · Predicted survivors: '+formatRouteList(prediction.predicted_survivors);
+      return {
+       label:a.id.replaceAll('-',' '),
+       description:a.scope,
+       detail:a.rationale?summary+' — '+a.rationale:summary,
+       admission:a.id,
+       prediction,
+      };
+     }),
       {title:'Withdraw one ground from this context',placeHolder:'Earlier contexts and source notes will be preserved',matchOnDescription:true});
-    if(!choice)return;
-    const confirm=await vscode.window.showWarningMessage('Withdraw “'+choice.label+'” and search a successor context? Earlier routes and all source text remain saved.',{modal:true},'Search successor');
+    if(!choice||c.value!==observed||c.disposed)return;
+    const confirm=await vscode.window.showWarningMessage(
+     formatWithdrawalPreview(choice.label,choice.prediction),
+     {modal:true},'Search successor');
     if(confirm!=='Search successor'||c.value!==observed||c.disposed)return;
+    c.busyLabel='Preparing successor context…';send(c);
     const prepared=await call(c,'successor',{revision:observed.revision,removed:[choice.admission],request_id:crypto.randomUUID()});
-    c.request=prepared.request;c.value=null;c.intent=null;send(c);await run(c);
+    if(c.value!==observed||c.disposed)return;
+    c.request=prepared.request;c.value=null;c.comparison=null;c.intent=null;send(c);
+    await run(c,observed);
    }else if(value.type==='cancel_successor'){
     const ref=c.request?.withdrawal?.predecessor;
-    if(!ref)throw Error('No successor is pending.');
-    c.value=await call(c,'read',{revision:ref});c.request=null;
+    if(!ref||!HEX.test(ref))throw Error('No successor is pending.');
+    const prior=await call(c,'read',{revision:ref});
+    const comparison=await resolveComparison(c,prior);
+    if(!c.disposed){c.value=prior;c.comparison=comparison;c.request=null;c.intent=null;c.panel.title='Grounds: '+goalLabel(prior.effective);}
    }
   }catch(e){c.error=e.message;reportError(e);}
-  finally{c.busy=false;if(c.disposed)views.delete(c);send(c);}
+  finally{c.busy=false;c.busyLabel='';if(c.disposed)views.delete(c);send(c);}
  }
- async function display(scope,request,result,origin,intent=null,prepared=null,proposalRevision=null){
+ async function display(scope,request,result,origin,intent=null,prepared=null,proposalRevision=null,comparison=null){
   const generation=opening;
   const state=await originState(origin);
   if(generation!==opening||frozen)return;
   const panel=vscode.window.createWebviewPanel('mrw.justification','Grounds: '+(prepared?prepared.material.sources[0].title:goalLabel(result?.effective||request)),vscode.ViewColumn.Active||vscode.ViewColumn.One,{enableScripts:true,retainContextWhenHidden:true,localResourceRoots:[]});
-  const c={...scope,panel,request,value:result,origin,originState:state,intent,busy:false,generation:0,disposed:false,material:prepared?.material,materialRevision:prepared?.material_revision,proposalRevision};current=c;views.add(c);
+  const c={...scope,panel,request,value:result,comparison:comparison||null,origin,originState:state,intent,busy:false,busyLabel:'',generation:0,disposed:false,material:prepared?.material,materialRevision:prepared?.material_revision,proposalRevision};current=c;views.add(c);
   const disposables=[
    panel.webview.onDidReceiveMessage(value=>{const action=()=>message(c,value);const known=['search','build','return','record','predecessor','withdraw','cancel_successor','copy_material','import_material','edit_material','write_material','accept_material','open_material','proposal_record'];void (recorder?.operations&&known.includes(value?.type)?recorder.operations.run('justification.'+value.type,action):action());}),
    panel.onDidChangeViewState(event=>{if(event.webviewPanel.visible)send(c);}),
@@ -207,10 +251,15 @@ function registerJustification({vscode,context,register,bridge,rawBridge,project
   }
   if(choice.intent){
    const saved=await call(scope,'resume',{intent:choice.intent});if(generation!==opening)return;
+   const comparison=saved.result?await resolveComparison(scope,saved.result):null;if(generation!==opening)return;
    const destination=locations.decode(saved.origin,scope.root);
-   return display(scope,saved.request||null,saved.result||null,destination,saved.intent||null,null,saved.material||null);
+   return display(scope,saved.request||null,saved.result||null,destination,saved.intent||null,null,saved.material||null,comparison);
   }
-  if(choice.revision){const result=await call(scope,'read',{revision:choice.revision});if(generation===opening)return display(scope,null,result,Object.hasOwn(result,'origin')?locations.decode(result.origin,scope.root):origin);return;}
+  if(choice.revision){
+   const result=await call(scope,'read',{revision:choice.revision});if(generation!==opening)return;
+   const comparison=await resolveComparison(scope,result);if(generation!==opening)return;
+   return display(scope,null,result,Object.hasOwn(result,'origin')?locations.decode(result.origin,scope.root):origin,null,null,null,comparison);
+  }
   let prepared;
   if(choice.kind==='example')prepared=await bridge({method:'route_example',path:path.join(context.extensionPath,'media/euclid-grounds.md')});
   else{

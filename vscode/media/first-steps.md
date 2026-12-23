@@ -263,9 +263,11 @@ run a local Rust `ask-kernel` executable directly (no Python or shell):
 2. Expand **Local checker setup → Build local checker** if needed (uses an
    existing Lean 4.32.2 toolchain on Linux x86-64/WSL; downloads nothing).
 3. Choose **Search under these admissions** to retain checked routes and exact
-   source snapshots. Use **Withdraw a ground…** to check a successor context
-   while keeping the earlier context and certificates intact; recover failed or
-   interrupted runs via **Unfinished: …**.
+   source snapshots. Use **Withdraw a ground…** to preview recorded route
+   dependencies, check a successor context, and view a read-only comparison
+   (**Found again**, **Earlier routes using the withdrawn ground**, and **Newly
+   found in this search**) while keeping the earlier context and certificates
+   intact; recover failed or interrupted runs via **Unfinished: …**.
 4. To check arguments from your own notes, select Markdown text and choose
    **Justification… → Use selected Markdown text** (or **Use selection with
    saved passages…**), then **Write an inference** or **Correct inference**.

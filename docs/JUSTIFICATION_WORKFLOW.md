@@ -85,10 +85,23 @@ visible.
 - **Inspect routes and sources:** Each route lists its admitted grounds. Click
   a source button to view the retained passage in the same reader, and choose
   **Back to routes** to return to the comparison.
-- **Withdraw a ground:** Choose **Withdraw a ground…** to check a successor
-  context while preserving the earlier context, source notes, and earlier
-  certificates intact. Choose **Open earlier context** to view a predecessor
-  without rerunning Lean.
+- **Withdraw a ground:** Choose **Withdraw a ground…** to pick an active ground.
+  Before confirmation, MRW shows a **Prediction from recorded dependencies**
+  listing which earlier route numbers use that ground and which are predicted to
+  survive (including empty groups). Choosing **Search successor** runs a fresh
+  Lean search in a successor context while preserving the earlier context,
+  source notes, and earlier certificates intact; cancelling at either prompt
+  leaves retained records and unfinished contexts untouched. When the successor
+  search finishes—or whenever a saved successor is reopened offline—the reader
+  displays a read-only **Comparison with earlier context** distinguishing
+  **Found again**, **Earlier routes using the withdrawn ground**, and **Newly
+  found in this search** (for example, when removing a ground brings a
+  previously missed route within the same bounded search budget). If structural
+  certificate comparison detects a missing, reordered, or altered survivor—or
+  an unexpected extension when the earlier search hit neither `routes` nor
+  `pairs` limits—MRW surfaces a discrepancy notice preserving both revisions,
+  limits, flags, and the first differing position. Choose **Open earlier
+  context** to view a predecessor without rerunning Lean.
 - **Return to originating document:** Choose **Return to document** to jump
   back to the originating location while preserving open buffers (if the exact
   target was edited, MRW reports it rather than overwriting it).

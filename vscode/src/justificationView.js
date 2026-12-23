@@ -229,7 +229,7 @@
      const original=el('details');el('summary','Supplied proposal before corrections',original);el('pre',m.proposal,original);
     }
    }
-   if(current.busy)el('p','Saving…').setAttribute('role','status');
+   if(current.busy)el('p',current.busyLabel||'Saving…').setAttribute('role','status');
    if(current.error)el('p',current.error).className='warning';
    return;
   }
@@ -251,15 +251,74 @@
    button('Inspect retained JSON','record');
   }
   const sources=Object.fromEntries(current.request.sources.map(s=>[s.id,s]));
+  const admissions=Object.fromEntries(current.request.admissions.map(a=>[a.id,a]));
   function showSource(id,parent){const s=sources[id];if(!s)return;const n=el('button',s.title,parent);n.onclick=()=>{source=id;render();};}
+  function labelAdmission(id){return id.replaceAll('-',' ');}
+  const comparison=!current.pending&&current.result&&current.comparison?current.comparison:null;
+  if(comparison){
+   const box=el('section');box.className='region';box.setAttribute('aria-label','Comparison with earlier context');
+   el('h2','Comparison with earlier context',box);
+   el('p','Withdrawn ground: '+comparison.removed.map(labelAdmission).join(', '),box).className='muted';
+   if(comparison.status==='discrepancy'&&comparison.discrepancy){
+    const d=comparison.discrepancy,alert=el('div',undefined,box);alert.className='warning';alert.setAttribute('role','alert');
+    el('p',d.message,alert);
+    el('p','First differing position: '+d.first_differing_route+' (index '+d.first_differing_position+').',alert);
+    el('p','Earlier revision: '+comparison.predecessor_revision,alert);
+    el('p','Current revision: '+comparison.successor_revision,alert);
+    el('p','Limits: rounds '+comparison.limits.rounds+', routes '+comparison.limits.routes+', pairs '+comparison.limits.pairs+', nodes '+comparison.limits.nodes+'.',alert);
+    el('p','Earlier limits hit: '+(comparison.parent_limits_hit.length?comparison.parent_limits_hit.join(', '):'none')+' · Current limits hit: '+(comparison.child_limits_hit.length?comparison.child_limits_hit.join(', '):'none')+'.',alert);
+    const diag=el('details',undefined,box);el('summary','Discrepancy details',diag);
+    el('pre',JSON.stringify({kind:d.kind,first_differing_position:d.first_differing_position,first_differing_route:d.first_differing_route,
+     expected_earlier_route:d.expected_earlier_route,predecessor_revision:comparison.predecessor_revision,successor_revision:comparison.successor_revision,
+     limits:comparison.limits,parent_limits_hit:comparison.parent_limits_hit,child_limits_hit:comparison.child_limits_hit,
+     parent_statistics:comparison.parent_statistics,child_statistics:comparison.child_statistics,
+     using_withdrawn:comparison.using_withdrawn,predicted_survivors:comparison.predicted_survivors,found_again:comparison.found_again},null,2),diag);
+   }else{
+    el('h3','Found again',box);
+    if(!comparison.found_again.length)el('p','None.',box).className='muted';
+    else{
+     const list=el('ul',undefined,box);
+     comparison.found_again.forEach(entry=>{
+      const item=el('li',undefined,list);
+      el('p','Earlier Route '+entry.earlier_route+' → Route '+entry.current_route+': '+entry.admission_ids.map(labelAdmission).join(', '),item);
+     });
+    }
+    el('h3','Earlier routes using the withdrawn ground',box);
+    if(!comparison.using_withdrawn.length)el('p','None.',box).className='muted';
+    else{
+     const list=el('ul',undefined,box);
+     comparison.using_withdrawn.forEach(entry=>{
+      const item=el('li',undefined,list);
+      el('p','Earlier Route '+entry.earlier_route+': '+entry.admission_ids.map(labelAdmission).join(', '),item);
+      const seenSources=new Set();
+      entry.admission_ids.forEach(id=>{
+       const a=admissions[id];
+       if(a?.basis_refs)a.basis_refs.forEach(ref=>{if(!seenSources.has(ref.id)){seenSources.add(ref.id);showSource(ref.id,item);}});
+      });
+     });
+    }
+    el('h3','Newly found in this search',box);
+    if(!comparison.newly_found.length)el('p','None.',box).className='muted';
+    else{
+     const list=el('ul',undefined,box);
+     comparison.newly_found.forEach(entry=>{
+      const item=el('li',undefined,list);
+      el('p','Route '+entry.current_route+': '+entry.admission_ids.map(labelAdmission).join(', '),item);
+     });
+    }
+   }
+  }
   if(current.result){
    el('h2','Checked routes');
    if(!current.result.routes.length)el('p','No route found within this search. This is not a disproof or a completeness result.');
-   const admissions=Object.fromEntries(current.request.admissions.map(a=>[a.id,a]));
+   const foundAgainByRoute=comparison&&comparison.status==='ok'?new Map(comparison.found_again.map(e=>[e.current_route,e])):null;
+   const newlyFoundByRoute=comparison&&comparison.status==='ok'?new Set(comparison.newly_found.map(e=>e.current_route)):null;
    current.result.routes.forEach((route,index)=>{
     const card=el('section');card.className='region';el('h3','Route '+(index+1),card);
-    route.admission_ids.forEach(id=>{const a=admissions[id];el('p',id.replaceAll('-',' '),card);
-     a.basis_refs.forEach(ref=>showSource(ref.id,card));});
+    if(foundAgainByRoute?.has(index+1))el('p','Found again (earlier Route '+foundAgainByRoute.get(index+1).earlier_route+')',card).className='muted';
+    else if(newlyFoundByRoute?.has(index+1))el('p','Newly found in this search',card).className='muted';
+    route.admission_ids.forEach(id=>{const a=admissions[id];el('p',labelAdmission(id),card);
+     if(a?.basis_refs)a.basis_refs.forEach(ref=>showSource(ref.id,card));});
     const detail=el('details',undefined,card);el('summary','Term and admission IDs',detail);el('pre',JSON.stringify({term:route.term,admission_ids:route.admission_ids},null,2),detail);
    });
    const stats=current.result.statistics;
@@ -271,7 +330,10 @@
    el('h3',a.id.replaceAll('-',' '),row);el('p',a.rationale,row);el('p','Scope: '+a.scope,row);el('p','Supplied by '+a.admitted_by.id+' · '+a.at,row);a.basis_refs.forEach(ref=>showSource(ref.id,row));});
   if(current.pending)assumptions.open=true;
   const setup=el('details');el('summary','Local checker setup',setup);el('p','Build MRW’s checker using an already installed Lean 4.32.2 toolchain on Linux/WSL. No download or build occurs when opening this view.',setup);button('Build local checker','build',setup);
-  if(current.busy)el('p',current.pendingSaved?'Working… The exact unfinished context is saved.':'Saving the exact context before checking… Keep this view open until confirmed.').setAttribute('role','status');
+  if(current.busy){
+   const statusText=current.busyLabel||(current.pendingSaved?'Working… The exact unfinished context is saved.':'Saving the exact context before checking… Keep this view open until confirmed.');
+   el('p',statusText).setAttribute('role','status');
+  }
   if(current.error)el('p',current.error).className='warning';
  }
  function sourceId(id){source=id;render();}

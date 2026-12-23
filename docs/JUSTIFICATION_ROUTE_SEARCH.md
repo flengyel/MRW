@@ -38,6 +38,41 @@ hash. Distinct admission IDs stay separate even when they share a formula.
 Multiple routes represent alternative grounds—not confidence estimates,
 independent corroboration, or an instruction to combine grounds by Sum.
 
+### Read-only withdrawal comparison
+
+Before confirming a withdrawal, the reader predicts affected and surviving
+earlier goal routes from each validated route's `admission_ids` (labeled
+**Prediction from recorded dependencies**), keeping ordered certificates
+separate even when distinct proofs share the same support.
+
+After a confirmed withdrawal succeeds—or when a saved successor is reopened
+offline—MRW derives a read-only comparison from the validated successor and its
+immediate validated predecessor (resolved through
+`request.withdrawal.predecessor`, never persisted into `mrw.route-result` JSON
+or verification digests):
+
+- **Fixed bindings:** Profile, exact goal (including content hashes), claims,
+  sources, declared admissions, surviving active admission order and formulas,
+  and resource limits must remain unchanged; invalid lineage or changed bindings
+  fail validation.
+- **Structural certificate matching:** Surviving parent routes (those whose
+  `admission_ids` are disjoint from `withdrawal.removed`) are compared
+  structurally against the child's route certificates (conclusion, ordered
+  nodes, formulas, rules, premise IDs, and indices, ignoring JSON object key
+  order).
+- **Prefix vs. equality:** The filtered surviving parent certificates must be a
+  prefix of the child's routes. Only after verifying that prefix are any
+  remaining child routes labeled **Newly found in this search**. If the parent's
+  `statistics.limits_hit` contains neither `routes` nor `pairs` (a lone `nodes`
+  or `rounds` flag still requires equality), the surviving list must equal the
+  child's list; if either `routes` or `pairs` was hit, equality or a strict
+  prefix is permitted.
+- **Discrepancy preservation:** A missing, reordered, or altered survivor—or an
+  unexpected extension where equality is required—surfaces an explicit
+  discrepancy notice preserving both revisions, limits, parent and child
+  `limits_hit` flags, statistics, and the first differing position without
+  silently reordering, discarding, or relabeling routes.
+
 ## Scope and bounds
 
 This is bounded forward search over **admitted reasons and Application** (it

@@ -6,10 +6,10 @@ const vm = require('node:vm');
 const test = require('node:test');
 
 class Node {
-  constructor(tag) { this.tag = tag; this.children = []; this.listeners = {}; }
+  constructor(tag) { this.tag = tag; this.children = []; this.listeners = {}; this.attrs = {}; }
   append(child) { this.children.push(child); }
   replaceChildren() { this.children = []; }
-  setAttribute() {}
+  setAttribute(name, value) { this.attrs[name] = value; }
   addEventListener(name, fn) { this.listeners[name] = fn; }
   get descendants() { return this.children.flatMap(child => [child, ...child.descendants]); }
   get text() { return (this.textContent || '') + this.children.map(child => child.text).join(''); }
@@ -156,4 +156,163 @@ test('a checked result offers its exact saved inference revision', () => {
   });
   h.click('Review inference');
   assert.equal(h.messages.at(-1).type,'open_material');
+});
+
+function euclidViewState(overrides = {}) {
+  const refB = [{ kind:'SourcePassage', id:'euclid:1', revision:'b1' }];
+  const refF = [{ kind:'SourcePassage', id:'euclid:2', revision:'f1' }];
+  return {
+    revision: '2'.repeat(64),
+    origin: true,
+    busy: false,
+    pending: false,
+    request: {
+      id: 'req-2',
+      goal: ['atom', { id:'euclid-lemma' }],
+      claims: [{ id:'euclid-lemma', display_name:'Euclid lemma', assertion:'Euclid lemma assertion.' }],
+      sources: [
+        { id:'euclid:1', title:'Bézout argument', text:'Bézout source text.', reference:'euclid#1', sha256:'b1', source_revision:'rev' },
+        { id:'euclid:2', title:'Unique factorization argument', text:'Factorization source text.', reference:'euclid#2', sha256:'f1', source_revision:'rev' },
+      ],
+      context: { id:'ctx-2', predecessor:'ctx-1', admissions:['bezout-theorem', 'factorization-theorem', 'factorization-proof-bridge'] },
+      admissions: [
+        { id:'bezout-theorem', rationale:'Bézout', scope:'Integers', admitted_by:{ id:'local-reader' }, at:'now', basis_refs:refB },
+        { id:'bezout-proof-bridge', rationale:'Bézout bridge', scope:'Euclid', admitted_by:{ id:'local-reader' }, at:'now', basis_refs:refB },
+        { id:'factorization-theorem', rationale:'Factorization', scope:'Integers', admitted_by:{ id:'local-reader' }, at:'now', basis_refs:refF },
+        { id:'factorization-proof-bridge', rationale:'Factorization bridge', scope:'Euclid', admitted_by:{ id:'local-reader' }, at:'now', basis_refs:refF },
+      ],
+    },
+    result: {
+      routes: [{ term:['app',['atom','d'],['atom','u']], admission_ids:['factorization-proof-bridge','factorization-theorem'] }],
+      statistics: { known_routes:4, attempted_pairs:8, completed_rounds:1, limits_hit:['pairs'] },
+    },
+    ...overrides,
+  };
+}
+
+test('reader distinguishes found again, earlier routes using withdrawn ground, and newly found routes across all three rows', () => {
+  const h = view();
+  // Row 2: eight pairs, withdraw bezout-proof-bridge -> factorization route is newly found
+  h.send(euclidViewState({
+    comparison: {
+      status: 'ok',
+      predecessor_revision: '1'.repeat(64),
+      successor_revision: '2'.repeat(64),
+      removed: ['bezout-proof-bridge'],
+      limits: { rounds:1, routes:16, pairs:8, nodes:64 },
+      parent_limits_hit: ['pairs'],
+      child_limits_hit: ['pairs'],
+      equality_required: false,
+      using_withdrawn: [{ earlier_route:1, admission_ids:['bezout-proof-bridge','bezout-theorem'] }],
+      found_again: [],
+      newly_found: [{ current_route:1, admission_ids:['factorization-proof-bridge','factorization-theorem'] }],
+      discrepancy: null,
+    },
+  }));
+  assert.match(h.root.text, /Comparison with earlier context/);
+  assert.match(h.root.text, /Withdrawn ground: bezout proof bridge/);
+  assert.match(h.root.text, /Found againNone\./);
+  assert.match(h.root.text, /Earlier routes using the withdrawn groundEarlier Route 1: bezout proof bridge, bezout theorem/);
+  assert.match(h.root.text, /Newly found in this searchRoute 1: factorization proof bridge, factorization theorem/);
+  assert.ok(h.find('button', 'Open earlier context'));
+  assert.ok(h.find('button', 'Inspect retained JSON'));
+  assert.ok(h.find('button', '← Return to document'));
+  // Source passage of withdrawn route remains directly inspectable
+  const bezoutBtn = h.find('button', 'Bézout argument');
+  assert.ok(bezoutBtn);
+  bezoutBtn.onclick();
+  assert.match(h.root.text, /Bézout source text\./);
+  h.find('button', '← Back to routes').onclick();
+  assert.match(h.root.text, /Comparison with earlier context/);
+
+  // Row 1: normal limits, withdraw bezout-proof-bridge -> Earlier Route 2 -> Route 1
+  h.send(euclidViewState({
+    comparison: {
+      status: 'ok',
+      predecessor_revision: '1'.repeat(64),
+      successor_revision: '2'.repeat(64),
+      removed: ['bezout-proof-bridge'],
+      limits: { rounds:4, routes:16, pairs:4096, nodes:64 },
+      parent_limits_hit: [],
+      child_limits_hit: [],
+      equality_required: true,
+      using_withdrawn: [{ earlier_route:1, admission_ids:['bezout-proof-bridge','bezout-theorem'] }],
+      found_again: [{ earlier_route:2, current_route:1, admission_ids:['factorization-proof-bridge','factorization-theorem'] }],
+      newly_found: [],
+      discrepancy: null,
+    },
+  }));
+  assert.match(h.root.text, /Earlier Route 2 → Route 1: factorization proof bridge, factorization theorem/);
+  assert.match(h.root.text, /Found again \(earlier Route 2\)/);
+  assert.match(h.root.text, /Newly found in this searchNone\./);
+
+  // Empty bounded result keeps derivability-open caveat alongside comparison
+  h.send(euclidViewState({
+    result: { routes: [], statistics: { known_routes:2, attempted_pairs:2, completed_rounds:1, limits_hit:[] } },
+    comparison: {
+      status: 'ok',
+      predecessor_revision: '1'.repeat(64),
+      successor_revision: '2'.repeat(64),
+      removed: ['factorization-proof-bridge'],
+      limits: { rounds:4, routes:16, pairs:4096, nodes:64 },
+      parent_limits_hit: [],
+      child_limits_hit: [],
+      equality_required: true,
+      using_withdrawn: [{ earlier_route:1, admission_ids:['factorization-proof-bridge','factorization-theorem'] }],
+      found_again: [],
+      newly_found: [],
+      discrepancy: null,
+    },
+  }));
+  assert.match(h.root.text, /No route found within this search\. This is not a disproof or a completeness result\./);
+  assert.match(h.root.text, /Earlier routes using the withdrawn groundEarlier Route 1/);
+});
+
+test('reader renders discrepancy alert with revisions, limits, flags, and position without relabeling, and avoids Saving status while choosing', () => {
+  const h = view();
+  h.send(euclidViewState({
+    busy: true,
+    busyLabel: 'Choose a ground to withdraw…',
+    comparison: null,
+  }));
+  const status = h.root.descendants.find(n => n.attrs.role === 'status');
+  assert.equal(status.textContent, 'Choose a ground to withdraw…');
+  assert.doesNotMatch(h.root.text, /Saving the exact context/);
+
+  h.send(euclidViewState({
+    busy: false,
+    busyLabel: '',
+    comparison: {
+      status: 'discrepancy',
+      predecessor_revision: 'a'.repeat(64),
+      successor_revision: 'b'.repeat(64),
+      removed: ['<script>bad</script>'],
+      limits: { rounds:1, routes:6, pairs:16, nodes:64 },
+      parent_limits_hit: ['rounds'],
+      child_limits_hit: ['rounds'],
+      parent_statistics: { known_routes:6, attempted_pairs:16, completed_rounds:1, limits_hit:['rounds'] },
+      child_statistics: { known_routes:5, attempted_pairs:9, completed_rounds:1, limits_hit:['rounds'] },
+      equality_required: true,
+      using_withdrawn: [],
+      predicted_survivors: [{ earlier_route:1, admission_ids:['factorization-proof-bridge'] }],
+      found_again: [],
+      newly_found: [],
+      discrepancy: {
+        kind: 'unexpected_extension',
+        first_differing_position: 1,
+        first_differing_route: 2,
+        expected_earlier_route: null,
+        message: 'Discrepancy at position 2: unexpected extension.',
+      },
+    },
+  }));
+  const alert = h.root.descendants.find(n => n.attrs.role === 'alert');
+  assert.ok(alert);
+  assert.match(alert.text, /Discrepancy at position 2/);
+  assert.match(alert.text, /First differing position: 2 \(index 1\)/);
+  assert.match(alert.text, new RegExp('a'.repeat(64)));
+  assert.match(alert.text, new RegExp('b'.repeat(64)));
+  assert.match(alert.text, /Earlier limits hit: rounds/);
+  assert.equal(h.root.descendants.some(n => n.tag === 'script'), false);
+  assert.doesNotMatch(h.root.text, /Newly found in this search/);
 });

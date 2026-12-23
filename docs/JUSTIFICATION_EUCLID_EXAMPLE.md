@@ -56,6 +56,14 @@ context retains $d\cdot u:E$. The earlier context and both earlier certificates
 remain available. If no route survives, the search has lost its recorded
 support for $E$; it has not disproved Euclid's lemma.
 
+Under tighter search limits, withdrawing a ground can also change which routes
+fit within the same budget. For instance, with `rounds=1`, `routes=16`,
+`pairs=8`, and `nodes=64`, the four-ground predecessor reaches only $c\cdot b:E$
+before hitting the `pairs` limit; withdrawing $c$ leaves no predicted survivor
+from the earlier goal list, and the fresh successor search finds $d\cdot u:E$
+for the first time within the same eight-pair budget, whereas withdrawing $d$
+from that same predecessor finds $c\cdot b:E$ again with no newly found route.
+
 ## What is implemented
 
 The [Lean API](JUSTIFICATION_ROUTE_SEARCH.md) and its
@@ -65,7 +73,11 @@ statements are opaque atoms in this test. The engine checks their admitted
 composition; these tests do **not** constitute Lean formalizations of the two
 number-theoretic proofs.
 
-The reader now retains source-bound search results, shows the separate routes,
-checks an explicit withdrawal and reopens the predecessor or successor. Choose
-**Proofs → Justification… → Explore Euclid’s lemma**. Use [selected text or retained passages](SOURCE_GROUNDS_WORKFLOW.md) to prepare
-and review grounds from another note.
+The reader retains source-bound search results, shows the separate routes,
+previews recorded dependencies before confirming a withdrawal, derives a
+read-only comparison against the immediate predecessor (distinguishing **Found
+again**, **Earlier routes using the withdrawn ground**, and **Newly found in
+this search**), and reopens the predecessor or successor offline. Choose
+**Proofs → Justification… → Explore Euclid’s lemma**. Use
+[selected text or retained passages](SOURCE_GROUNDS_WORKFLOW.md) to prepare and
+review grounds from another note.
