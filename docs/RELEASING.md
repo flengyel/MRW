@@ -2,7 +2,7 @@
 
 MRW is distributed as a workspace-extension VSIX (`flengyel.mrw`) paired with
 the optional **MRW Diagnostics** VSIX (`flengyel.mrw-diagnostics`). The current
-release is [0.24.32](https://github.com/flengyel/MRW/releases/tag/v0.24.32).
+release is [0.24.33](https://github.com/flengyel/MRW/releases/tag/v0.24.33).
 Updates require downloading and installing a newer VSIX; there is no automatic
 update channel or VS Code Marketplace listing.
 

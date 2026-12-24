@@ -12,8 +12,8 @@
 **Mathematical Research Workstation (MRW)** is an experimental VS Code
 extension for reading, annotating, verifying, and resuming mathematical work.
 
-[Download MRW 0.24.32 (VSIX)](https://github.com/flengyel/MRW/releases/download/v0.24.32/mrw-0.24.32.vsix)
-· [Release and checksums](https://github.com/flengyel/MRW/releases/tag/v0.24.32)
+[Download MRW 0.24.33 (VSIX)](https://github.com/flengyel/MRW/releases/download/v0.24.33/mrw-0.24.33.vsix)
+· [Release and checksums](https://github.com/flengyel/MRW/releases/tag/v0.24.33)
 · [Installation](docs/INSTALLATION.md)
 · [Documentation index](docs/README.md)
 
