@@ -41,6 +41,13 @@ tests with synthetic Markdown files as proof that an Obsidian template ran.
    PR description (linking any related issue).
 2. Follow the [development guide](vscode/README.md#run-from-this-checkout) for
    setup and run checks matched to your change:
+   - Run `python3 scripts/run-tests.py --mode fast` for quick local syntax,
+     documentation-link, architecture-DAG, Diagnostics, and focused Python/JS
+     checks, or `python3 scripts/run-tests.py` for the full Lean, Python,
+     extension, and Diagnostics suite (matching
+     [`.github/workflows/ci.yml`](.github/workflows/ci.yml)). Pass
+     `--native-diagrams` or `--lean-correspondence` when the corresponding
+     local companions are installed.
    - Add focused regression tests for behavioral fixes.
    - For documentation-only changes, verify links, anchors, commands, and
      examples rather than running an unrelated full runtime suite.

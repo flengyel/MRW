@@ -2,7 +2,7 @@
 // Concrete conformance samples for the independently built Lean model.
 // MRW itself has no Lean dependency; set MRW_CONTRACT_EXECUTABLE for this check.
 const test=require('node:test'),assert=require('node:assert/strict');
-const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
+const fs=require('node:fs/promises'),path=require('node:path');
 const {promisify}=require('node:util'),exec=promisify(require('node:child_process').execFile);
 const {WorkspaceMove,lookup,hash}=require('../src/workspaceMove');
 const {runBridge}=require('../src/bridge');
@@ -12,8 +12,10 @@ test('concrete relocation/fault traces agree with executable Lean identity/citat
   if(!executable)return t.skip('Build with lean/lakefile-contracts.toml and set MRW_CONTRACT_EXECUTABLE for model/implementation comparison');
   const {stdout}=await exec(executable,[],{timeout:15000,maxBuffer:1024*1024});
   const model=JSON.parse(stdout),observed={};
+  const testRoot=path.resolve(__dirname,'../../.codex-work/contracts-relocation-tests');
+  await fs.mkdir(testRoot,{recursive:true});
   for(const scenario of ['success','recoveredBefore','recoveredAfter']){
-    const temp=await fs.mkdtemp(path.join(os.tmpdir(),'mrw-contract-'));
+    const temp=await fs.mkdtemp(path.join(testRoot,'mrw-contract-'));
     t.after(()=>fs.rm(temp,{recursive:true,force:true}));
     const source=path.join(temp,'source'),privateHome=path.join(temp,'private');
     await fs.mkdir(source);await fs.mkdir(privateHome);
